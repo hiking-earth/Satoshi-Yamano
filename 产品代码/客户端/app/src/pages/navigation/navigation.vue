@@ -1,11 +1,11 @@
 <template>
-  <view class="page">
+  <view class="he-page page">
     <view class="intro">
       <text class="intro-title">沿轨迹导航</text>
       <text class="intro-sub">精准箭头实时指向 · 偏航震动提醒 · 无需看地图</text>
     </view>
 
-    <scroll-view scroll-y class="list">
+    <scroll-view scroll-y class="list" :show-scrollbar="false">
       <view class="team-entry" @click="goTeam">
         <view class="team-l">
           <text class="team-t">👥 组队会合</text>
@@ -72,7 +72,7 @@ function goTeam() {
 .intro { padding: 20px 16px 12px; }
 .intro-title { display: block; font-size: 22px; font-weight: 700; color: var(--he-color-text); }
 .intro-sub { display: block; margin-top: 4px; font-size: 12px; color: var(--he-color-muted); }
-.list { flex: 1; padding: 0 16px; box-sizing: border-box; }
+.list { flex: 1; height: 0; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); box-sizing: border-box; }
 .group-title { font-size: 12px; color: var(--he-color-muted); margin: 12px 0 8px; }
 .card { display: flex; align-items: center; background: var(--he-color-panel); border-radius: var(--he-card-radius, 16px); padding: 14px 12px; margin-bottom: 8px; }
 .card-l { flex: 1; display: flex; flex-direction: column; gap: 4px; }

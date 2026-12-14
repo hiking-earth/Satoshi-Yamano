@@ -1,2 +1,17 @@
+# Windows checkout must not rewrite sources to CRLF: several tests parse
+# `// #ifdef` 条件编译标记 by splitting on newlines.
+*.ts   text eol=lf
+*.tsx  text eol=lf
+*.js   text eol=lf
+*.cjs  text eol=lf
+*.mjs  text eol=lf
+*.vue  text eol=lf
+*.json text eol=lf
+*.py   text eol=lf
+
 产品代码/客户端/shared/models/gear/model.json -text
 产品代码/客户端/shared/models/gear/group1-shard* -text
+# Pinned catalog snapshots are hash-verified; keep LF so Windows checkouts match manifests.
+产品代码/客户端/shared/data/catalog/** text eol=lf
+产品代码/客户端/shared/data/content/** text eol=lf
+产品代码/客户端/shared/public-catalog/** text eol=lf
