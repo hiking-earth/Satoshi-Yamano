@@ -1,5 +1,6 @@
 import {browserReportsOffline} from './network-state';
-export const PUBLIC_MAP_DISTRIBUTION='https://hiking-earth.hiking-earth.workers.dev/client-app/';
+import { CLIENT_APP_BASE } from '@shared/constants';
+export const PUBLIC_MAP_DISTRIBUTION = CLIENT_APP_BASE;
 export function mapDistributionBase(desktop:boolean,localBase:string):string{return desktop?PUBLIC_MAP_DISTRIBUTION:localBase;}
 export interface MapCatalogPack {name:string;label:string;url:string;bytes:number;sha256:string;attribution:string;license:string;bounds?:number[]}
 /** Only compare our dated regional filenames; arbitrary imports are not versions. */

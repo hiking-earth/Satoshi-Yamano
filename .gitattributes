@@ -18,3 +18,5 @@
 
 # 压缩目录按二进制保存，避免 Git 转换换行符。
 产品代码/客户端/shared/data/catalog/osm.json.gz -text
+# 所有 gzip 快照都按二进制处理（Windows 换行转换会损坏 .gz）
+*.gz -text
