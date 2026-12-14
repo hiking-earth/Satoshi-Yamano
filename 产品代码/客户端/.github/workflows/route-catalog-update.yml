@@ -203,7 +203,7 @@ jobs:
               path = Path(path)
               if path.is_symlink() or not path.is_file():
                   raise RuntimeError(f'{label} is not a regular file')
-              with path.open('rb') as stream:
+              with open_catalog(path) as stream:
                   payload = stream.read(limit + 1)
               if len(payload) > limit:
                   raise RuntimeError(f'{label} exceeds the {limit}-byte budget')
@@ -354,7 +354,7 @@ jobs:
           import sys
           sys.path.insert(0, str(Path('scripts').resolve()))
           from catalog_collection_status import news_source_status, pbf_catalog_coverage, pbf_refresh_status, pbf_route_provenance_status
-          from catalog_sources import PUBLIC_CATALOG_FILES, PUBLIC_CATALOG_LABELS
+          from catalog_sources import open_catalog, PUBLIC_CATALOG_FILES, PUBLIC_CATALOG_LABELS
           MAX_SOURCE_CATALOG_BYTES = 128 * 1024 * 1024
           MAX_SOURCE_REGISTRY_BYTES = 1024 * 1024
           MAX_PBF_REFRESH_REPORT_BYTES = 2 * 1024 * 1024
@@ -398,7 +398,7 @@ jobs:
           for label, path, key in sources:
               raw = read_bounded_bytes(path, MAX_SOURCE_CATALOG_BYTES, f'{label} source snapshot')
               data = json.loads(raw.decode('utf-8'))
-              if path.name == 'osm.json':
+              if path.name == 'osm.json.gz':
                   osm = data
               elif path.name == 'usfs.json':
                   usfs = data

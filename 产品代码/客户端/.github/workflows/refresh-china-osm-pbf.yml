@@ -39,7 +39,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add shared/data/catalog/osm.json docs/release/osm-china-pbf-refresh-*.json shared/public-catalog/osm app/cloudfunctions/catalog-feed/snapshots/osm app/cloudfunctions/client-api/business/catalog-feed/snapshots/osm
+          git add shared/data/catalog/osm.json.gz docs/release/osm-china-pbf-refresh-*.json shared/public-catalog/osm app/cloudfunctions/catalog-feed/snapshots/osm app/cloudfunctions/client-api/business/catalog-feed/snapshots/osm
           if ! git diff --cached --quiet; then
             git commit -m "data: refresh bounded China OSM extracts"
             git push origin "HEAD:${GITHUB_REF_NAME}"

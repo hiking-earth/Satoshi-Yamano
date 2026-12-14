@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fetch named OSM hiking relations. ODbL snapshot; never infers access permission."""
+from catalog_sources import pack_catalog, read_catalog
 import argparse, datetime, hashlib, json, math, pathlib, re, tempfile, time, urllib.request, urllib.parse, urllib.error, os
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 REGIONS = {'china': (18,73,54,135), 'europe': (35,-11,71,35), 'north-america': (24,-130,60,-60), 'japan': (30,129,46,146), 'oceania': (-48,110,-10,179), 'south-america': (-56,-82,13,-34), 'africa': (-35,-18,37,52), 'south-asia': (5,65,36,100)}
@@ -170,8 +171,8 @@ def validate_previous_snapshot(previous, path):
 @serialized_catalog_run
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--regions',nargs='+',choices=list(REGIONS),default=list(REGIONS));parser.add_argument('--bootstrap-lookback-hours',type=int,default=24)
-    args=parser.parse_args();dest=ROOT/'shared/data/catalog/osm.json'
-    try: previous=json.loads(dest.read_text()) if dest.exists() else {'routes':[]}
+    args=parser.parse_args();dest=ROOT/'shared/data/catalog/osm.json.gz'
+    try: previous=json.loads(read_catalog(dest)) if dest.exists() else {'routes':[]}
     except (OSError,json.JSONDecodeError) as exc: raise SystemExit(f'Cannot safely read OSM catalog; previous snapshot retained: {exc}')
     validate_previous_snapshot(previous,dest)
     records={r['id']:r for r in previous['routes']}
@@ -265,7 +266,7 @@ def main():
         # These are records returned by this incremental refresh, not a count
         # of all catalog records in a region or a measure of geographic coverage.
         snapshot.update({'generatedAt':now,'license':'ODbL-1.0','attribution':'© OpenStreetMap contributors','licenseUrl':'https://www.openstreetmap.org/copyright','lastRefreshCounts':counts,'coverage':counts,'routes':sorted(records.values(),key=lambda r:r['id'])})
-    dest.parent.mkdir(parents=True,exist_ok=True);temp=dest.with_suffix('.tmp');temp.write_text(json.dumps(snapshot,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n');os.replace(temp,dest)
+    dest.parent.mkdir(parents=True,exist_ok=True);temp=dest.with_suffix('.tmp');temp.write_bytes(pack_catalog(dest, (json.dumps(snapshot,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n').encode('utf-8')));os.replace(temp,dest)
     result={'catalogCount':len(records),'lastRefreshCounts':counts,'coverage':counts,'sourceCursors':cursors,'failures':len(failures),'sourceBudget':budget}
     print(json.dumps(result,ensure_ascii=False))
     if not counts:raise SystemExit('No OSM regions refreshed; query budget and failure state saved without advancing source watermarks')

@@ -15,7 +15,7 @@ import shutil
 import tempfile
 import zlib
 from catalog_publication_validation import validate_news_catalog, validate_route_catalog
-from catalog_sources import PUBLIC_CATALOG_FILES
+from catalog_sources import open_catalog, PUBLIC_CATALOG_FILES
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE_SIZE = 400
@@ -39,13 +39,13 @@ def encode(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode('utf-8')
 
 
-def read_bounded_bytes(path, per_file_limit, label, remaining_total_budget=None):
+def read_bounded_bytes(path, per_file_limit, label, remaining_total_budget=None, *, catalog=False):
     limit = per_file_limit
     if remaining_total_budget is not None:
         limit = min(limit, remaining_total_budget)
     if limit < 0:
         raise ValueError(f'{label}: remaining input budget is invalid')
-    with Path(path).open('rb') as stream:
+    with (open_catalog(path) if catalog else Path(path).open('rb')) as stream:
         payload = stream.read(limit + 1)
     if len(payload) > limit:
         raise InputBudgetExceeded(f'{label}: input exceeds the {limit}-byte read budget')
@@ -219,7 +219,7 @@ def prepare(source_filter=None, excluded_sources=None):
     for source, relative in selected.items():
         raw = read_bounded_bytes(
             ROOT / 'shared' / relative, MAX_CATALOG_FILE_BYTES, f'{source} catalog',
-            MAX_TOTAL_CATALOG_BYTES - catalog_bytes_read,
+            MAX_TOTAL_CATALOG_BYTES - catalog_bytes_read, catalog=True,
         )
         catalog_bytes_read += len(raw)
         data = json.loads(raw)

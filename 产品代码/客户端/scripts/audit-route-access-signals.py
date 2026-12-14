@@ -15,7 +15,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from catalog_sources import PUBLIC_CATALOG_FILES, PUBLIC_CATALOG_LABELS
+from catalog_sources import open_catalog, PUBLIC_CATALOG_FILES, PUBLIC_CATALOG_LABELS
 
 MAX_REVIEW_ITEMS = 20000
 MAX_REVIEW_CANDIDATE_BYTES = 47 * 1024 * 1024
@@ -140,7 +140,7 @@ def _read_json_bounded(path, per_file_limit, remaining_total_budget, label):
     limit = min(per_file_limit, remaining_total_budget)
     if limit < 0:
         raise ValueError(f'{label}: remaining input budget is invalid')
-    with path.open('rb') as stream:
+    with open_catalog(path) as stream:
         payload = stream.read(limit + 1)
     if len(payload) > limit:
         raise ValueError(f'{label}: JSON input exceeds the {limit}-byte read budget')

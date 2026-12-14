@@ -4,6 +4,7 @@
 This adds discovery metadata and a bounds-center only. It does not create a
 navigable track or infer opening/access status. Source files are never modified.
 """
+from catalog_sources import pack_catalog, read_catalog
 import argparse
 import atexit
 import datetime as dt
@@ -21,7 +22,7 @@ from importlib.machinery import SourceFileLoader
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-DEST = ROOT / "shared/data/catalog/osm.json"
+DEST = ROOT / "shared/data/catalog/osm.json.gz"
 REGIONS = (
     "china", "hong-kong", "macao", "europe", "north-america", "japan",
     "oceania", "south-america", "africa", "central-america", "antarctica",
@@ -153,7 +154,7 @@ def reject_empty_source_reconciliation(candidates, catalog_rows, source_id):
 
 
 def valid_catalog(path):
-    value = json.loads(path.read_bytes())
+    value = json.loads(read_catalog(path))
     if not isinstance(value, dict) or value.get("schemaVersion") != 1 or not isinstance(value.get("routes"), list):
         raise ValueError("Existing OSM catalog has an unsupported schema; left unchanged")
     identities = set()
@@ -494,7 +495,7 @@ def main():
         try:
             with tempfile.NamedTemporaryFile(mode="wb", dir=catalog_path.parent, delete=False) as handle:
                 temporary_catalog = Path(handle.name)
-                handle.write((json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8"))
+                handle.write(pack_catalog(catalog_path, (json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")))
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary_catalog, catalog_path)

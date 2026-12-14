@@ -7,7 +7,7 @@ import argparse,os,subprocess,tempfile,json,hashlib,zlib
 from datetime import datetime
 from pathlib import Path
 from catalog_publication_validation import validate_news_catalog,validate_route_catalog
-from catalog_sources import PUBLIC_CATALOG_FILES, PUBLIC_CATALOG_SOURCES
+from catalog_sources import open_catalog, PUBLIC_CATALOG_FILES, PUBLIC_CATALOG_SOURCES
 ROOT=Path(__file__).resolve().parents[1]
 MAX_PAGE_COMPRESSED_BYTES=2*1024*1024
 MAX_PAGE_UNCOMPRESSED_BYTES=4*1024*1024
@@ -17,10 +17,10 @@ MAX_MANIFEST_BYTES=1024*1024
 MAX_SOURCE_CATALOG_BYTES=128*1024*1024
 def encode(value):
  return json.dumps(value,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf-8')
-def read_bounded_bytes(path,max_bytes,label):
+def read_bounded_bytes(path,max_bytes,label,*,catalog=False):
  path=Path(path)
  if path.is_symlink() or not path.is_file():raise ValueError(f'{label}: expected a regular file')
- with path.open('rb') as handle:
+ with (open_catalog(path) if catalog else path.open('rb')) as handle:
   payload=handle.read(max_bytes+1)
  if len(payload)>max_bytes:raise ValueError(f'{label}: size exceeds budget')
  return payload
@@ -82,7 +82,7 @@ def validate(source_filter=None,excluded_sources=None):
   version=manifest['snapshot']
   if len(version)!=64 or any(c not in '0123456789abcdef' for c in version):raise ValueError('Invalid snapshot')
   source_path=ROOT/'shared'/PUBLIC_CATALOG_FILES[source]
-  source_bytes=read_bounded_bytes(source_path,MAX_SOURCE_CATALOG_BYTES,f'{source}: source catalog')
+  source_bytes=read_bounded_bytes(source_path,MAX_SOURCE_CATALOG_BYTES,f'{source}: source catalog',catalog=True)
   if hashlib.sha256(source_bytes).hexdigest()!=version:
    raise ValueError(f'{source}: snapshot hash does not match the authoritative source catalog')
   source_data=json.loads(source_bytes)

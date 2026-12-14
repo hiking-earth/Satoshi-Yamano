@@ -4,6 +4,7 @@
 Each source is checksum-verified before import. Import failures preserve their
 checkpoint/PBF; successful imports stay discovery-only and never infer access.
 """
+from catalog_sources import read_catalog
 import argparse
 import datetime as dt
 import hashlib
@@ -17,7 +18,7 @@ from pbf_reconciliation import parse_importer_result
 ROOT = Path(__file__).resolve().parents[1]
 DOWNLOADER = ROOT / 'scripts/download-geofabrik-pbf.py'
 IMPORTER = ROOT / 'scripts/import-osm-pbf-catalog.py'
-CATALOG = ROOT / 'shared/data/catalog/osm.json'
+CATALOG = ROOT / 'shared/data/catalog/osm.json.gz'
 MAX_SOURCE_BYTES = 900_000_000
 
 # Individual extracts keep peak scratch-space requirements bounded on free
@@ -63,7 +64,7 @@ def run(command):
 
 
 def catalog_import(source_id):
-    data = json.loads(CATALOG.read_text(encoding='utf-8'))
+    data = json.loads(read_catalog(CATALOG))
     return next((item for item in data.get('pbfImports', []) if item.get('sourceId') == source_id), None)
 
 

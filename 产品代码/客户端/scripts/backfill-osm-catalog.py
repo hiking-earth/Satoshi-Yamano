@@ -2,10 +2,11 @@
 """Resumable bounded spatial inventory; successful tiles revisit for updates.
 Large tiles split rather than silently dropping older records at a result limit.
 """
+from catalog_sources import pack_catalog, read_catalog
 import argparse,datetime,json,pathlib,time,os,math,atexit
 from importlib.machinery import SourceFileLoader
 SOURCE=SourceFileLoader('hiking_osm',str(pathlib.Path(__file__).with_name('update-route-catalog.py'))).load_module()
-ROOT=pathlib.Path(__file__).resolve().parents[1];DEST=ROOT/'shared/data/catalog/osm.json';STATE=ROOT/'shared/data/catalog/osm-backfill-state.json'
+ROOT=pathlib.Path(__file__).resolve().parents[1];DEST=ROOT/'shared/data/catalog/osm.json.gz';STATE=ROOT/'shared/data/catalog/osm-backfill-state.json'
 REGION_PRIORITY=['china','japan','south-asia','europe','north-america','oceania','south-america','africa','asia']
 # Approximate destination/city centers spread the first passes across more
 # provinces; they affect queue order only and are not route/access assertions.
@@ -52,7 +53,7 @@ def cells():
 parser=argparse.ArgumentParser();parser.add_argument('--tiles',type=int,default=8);parser.add_argument('--allow-public-worldwide-overpass-scan',action='store_true',help='explicitly acknowledge this resumable grid scan queries most of the world using public Overpass; prefer regional extracts or an authorized service');args=parser.parse_args()
 if not args.allow_public_worldwide_overpass_scan:raise SystemExit('Paused: public Overpass documentation discourages stitched worldwide bounding-box downloads. Preserve the checkpoint; migrate to regional extracts or an authorized sustainable service before resuming.')
 atexit.register(SOURCE.acquire_catalog_run_lock())
-previous=json.loads(DEST.read_text());state=previous.get('backfillState') or (json.loads(STATE.read_text()) if STATE.exists() else {'schemaVersion':1,'queue':cells(),'completed':[],'cycle':0})
+previous=json.loads(read_catalog(DEST));state=previous.get('backfillState') or (json.loads(STATE.read_text()) if STATE.exists() else {'schemaVersion':1,'queue':cells(),'completed':[],'cycle':0})
 if state.get('reconciliationVersion')!=1:
  state={'schemaVersion':1,'queue':cells(),'completed':[],'cycle':0,'reconciliationVersion':1}
  state['cycleStartedAt']=datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -110,4 +111,4 @@ if not state['queue']:
 previous.update({'backfillState':state,'routes':sorted(records.values(),key=lambda r:r['id']),'generatedAt':now,'failures':failures,'backfill':{'completedTiles':len(state['completed']),'pendingTiles':len(state['queue']),'cycle':state['cycle'],'lastProcessedTiles':processed},'coverageNote':'Bounded full-membership spatial backfill and revisits; incomplete until the pending queue has been traversed. No opening or navigation permission implied.'})
 # Snapshot includes the authoritative cursor; the separate state is a compatibility mirror.
 for path,data in [(DEST,previous),(STATE,state)]:
- tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(data,ensure_ascii=False,indent=None if path==DEST else 2,separators=(',',':') if path==DEST else None,allow_nan=False)+'\n');os.replace(tmp,path)
+ tmp=path.with_suffix('.tmp');tmp.write_bytes(pack_catalog(path, (json.dumps(data,ensure_ascii=False,indent=None if path==DEST else 2,separators=(',',':') if path==DEST else None,allow_nan=False)+'\n').encode('utf-8')));os.replace(tmp,path)

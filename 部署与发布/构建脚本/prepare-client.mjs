@@ -92,7 +92,7 @@ function run(command, args, cwd, extra = {}) {
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const catalogFiles = {
-  osm: ['shared/data/catalog/osm.json', 'routes'],
+  osm: ['shared/data/catalog/osm.json.gz', 'routes'],
   usfs: ['shared/data/catalog/usfs.json', 'routes'],
   hk: ['shared/data/catalog/hk-afcd.json', 'routes'],
   nzdoc: ['shared/data/catalog/nzdoc.json', 'routes'],
@@ -115,7 +115,10 @@ function verifyPinnedCatalog(sourceName, sourceFolder, manifest) {
   const source = catalogFiles[sourceName];
   if (!source) throw new Error(`Pinned ${sourceName} catalog source mapping missing`);
   const [catalogRelative, key] = source;
-  const catalogBytes = readFileSync(path.join(clientRoot, catalogRelative));
+  const storedBytes = readFileSync(path.join(clientRoot, catalogRelative));
+  const catalogBytes = catalogRelative.endsWith('.gz')
+    ? gunzipSync(storedBytes, { maxOutputLength: 128 * 1024 * 1024 })
+    : storedBytes;
   const catalog = JSON.parse(catalogBytes);
   const rows = catalog[key];
   const expectedPageCount = Math.max(1, Math.ceil(manifest.total / 400));

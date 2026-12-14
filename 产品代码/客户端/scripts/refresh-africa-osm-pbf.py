@@ -4,6 +4,7 @@
 Only the non-overlapping country table is used. Every source is checksum-
 verified and byte-capped before import. Imports remain discovery-only.
 """
+from catalog_sources import read_catalog
 import argparse
 import datetime as dt
 from html.parser import HTMLParser
@@ -21,7 +22,7 @@ from pbf_reconciliation import parse_importer_result
 ROOT = Path(__file__).resolve().parents[1]
 DOWNLOADER = ROOT / 'scripts/download-geofabrik-pbf.py'
 IMPORTER = ROOT / 'scripts/import-osm-pbf-catalog.py'
-CATALOG = ROOT / 'shared/data/catalog/osm.json'
+CATALOG = ROOT / 'shared/data/catalog/osm.json.gz'
 SOURCE_PAGE = 'https://download.geofabrik.de/africa.html'
 MAX_SOURCE_BYTES = 900_000_000
 MAX_PAGE_BYTES = 2_000_000
@@ -121,12 +122,12 @@ def run(command):
 
 
 def imported_record(source_id):
-    data = json.loads(CATALOG.read_text(encoding='utf-8'))
+    data = json.loads(read_catalog(CATALOG))
     return next((row for row in data.get('pbfImports', []) if row.get('sourceId') == source_id), None)
 
 
 def catalog_state():
-    raw = CATALOG.read_bytes()
+    raw = read_catalog(CATALOG)
     data = json.loads(raw)
     return {'sha256': hashlib.sha256(raw).hexdigest(),
             'routes': {row['id']: row for row in data.get('routes', [])}}

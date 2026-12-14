@@ -6,6 +6,8 @@ the six-hour collector runs newer code from the development branch. Merge only
 the OSM discovery rows and PBF provenance so a later collector run cannot
 publish a freshly timestamped but older route set over production.
 """
+from catalog_sources import pack_catalog, read_catalog
+import gzip
 import argparse
 import datetime as dt
 import json
@@ -16,7 +18,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = ROOT / 'shared/data/catalog/osm.json'
+CATALOG = ROOT / 'shared/data/catalog/osm.json.gz'
 PBF_REPORT = re.compile(r'^docs/release/osm-(africa|asia|europe|south-america|oceania|north-america|central-america|antarctica|china|japan)-pbf-refresh-(\d{4}-\d{2}-\d{2})\.json$')
 
 
@@ -99,8 +101,17 @@ def main():
     parser.add_argument('--production-ref', default='origin/main')
     args = parser.parse_args()
     subprocess.check_call(['git', 'fetch', '--no-tags', '--depth=1', 'origin', '+refs/heads/main:refs/remotes/origin/main'], cwd=ROOT)
-    production = json.loads(read_production_file(args.production_ref, 'shared/data/catalog/osm.json'))
-    current = json.loads(CATALOG.read_text(encoding='utf-8'))
+    source = subprocess.check_output(['git', 'rev-parse', '--show-prefix'], cwd=ROOT, text=True).strip()
+    for candidate in (source + 'shared/data/catalog/osm.json.gz', source + 'shared/data/catalog/osm.json',
+                      'shared/data/catalog/osm.json.gz', 'shared/data/catalog/osm.json'):
+        if subprocess.run(['git', 'cat-file', '-e', f'{args.production_ref}:{candidate}'], cwd=ROOT,
+                          stderr=subprocess.DEVNULL).returncode == 0:
+            payload = read_production_file(args.production_ref, candidate)
+            production = json.loads(gzip.decompress(payload) if candidate.endswith('.gz') else payload)
+            break
+    else:
+        raise ValueError(f'OSM catalog missing from {args.production_ref}')
+    current = json.loads(read_catalog(CATALOG))
     for field in ('schemaVersion', 'license', 'attribution', 'licenseUrl'):
         if production.get(field) != current.get(field):
             raise ValueError(f'OSM production/current {field} differs; refusing to merge')
@@ -115,8 +126,8 @@ def main():
     current['sourceCursors'] = cursors
     generated = [parse_time(value, label) for value, label in ((production.get('generatedAt'), 'production generatedAt'), (current.get('generatedAt'), 'current generatedAt'))]
     current['generatedAt'] = max(generated).isoformat().replace('+00:00', 'Z')
-    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=CATALOG.parent, prefix=CATALOG.name + '.', suffix='.tmp', delete=False) as handle:
-        handle.write(json.dumps(current, ensure_ascii=False, indent=2) + '\n')
+    with tempfile.NamedTemporaryFile(mode='wb', dir=CATALOG.parent, prefix=CATALOG.name + '.', suffix='.tmp', delete=False) as handle:
+        handle.write(pack_catalog(CATALOG, (json.dumps(current, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf-8')))
         temporary = Path(handle.name)
     try:
         os.replace(temporary, CATALOG)
