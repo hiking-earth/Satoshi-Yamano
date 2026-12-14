@@ -16,6 +16,10 @@
 # next.js
 /.next/
 /.vinext/
+/产品代码/前端/.next/
+/产品代码/前端/.vinext/
+/产品代码/前端/.wrangler/
+/产品代码/前端/dist/
 /out/
 
 # macOS metadata and Python caches
@@ -59,3 +63,7 @@ public/route-catalog/
 # 本地个人资料与私有配置
 /工作区/
 /本地私有/
+
+/产品代码/前端/public/client-app/
+/产品代码/前端/public/route-catalog/
+/产品代码/数据与知识/网站数据/catalog/

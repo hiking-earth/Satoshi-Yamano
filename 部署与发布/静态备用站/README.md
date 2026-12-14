@@ -10,7 +10,7 @@
 
 ## 可移交的打包与 Pages 入口
 
-`python3 scripts/prepare-static-fallback.py --output <一个尚不存在的新目录>` 只复制页面、地球影像和来源记录三类指定文件，核对影像来源哈希，并生成 `source-record.json` 与 `.nojekyll`。它不运行 Next.js、不读取云密钥、不覆盖旧目录。来源记录区分提交与未提交改动，打包不代表功能验收或部署完成。
+`python3 部署与发布/构建脚本/prepare-static-fallback.py --output <一个尚不存在的新目录>` 只复制页面、地球影像和来源记录三类指定文件，核对影像来源哈希，并生成 `source-record.json` 与 `.nojekyll`。它不运行 Next.js、不读取云密钥、不覆盖旧目录。来源记录区分提交与未提交改动，打包不代表功能验收或部署完成。
 
 网站仓库的 `.github/workflows/static-fallback-pages.yml` 仅手动触发。默认 `publish=false`，只生成保留14天的静态 Artifact，可用于其他静态平台；不会更新现有网站。功能验收会话检查后，所有者可在仓库 Settings → Pages 将 Source 设为 GitHub Actions，再从 main 手动选择 `publish=true`。流程只向该仓库的 GitHub Pages 发布，不接触 Cloudflare 或 Sites。
 

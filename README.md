@@ -42,10 +42,11 @@ npm run dev:desktop    # 桌面开发
 npm run build:desktop  # 覆盖同一位置的本机候选 .app，不生成其他平台包
 ```
 
-网站默认地址为 `http://localhost:8080/`。macOS 本机候选 App 固定输出到 `clients/desktop/src-tauri/target/release/bundle/macos/徒步地球.app`。开发、安装和验收记录见 [仓库整合与开发准备](项目文档/仓库整合与开发准备-2026-11-13.md)。
+网站默认地址为 `http://localhost:8080/`。macOS 本机候选 App 固定输出到 `本地私有/桌面构建/target/release/bundle/macos/徒步地球.app`。开发、安装和验收记录见 [仓库整合与开发准备](项目文档/仓库整合与开发准备-2026-11-13.md)。
 
 ```bash
 npm run lint
+npm run check:web
 npm run check:client
 npm test
 ```
@@ -54,13 +55,15 @@ npm test
 
 ## 发布流程
 
-Cloudflare Workers 是主站运行环境。候选版通过检查后手动部署主站，配置位于构建产物 `dist/server/wrangler.json`。GitHub Pages 静态备用站有独立的手动工作流。
+Cloudflare Workers 是主站运行环境。`npm run build` 完成后，网站产物位于 `本地私有/网站构建/dist/`，可通过 `npm start` 本地预览。GitHub Pages 静态备用站有独立的手动工作流。
 
 ```bash
 npm run build
-cd dist/server
+cd 本地私有/网站构建/dist/server
 npx wrangler deploy --config wrangler.json
 ```
+
+使用要求从根目录读取 `dist/` 的打包工具时，可运行 `HIKING_KEEP_ROOT_DIST=1 npm run build`。
 
 ## 数据与使用边界
 
@@ -71,31 +74,32 @@ npx wrangler deploy --config wrangler.json
 ## 贡献与安全
 
 - 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)
-- 安全问题请按 [SECURITY.md](SECURITY.md) 所述方式报告，不要公开提交漏洞细节。
+- 安全问题请按 [SECURITY.md](.github/SECURITY.md) 所述方式报告，不要公开提交漏洞细节。
 - 仓库已包含 [MIT 许可证](LICENSE)。第三方数据和素材的使用条件见各自的来源与许可记录。
 
 ## 项目结构
 
 ```text
-app/                 页面与 Cloudflare 兼容 API
-components/          功能中心与界面组件
-data/                路线、来源和探索数据
-clients/app/         共享客户端和云函数
-clients/desktop/     Tauri 桌面端
-clients/shared/      跨端共享数据、设计和版本清单
+产品代码/前端/app/   页面与 Cloudflare 兼容 API
+产品代码/前端/components/   功能中心与界面组件
+产品代码/数据与知识/网站数据/   路线、来源和探索数据
+产品代码/客户端/app/         共享客户端和云函数
+产品代码/客户端/desktop/     Tauri 桌面端
+产品代码/客户端/shared/      跨端共享数据、设计和版本清单
 产品代码/后端/       Worker、数据库定义、迁移和 D1 示例
-scripts/             构建与发布脚本
+部署与发布/构建脚本/    构建与发布脚本
 .github/workflows/   CI、候选构建与静态备用站工作流
-tests/               产品边界与渲染回归测试
+产品代码/前端/tests/    网站回归测试
+共享规范/接口契约/      可独立维护的跨端类型
 项目文档/                项目文档和历史记录
 团队交接/仓库记录/            历史迁移和审计记录
 部署与发布/静态备用站/     静态备用站
-public/              网站公开静态资源
-build/               Sites 构建插件
+产品代码/前端/public/   网站公开静态资源
+部署与发布/构建插件/    Sites 构建插件
 .openai/             Sites 项目绑定
 ```
 
-客户端入口见 [客户端 README](clients/README.md)。本地私有配置和临时资料可放在 Git 忽略的 `local-private/` 中。
+根目录保留 npm 依赖清单和锁文件。`node_modules/` 由 npm 在根目录管理。网站框架配置及生成的类型入口位于 `产品代码/前端/`。个人工作资料放在 `工作区/`，本地私有配置、构建产物与 TypeScript 缓存放在 `本地私有/`。客户端开发入口见 [客户端 README](产品代码/客户端/README.md)。
 
 ## 项目状态
 

@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/hiking-earth/hiking-earth.git",
+  "ref": "ab62579a4fecd059a8a760158a250f01f0688f10",
+  "path": "产品代码/客户端",
+  "mode": "monorepo",
+  "note": "ref records the imported upstream commit; current builds use 产品代码/客户端/ from the same repository commit.",
+  "importRepository": "https://github.com/hiking-earth/clients.git"
+}
