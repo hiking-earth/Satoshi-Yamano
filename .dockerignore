@@ -1,0 +1,9 @@
+node_modules
+**/node_modules
+.git
+本地私有
+工作区
+10-部署上架/data
+*.log
+.DS_Store
+__pycache__

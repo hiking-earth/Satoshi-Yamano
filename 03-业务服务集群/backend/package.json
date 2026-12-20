@@ -1,0 +1,11 @@
+{
+  "name": "@shanyezhitu/backend",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "山野智途后端 API（零第三方依赖，Node 22 原生 http + JSON 存储）",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "shanyezhitu",
+  "version": "0.0.1",
+  "private": true,
+  "description": "山野智途 —— AI 路线规划与智能足垫感知平台（最小 MVP）",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev:web": "npm --prefix 01-客户端多端/web run dev",
+    "build:web": "npm --prefix 01-客户端多端/web run build",
+    "type-check:web": "npm --prefix 01-客户端多端/web run type-check",
+    "start": "node 03-业务服务集群/backend/src/server.mjs",
+    "dev:api": "node --watch 03-业务服务集群/backend/src/server.mjs",
+    "test": "node --test 03-业务服务集群/backend/test/*.test.mjs",
+    "check": "npm run type-check:web && npm run test",
+    "build": "npm run build:web"
+  }
+}

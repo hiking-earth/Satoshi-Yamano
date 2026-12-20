@@ -1,0 +1,28 @@
+# CI 工作流：安装前端依赖 → 类型检查 → 后端测试 → 前端构建
+# 说明：GitHub Actions 要求工作流位于仓库根 .github/workflows/，故在此登记，而非放入 09 层目录。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: 01-客户端多端/web/package-lock.json
+      - run: npm --prefix 01-客户端多端/web ci
+      - run: npm run type-check:web
+      - run: npm test
+      - run: npm run build:web

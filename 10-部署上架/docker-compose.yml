@@ -1,0 +1,39 @@
+# 容器编排（10-部署上架/docker-compose.yml）
+# 职责：在单台香港 ECS 上运行 app（Node 后端 + 前端静态文件）与 caddy（自动 HTTPS 反向代理）。
+# 数据持久化：./data 映射到容器 /app/data（JSON 存储）；caddy 证书保存在命名卷中。
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: 10-部署上架/Dockerfile
+    environment:
+      DATA_DIR: /app/data
+      WEB_DIST: /app/web-dist
+      PORT: "3000"
+      TZ: Asia/Shanghai
+      # 可选：配置后开启 LLM 摘要增强，不配置则使用规则引擎；密钥不写入仓库。
+      # LLM_API_KEY: ""
+      # LLM_BASE_URL: ""
+      # LLM_MODEL: ""
+    volumes:
+      - ./data:/app/data
+    expose:
+      - "3000"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

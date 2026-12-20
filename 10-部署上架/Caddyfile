@@ -1,0 +1,19 @@
+# Caddy 配置（10-部署上架/Caddyfile）
+# 职责：为 shanyezhitu.nanyuai.top 自动申请/续期 HTTPS 证书，并反向代理到 app:3000；
+# 额外补充 HSTS 与基础安全头（应用本身也会输出 CSP 等安全响应头）。
+shanyezhitu.nanyuai.top {
+	encode zstd gzip
+	header {
+		-Strict-Transport-Security
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy app:3000
+}
+
+# 健康检查用本地地址（不对外暴露端口）
+:8080 {
+	respond /healthz "ok" 200
+}

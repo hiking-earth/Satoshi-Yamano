@@ -1,0 +1,840 @@
+openapi: 3.1.0
+info:
+  title: 山野智途 MVP API
+  version: 0.1.0
+  description: |
+    山野智途——AI 路线规划与装备匹配平台最小 MVP 接口契约（v0.1）。
+    软件版本 v0.0.1（测试版）。通用约定：
+    - 请求/响应均为 application/json（UTF-8）。
+    - 请求头 X-Client-Id（可选，默认 demo）用于 MVP 数据隔离。
+    - 错误格式：{ "error": { "code": "...", "message": "..." } }
+servers:
+  - url: https://shanyezhitu.nanyuai.top
+    description: 生产环境（香港 ECS + Caddy HTTPS）
+  - url: http://localhost:3000
+    description: 本地开发/测试
+tags:
+  - name: system
+    description: 健康检查与元信息
+  - name: routes
+    description: 路线库
+  - name: plan
+    description: 需求解析与可解释规划
+  - name: weather
+    description: 天气窗口（Open-Meteo 代理）
+  - name: gear
+    description: 装备账本
+  - name: trips
+    description: 行程与复盘
+  - name: insole
+    description: 智能足垫特征帧与指标
+paths:
+  /api/health:
+    get:
+      tags: [system]
+      summary: 健康检查
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, name, version, stage, time]
+                properties:
+                  status: { type: string, const: ok }
+                  name: { type: string, example: 山野智途 }
+                  version: { type: string, example: v0.0.1 }
+                  stage: { type: string, enum: [test, prerelease, official] }
+                  time: { type: string, format: date-time }
+  /api/meta:
+    get:
+      tags: [system]
+      summary: 平台元信息与边界声明
+      responses:
+        '200':
+          description: 元信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  version: { type: string }
+                  stage: { type: string }
+                  versionScheme: { type: string }
+                  activities: { type: array, items: { type: string } }
+                  gearCategories: { type: array, items: { type: string } }
+                  insoleProtocol: { type: string, const: insole-feature-frame-v1 }
+                  insoleDisclaimer: { type: string }
+                  boundaries: { type: array, items: { type: string } }
+                  routeCount: { type: integer }
+  /api/routes:
+    get:
+      tags: [routes]
+      summary: 路线列表（摘要）
+      responses:
+        '200':
+          description: 路线摘要列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: { type: string }
+                  routes: { type: array, items: { $ref: '#/components/schemas/RouteSummary' } }
+  /api/routes/{id}:
+    get:
+      tags: [routes]
+      summary: 路线详情
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: 路线详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  route: { $ref: '#/components/schemas/Route' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/brief/parse:
+    post:
+      tags: [plan]
+      summary: 自然语言解析为需求草稿
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: { type: string, maxLength: 300 }
+      responses:
+        '200':
+          description: 解析结果与追问
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  brief: { $ref: '#/components/schemas/PlanBrief' }
+                  hints: { type: array, items: { type: string } }
+                  followUps: { type: array, items: { $ref: '#/components/schemas/FollowUp' } }
+  /api/plan:
+    post:
+      tags: [plan]
+      summary: 生成可解释规划方案
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanRequest' }
+      responses:
+        '200':
+          description: 规划结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanResponse' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/weather:
+    get:
+      tags: [weather]
+      summary: 天气窗口
+      parameters:
+        - in: query
+          name: lat
+          required: true
+          schema: { type: number }
+        - in: query
+          name: lon
+          required: true
+          schema: { type: number }
+        - in: query
+          name: date
+          required: false
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: 天气窗口（可能 available=false）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WeatherWindow' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/gear:
+    get:
+      tags: [gear]
+      summary: 装备账本列表与汇总
+      responses:
+        '200':
+          description: 列表与汇总
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/GearRecord' } }
+                  summary:
+                    type: object
+                    properties:
+                      count: { type: integer }
+                      totalCost: { type: number }
+                      attention: { type: integer }
+    post:
+      tags: [gear]
+      summary: 登记装备
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GearInput' }
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item: { $ref: '#/components/schemas/GearRecord' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/gear/{id}:
+    patch:
+      tags: [gear]
+      summary: 更新装备
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GearInput' }
+      responses:
+        '200':
+          description: 更新后的装备
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item: { $ref: '#/components/schemas/GearRecord' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [gear]
+      summary: 删除装备
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/trips:
+    get:
+      tags: [trips]
+      summary: 行程列表（含复盘报告）
+      responses:
+        '200':
+          description: 行程列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Trip' } }
+    post:
+      tags: [trips]
+      summary: 保存行程
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, maxLength: 100 }
+                routeId: { type: string }
+                routeName: { type: string }
+                date: { type: string, format: date }
+                role: { type: string }
+                status: { type: string, enum: [planned, completed] }
+                plan:
+                  type: object
+                  properties:
+                    distanceKm: { type: number }
+                    ascentM: { type: number }
+                    durationHours: { type: number }
+                    difficulty: { type: string }
+                gearUsed: { type: array, items: { type: string } }
+                feedback: { type: object }
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trip: { $ref: '#/components/schemas/Trip' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/trips/{id}:
+    get:
+      tags: [trips]
+      summary: 行程详情
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 行程详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trip: { $ref: '#/components/schemas/Trip' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [trips]
+      summary: 更新行程实际数据与反馈
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                status: { type: string, enum: [planned, completed] }
+                actual:
+                  type: object
+                  properties:
+                    distanceKm: { type: number }
+                    ascentM: { type: number }
+                    durationHours: { type: number }
+                    weatherNote: { type: string }
+                feedback: { type: object }
+                gearUsed: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: 更新后的行程
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trip: { $ref: '#/components/schemas/Trip' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [trips]
+      summary: 删除行程
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/insole/sessions:
+    get:
+      tags: [insole]
+      summary: 足垫会话列表
+      responses:
+        '200':
+          description: 会话列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/InsoleSession' } }
+    post:
+      tags: [insole]
+      summary: 提交特征帧并解算
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [frames]
+              properties:
+                name: { type: string, maxLength: 60 }
+                activity: { type: string, enum: [walk, run] }
+                frames:
+                  type: array
+                  minItems: 1
+                  maxItems: 7200
+                  items: { $ref: '#/components/schemas/InsoleFrame' }
+      responses:
+        '201':
+          description: 已创建会话
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session: { $ref: '#/components/schemas/InsoleSession' }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/insole/simulate:
+    post:
+      tags: [insole]
+      summary: 生成确定性模拟会话
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                activity: { type: string, enum: [walk, run], default: walk }
+                durationSec: { type: integer, minimum: 30, maximum: 1800, default: 600 }
+                seed: { type: integer, default: 20261220 }
+      responses:
+        '201':
+          description: 已创建模拟会话
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session: { $ref: '#/components/schemas/InsoleSession' }
+  /api/insole/sessions/{id}:
+    get:
+      tags: [insole]
+      summary: 足垫会话详情
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: 会话详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session: { $ref: '#/components/schemas/InsoleSession' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+  responses:
+    BadRequest:
+      description: 请求参数无效
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+    PlanRequest:
+      type: object
+      properties:
+        query: { type: string, maxLength: 300 }
+        activity: { type: string, enum: [不限, 徒步登山, 越野跑, 骑行, 滑雪, 自驾, 攀岩, 水上] }
+        hours: { type: number, minimum: 0.5, maximum: 72 }
+        fitness: { type: string, enum: ['', 新手, 进阶, 挑战] }
+        date: { type: string, format: date }
+        party: { type: string, enum: ['', 独行, 朋友, 家庭, 团队] }
+        budget: { type: number, minimum: 0, maximum: 100000 }
+        riskTolerance: { type: string, enum: [保守, 均衡, 进取] }
+        ownedGear: { type: array, items: { type: string } }
+        emergencyContact: { type: string, maxLength: 100 }
+    PlanBrief:
+      type: object
+      properties:
+        query: { type: string }
+        parsedHints: { type: array, items: { type: string } }
+        activity: { type: string }
+        hours: { type: [number, 'null'] }
+        fitness: { type: string }
+        date: { type: string }
+        party: { type: string }
+        budget: { type: [number, 'null'] }
+        riskTolerance: { type: string }
+        ownedGear: { type: array, items: { type: string } }
+        emergencyContact: { type: string }
+        placeHints: { type: array, items: { type: string } }
+    FollowUp:
+      type: object
+      properties:
+        field: { type: string }
+        question: { type: string }
+        options: { type: array, items: { type: string } }
+    RouteSource:
+      type: object
+      properties:
+        label: { type: string }
+        url: { type: string }
+        checkedAt: { type: string }
+    RouteSummary:
+      type: object
+      required: [id, name, type, region]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        type: { type: string }
+        region: { type: string }
+        center:
+          type: object
+          properties:
+            lat: { type: number }
+            lon: { type: number }
+        distanceKm: { type: number }
+        ascentM: { type: number }
+        durationHours: { type: number }
+        difficulty: { type: string }
+        riskLevel: { type: string }
+        packStyle: { type: string }
+        bestSeasons: { type: array, items: { type: string } }
+        signal: { type: string }
+        permit: { type: string }
+        supplies: { type: array, items: { type: string } }
+        exits: { type: array, items: { type: string } }
+        rescue:
+          type: object
+          properties:
+            name: { type: string }
+            phone: { type: string }
+        riskPoints: { type: array, items: { type: string } }
+        highlights: { type: array, items: { type: string } }
+        gearNeeds: { type: array, items: { type: string } }
+        source: { $ref: '#/components/schemas/RouteSource' }
+        updatedAt: { type: string }
+        confidence: { type: string }
+        uncertainty: { type: array, items: { type: string } }
+        summary: { type: string }
+    Route:
+      allOf:
+        - $ref: '#/components/schemas/RouteSummary'
+        - type: object
+          properties:
+            elevationProfile:
+              type: array
+              items:
+                type: object
+                properties:
+                  km: { type: number }
+                  elev: { type: number }
+            track:
+              type: array
+              items:
+                type: object
+                properties:
+                  lat: { type: number }
+                  lon: { type: number }
+    GearItem:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { type: string }
+        necessity: { type: string, enum: [必备, 建议, 可选] }
+        ownedTag: { type: string }
+        why: { type: string }
+        canRent: { type: boolean }
+        alt: { type: string }
+        priceRange: { type: array, items: { type: number }, minItems: 2, maxItems: 2 }
+        quantity: { type: integer }
+        owned: { type: boolean }
+        priority: { type: integer }
+    GearList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/GearItem' } }
+        gaps: { type: array, items: { $ref: '#/components/schemas/GearItem' } }
+        summary:
+          type: object
+          properties:
+            total: { type: integer }
+            owned: { type: integer }
+            missingRequired: { type: integer }
+            estimatedCost:
+              type: object
+              properties:
+                low: { type: number }
+                high: { type: number }
+        notes: { type: array, items: { type: string } }
+    PlanOption:
+      type: object
+      properties:
+        roleKey: { type: string, enum: [steady, challenge, bailout] }
+        role: { type: string, enum: [稳妥方案, 挑战方案, 保底撤退方案] }
+        route: { $ref: '#/components/schemas/Route' }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        breakdown:
+          type: object
+          properties:
+            fitness: { type: number }
+            time: { type: number }
+            season: { type: number }
+            risk: { type: number }
+            support: { type: number }
+        reasons: { type: array, items: { type: string } }
+        cautions: { type: array, items: { type: string } }
+        uncertainties: { type: array, items: { type: string } }
+        confidence: { type: string }
+        source: { $ref: '#/components/schemas/RouteSource' }
+        updatedAt: { type: string }
+        gear: { $ref: '#/components/schemas/GearList' }
+        checklist:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              label: { type: string }
+              detail: { type: string }
+              done: { type: boolean }
+        emergencyCard:
+          type: object
+          properties:
+            contact: { type: string }
+            meetingPoint: { type: string }
+            routeName: { type: string }
+            region: { type: string }
+            planSummary: { type: string }
+            nearestRescue:
+              type: object
+              properties:
+                name: { type: string }
+                phone: { type: string }
+            exits: { type: array, items: { type: string } }
+            boundary: { type: string }
+    WeatherDay:
+      type: object
+      properties:
+        date: { type: string }
+        weatherCode: { type: integer }
+        weather: { type: string }
+        tempMaxC: { type: number }
+        tempMinC: { type: number }
+        precipitationMm: { type: number }
+        windMaxKmh: { type: number }
+        risks: { type: array, items: { type: string } }
+    WeatherWindow:
+      type: object
+      required: [available, source]
+      properties:
+        available: { type: boolean }
+        source: { type: string }
+        fetchedAt: { type: string }
+        reason: { type: string }
+        uncertainty: { type: string }
+        targetDate: { type: [string, 'null'] }
+        target:
+          oneOf:
+            - $ref: '#/components/schemas/WeatherDay'
+            - type: 'null'
+        window: { type: array, items: { $ref: '#/components/schemas/WeatherDay' } }
+        warnings: { type: array, items: { type: string } }
+        note: { type: string }
+    PlanResponse:
+      type: object
+      properties:
+        version: { type: string }
+        brief: { $ref: '#/components/schemas/PlanBrief' }
+        conditions:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              label: { type: string }
+              value: { type: string }
+        followUps: { type: array, items: { $ref: '#/components/schemas/FollowUp' } }
+        preliminary: { type: boolean }
+        note: { type: string }
+        options: { type: array, items: { $ref: '#/components/schemas/PlanOption' } }
+        summary:
+          type: object
+          properties:
+            headline: { type: string }
+            text: { type: string }
+            basis: { type: array, items: { type: string } }
+        boundaries: { type: array, items: { type: string } }
+        generatedAt: { type: string, format: date-time }
+        weather: { $ref: '#/components/schemas/WeatherWindow' }
+        ai:
+          type: object
+          properties:
+            mode: { type: string, enum: [rule-engine, llm-plus-rules] }
+            enabled: { type: boolean }
+            note: { type: string }
+            summary: { type: string }
+            model: { type: string }
+    GearInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        category: { type: string }
+        brand: { type: string, maxLength: 60 }
+        size: { type: string, maxLength: 30 }
+        purchaseDate: { type: string, maxLength: 10 }
+        purchasePrice: { type: number, minimum: 0 }
+        uses: { type: number, minimum: 0 }
+        distanceKm: { type: number, minimum: 0 }
+        washCount: { type: number, minimum: 0 }
+        notes: { type: string, maxLength: 300 }
+    GearRecord:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { type: string }
+        brand: { type: string }
+        size: { type: string }
+        purchaseDate: { type: string }
+        purchasePrice: { type: number }
+        uses: { type: number }
+        distanceKm: { type: number }
+        washCount: { type: number }
+        notes: { type: string }
+        metrics:
+          type: object
+          properties:
+            costPerUse: { type: [number, 'null'] }
+            costPerKm: { type: [number, 'null'] }
+            totalCost: { type: number }
+        health:
+          type: object
+          properties:
+            level: { type: string, enum: [良好, 关注, 建议更换] }
+            text: { type: string }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    Trip:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        routeId: { type: string }
+        routeName: { type: string }
+        date: { type: string }
+        status: { type: string, enum: [planned, completed] }
+        role: { type: string }
+        plan:
+          type: object
+          properties:
+            distanceKm: { type: number }
+            ascentM: { type: number }
+            durationHours: { type: number }
+            difficulty: { type: string }
+        actual:
+          type: object
+          properties:
+            distanceKm: { type: number }
+            ascentM: { type: number }
+            durationHours: { type: number }
+            weatherNote: { type: string }
+        gearUsed: { type: array, items: { type: string } }
+        feedback: { type: object }
+        report:
+          type: object
+          properties:
+            generatedAt: { type: string }
+            lines: { type: array, items: { type: string } }
+            suggestions: { type: array, items: { type: string } }
+            boundary: { type: string }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+    InsoleFrame:
+      type: object
+      required: [pressure]
+      properties:
+        seq: { type: integer }
+        ts: { type: integer }
+        activity: { type: string, enum: [walk, run, rest] }
+        steps: { type: number, minimum: 0, maximum: 10 }
+        pressure:
+          type: object
+          required: [left, right]
+          properties:
+            left: { type: array, items: { type: number, minimum: 0, maximum: 1000 }, minItems: 4, maxItems: 4 }
+            right: { type: array, items: { type: number, minimum: 0, maximum: 1000 }, minItems: 4, maxItems: 4 }
+        impactG: { type: number, minimum: 0, maximum: 30 }
+        contactMs: { type: number, minimum: 0, maximum: 2000 }
+    InsoleMetrics:
+      type: object
+      required: [protocol, durationSec, frames, steps, avgCadence, balanceIndex, loadShare, pressureByZone, avgContactMs, peakImpactG, cadenceChangePct, hints, confidence, disclaimer]
+      properties:
+        protocol: { type: string, const: insole-feature-frame-v1 }
+        durationSec: { type: integer }
+        frames: { type: integer }
+        steps: { type: number }
+        avgCadence: { type: number }
+        balanceIndex: { type: number, minimum: -1, maximum: 1 }
+        loadShare:
+          type: object
+          properties:
+            left: { type: number }
+            right: { type: number }
+        pressureByZone:
+          type: array
+          items:
+            type: object
+            properties:
+              zone: { type: string }
+              label: { type: string }
+              leftAvg: { type: number }
+              rightAvg: { type: number }
+        avgContactMs: { type: number }
+        peakImpactG: { type: number }
+        cadenceChangePct: { type: number }
+        hints: { type: array, items: { type: string } }
+        confidence: { type: string }
+        disclaimer: { type: string }
+    InsoleSession:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        activity: { type: string, enum: [walk, run] }
+        source: { type: string, enum: [frames, simulated] }
+        metrics: { $ref: '#/components/schemas/InsoleMetrics' }
+        createdAt: { type: string }
