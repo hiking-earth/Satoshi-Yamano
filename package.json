@@ -1,18 +1,20 @@
 {
   "name": "shanyezhitu",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
-  "description": "山野智途 —— AI 路线规划与智能足垫感知平台（最小 MVP）",
+  "description": "山野智途 —— AI 路线规划与智能足垫感知平台（uni-app 多端 + FastAPI + Agent MVP）",
   "engines": {
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev:web": "npm --prefix 01-客户端多端/pc-web run dev",
-    "build:web": "npm --prefix 01-客户端多端/pc-web run build",
+    "dev:web": "npm --prefix 01-客户端多端/pc-web run dev:h5",
+    "dev:mp-weixin": "npm --prefix 01-客户端多端/pc-web run dev:mp-weixin",
+    "build:web": "npm --prefix 01-客户端多端/pc-web run build:h5",
+    "build:mp-weixin": "npm --prefix 01-客户端多端/pc-web run build:mp-weixin",
     "type-check:web": "npm --prefix 01-客户端多端/pc-web run type-check",
-    "start": "node 03-业务服务集群/backend/src/server.mjs",
-    "dev:api": "node --watch 03-业务服务集群/backend/src/server.mjs",
-    "test": "node --test 03-业务服务集群/backend/test/*.test.mjs",
+    "dev:api": "cd 03-业务服务集群/backend && python3 -m uvicorn app.main:app --reload --port 8000",
+    "start": "cd 03-业务服务集群/backend && python3 -m uvicorn app.main:app --host 0.0.0.0 --port 3000",
+    "test": "cd 03-业务服务集群/backend && python3 -m pytest -q",
     "check": "npm run type-check:web && npm run test",
     "build": "npm run build:web"
   }

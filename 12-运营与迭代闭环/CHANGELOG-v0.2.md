@@ -1,0 +1,37 @@
+# 变更日志（CHANGELOG）· 文档 v0.2
+
+## v0.0.2（2026-12-21，测试版）
+
+### 技术栈重构
+- 前端由 React/Vite 迁移为 **uni-app + Vue 3 + TypeScript + Vite + uni-ui**，一套代码支撑 H5 / 桌面端（规划）/ App / 微信小程序；H5 与微信小程序构建均通过。
+- 复用旧版徒步地球 3D 地球实现（ExploreGlobe + 地球纹理解算器 + 投影/输入/缩放控制 + palette），深空 3D 地球成为首页核心；H5 锚点改用原生 Canvas2D 并修复层级。
+- 后端由 Node 迁移为 **FastAPI + Pydantic v2 + SQLite**；接口保持 camelCase 契约并新增统一安全头、异常格式、CORS、`X-Request-Id`；同时兼容 PUT/PATCH。
+- Cloudflare / CloudBase 业务移除并迁移至阿里云香港 ECS；部署改为多阶段 Docker（Node 构建 H5 → Python 运行 FastAPI）+ Caddy。
+- 账号体系迁移到自有后端：邮箱验证码注册/登录/重置、密码登录、scrypt 哈希、JWT 会话、多端设备管理与注销；SMTP 环境变量配置，演示模式 devCode。
+- 后端 Agent：规则工具编排 + DashScope SDK / OpenAI SDK 可选摘要，超时/失败自动回退规则 Agent；`/api/agent/chat` 返回工具 trace。
+- 新增多端功能矩阵（`/api/meta.platforms` + 账号页展示）与前后端平台标识。
+- 文档升级 v0.2：架构、接口契约（Markdown + OpenAPI v0.2）、多端矩阵、交接、隐私说明。
+- 验证：FastAPI pytest 22 项通过；vue-tsc 0 错误；H5 构建与小程序构建成功；无头 Chromium 截图确认 3D 地球与锚点渲染；线上部署验证见 HANDOFF。
+
+## v0.0.1（2026-12-20，测试版）
+
+### 新增
+- 依据商业企划案重建山野智途最小 MVP：React 19 + TypeScript + Vite 前端，Node 22 零依赖后端。
+- 可解释规划引擎：自然语言/表单需求建模 → 追问补全 → 五维评分 → 稳妥/挑战/保底三套方案（依据、风险、不确定项、来源、更新时间）。
+- 装备匹配规则：必备/建议/可选清单、已有装备复用、缺口优先级、预算区间、租赁替代。
+- 出发前检查单（10 项，可勾选）与应急卡片（可复制）。
+- 天气窗口：Open-Meteo 7 天预报 + 阈值风险提示 + 失败降级。
+- 装备账本：成本指标（次均/每公里）与健康/更换阈值提示。
+- 足垫数据页：`insole-feature-frame-v1` 特征帧协议、确定性模拟、BI/压力分区/触地/冲击/趋势提示（非医疗器械声明）。
+- 行程与复盘：保存方案、补充实际数据与反馈、生成对比报告。
+- 文档体系（v0.1）：PRD、架构、边界、版本规范、接口契约（Markdown + OpenAPI 3.1）、交接文档、隐私说明、各层 README。
+- 部署：Docker Compose + Caddy 自动 HTTPS，上线 `https://shanyezhitu.nanyuai.top`（香港 ECS）。
+
+### 变更 / 精简
+- 旧版「徒步地球」完整应用从当前 `main` 移除（保留于远端标签 `archive/pre-rebuild-20261220`）；仅复用其深色户外色板与保守装备规则思路。
+- 仓库由 6,059 个文件精简为约 60 个文件。
+
+### 验证
+- 后端 `node --test`：23 项通过（规划/装备/足垫/账本/接口）。
+- 前端 `tsc --noEmit` 与 Vite 生产构建通过。
+- 线上 `https://shanyezhitu.nanyuai.top` 实测：`/api/health` 返回 `v0.0.1`、首页 200、`POST /api/plan` 返回 3 套方案且 Open-Meteo 天气可用、HTTPS 证书有效（详见 HANDOFF）。

@@ -2,22 +2,12 @@
 
 ## 现状
 
-MVP 为单进程 Node 服务：接入层逻辑内嵌在 `03-业务服务集群/backend/src/server.mjs`，对外 API 前缀 `/api/*`，并由 Caddy 在最外层终止 TLS 与压缩。
-
-| 能力 | 实现位置 | 说明 |
-| --- | --- | --- |
-| HTTPS / 证书 | 生产：`10-部署上架/Caddyfile`（Caddy 自动签发与续期） | 本地开发为 HTTP |
-| 安全响应头 | `server.mjs` `SECURITY_HEADERS` | CSP（仅 self + 内联样式）、`X-Content-Type-Options`、`X-Frame-Options: DENY`、`Referrer-Policy`、`Permissions-Policy` 关闭摄像头/麦克风/定位 |
-| 请求校验 | `server.mjs` `readJson` / 各业务校验函数 | JSON 对象校验、4 MiB 上限、字段长度与枚举回退、路径穿越防护 |
-| 错误格式 | `sendError` | `{error:{code,message}}`；5xx 不泄露堆栈 |
-| 静态资源 | `serveStatic` | SPA 回退、哈希资源长缓存、MIME 白名单、拒绝 `..` 与 NUL |
-| 数据隔离 | `X-Client-Id` | 浏览器匿名标识，仅用于 MVP 个人数据隔离 |
-
-## 契约
-
-- [`contracts/openapi-v0.1.yaml`](contracts/openapi-v0.1.yaml)：OpenAPI 3.1 契约（全部 17 个接口）。
-- 人类可读说明与字段示例见 `00-产品与架构设计/API-CONTRACTS-v0.1.md`。
+- 接入层由 **FastAPI 中间件**实现（`03-业务服务集群/backend/app/main.py`）：安全响应头（CSP、X-Content-Type-Options、X-Frame-Options、Referrer-Policy、Permissions-Policy）、CORS 白名单、`X-Request-Id` 透传、统一错误结构、Pydantic 请求校验。
+- 生产 TLS/压缩/反代由 **Caddy** 终止（`10-部署上架/Caddyfile`，自动 HTTPS）。
+- 鉴权：`Authorization: Bearer <JWT>`（PyJWT HS256，会话表校验/吊销），匿名端使用 `X-Client-Id`；`X-Client-Platform` 记录多端来源。
+- 静态托管：FastAPI 挂载 uni-app H5 构建目录，支持 `/api/docs` 在线 OpenAPI。
+- 契约：[`contracts/openapi-v0.2.yaml`](contracts/openapi-v0.2.yaml)；说明见 `00-产品与架构设计/API-CONTRACTS-v0.2.md`。
 
 ## 未建设（后续）
 
-开放平台/API Key、OAuth2/JWT 登录、租户与 RBAC、网关限流（令牌桶/滑动窗口）、灰度路由与 A/B、TraceID 透传与结构化访问日志、出入参脱敏。
+API Key/开放平台、OAuth2 第三方登录、租户 RBAC、网关限流（令牌桶）、灰度路由与 A/B、出入参脱敏。

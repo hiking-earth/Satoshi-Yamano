@@ -1,5 +1,5 @@
-# CI 工作流：安装前端依赖 → 类型检查 → 后端测试 → 前端构建
-# 说明：GitHub Actions 要求工作流位于仓库根 .github/workflows/，故在此登记，而非放入 09 层目录。
+# CI 工作流：uni-app 前端类型检查与双端构建 + FastAPI 后端测试
+# 说明：GitHub Actions 要求工作流位于仓库根 .github/workflows/。
 name: CI
 
 on:
@@ -14,7 +14,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,7 +22,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: 01-客户端多端/pc-web/package-lock.json
-      - run: npm --prefix 01-客户端多端/pc-web ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm --prefix 01-客户端多端/pc-web ci --no-audit --no-fund
       - run: npm run type-check:web
+      - run: pip install -r 03-业务服务集群/backend/requirements.txt
       - run: npm test
       - run: npm run build:web
+      - run: npm run build:mp-weixin

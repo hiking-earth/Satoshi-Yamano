@@ -1,0 +1,106 @@
+# 接口契约 · v0.2
+
+> 机器可读契约：[`../02-接入与安全层/contracts/openapi-v0.2.yaml`](../02-接入与安全层/contracts/openapi-v0.2.yaml)。
+> FastAPI 运行时实时模式：`https://shanyezhitu.nanyuai.top/api/docs` 与 `/api/openapi.json`。
+> 服务地址：`https://shanyezhitu.nanyuai.top`（本地 `http://127.0.0.1:8000`）。
+
+## 1. 通用约定
+
+- JSON UTF-8；请求字段 camelCase（后端 Pydantic 自动别名），响应字段 camelCase。
+- 请求头：
+  - `Authorization: Bearer <JWT>`（可选；登录后携带。若携带但无效/过期 → `401 TOKEN_INVALID`，不会降级匿名）
+  - `X-Client-Id: [a-zA-Z0-9_-]{1,64}`（匿名数据隔离，缺省 `demo`）
+  - `X-Client-Platform: h5 | desktop | app | mp-weixin`（缺省 `h5`，写入登录会话）
+- 数据归属 owner：登录后 `user:<id>`，未登录 `anon:<clientId>`；登录后装备/行程/足垫记录跨端同步。
+- 更新接口同时接受 `PUT` 与 `PATCH`（前端统一 `PUT` 以兼容微信小程序）；删除用 `DELETE`（部分接口支持 JSON body，如注销账号）。
+- 成功直接返回业务 JSON；创建返回 `201`；错误统一：
+
+```json
+{ "error": { "code": "ERROR_CODE", "message": "中文说明", "retryAfter": 42 } }
+```
+
+| HTTP | code 示例 |
+| --- | --- |
+| 400 | `INVALID_REQUEST`、`INVALID_GEAR`、`INVALID_TRIP`、`INVALID_FRAMES`、`INVALID_COORDS`、`CODE_INVALID`、`CODE_EXPIRED`、`CREDENTIALS_REQUIRED` |
+| 401 | `AUTH_REQUIRED`、`TOKEN_INVALID`、`INVALID_CREDENTIALS` |
+| 404 | `ROUTE_NOT_FOUND`、`GEAR_NOT_FOUND`、`TRIP_NOT_FOUND`、`INSOLE_NOT_FOUND`、`ACCOUNT_NOT_FOUND`、`SESSION_NOT_FOUND`、`PLATFORM_NOT_FOUND`、`NOT_FOUND` |
+| 409 | `EMAIL_TAKEN` |
+| 429 | `CODE_TOO_FREQUENT`（带 `retryAfter`）、`CODE_LOCKED` |
+| 503 | `EMAIL_NOT_CONFIGURED`（未配置 SMTP 且未开启演示模式） |
+| 500 | `INTERNAL_ERROR` |
+
+## 2. 接口一览
+
+### 系统与多端
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/health` | `{status,name,version,stage,time}`；当前 `v0.0.2 / test` |
+| GET | `/api/meta` | 版本、技术栈、运动类型、装备类别、足垫协议、边界、`platforms` 多端矩阵、`auth` 状态、`agent` SDK 状态 |
+| GET | `/api/platforms/{platform}` | 单端功能矩阵（h5/desktop/app/mp-weixin） |
+
+### 路线、需求与规划
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/routes` | 路线列表摘要（省略 `elevationProfile`/`track`） |
+| GET | `/api/routes/{id}` | 路线详情（含海拔剖面、轨迹点、来源与不确定项） |
+| POST | `/api/brief/parse` | `{text}` → `{brief, hints, followUps}` 自然语言规则解析 |
+| POST | `/api/plan` | 规划请求 → 三套方案（含 `gear/checklist/emergencyCard`）、`weather`、`ai`、`boundaries`、`version` |
+| GET | `/api/weather?lat=&lon=&date=` | Open-Meteo 7 天窗口；失败返回 `available:false, reason, uncertainty` |
+
+`POST /api/plan` 请求字段（均可选）：`query, activity, hours, fitness, date, party, budget, riskTolerance, ownedGear[], emergencyContact`。
+评分：体能 25 + 时间 25 + 季节 15 + 风险 20 + 补给/下撤/信号 15 = 100；角色 `steady 稳妥方案 / challenge 挑战方案 / bailout 保底撤退方案`；`preliminary=true` 表示条件不全并返回 `followUps`。
+`ai`：`{mode, enabled, summary?, model?, note}`；未配置 LLM 密钥时 `mode=rule-engine, enabled=false`，`/api/plan` 永远由规则引擎兜底。
+
+### 装备账本
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/gear` | `{items, summary:{count,totalCost,attention}}`，items 已附 `metrics` 与 `health` |
+| POST | `/api/gear` | 登记装备 → `201 {item}`（`name` 必填；类别见 gearCategories） |
+| PUT / PATCH | `/api/gear/{id}` | 局部更新（`exclude_unset`）→ `{item}` |
+| DELETE | `/api/gear/{id}` | 删除 → `{ok:true}` |
+
+健康阈值：鞋靴 关注≥450km/更换≥650km；鞋垫 关注≥70次/更换≥100次；匹配袜 关注≥30洗/更换≥45洗；其他 关注≥200次。成本：`costPerUse=purchasePrice/uses`、`costPerKm=purchasePrice/distanceKm`（保留 2 位）。
+
+### 行程与复盘
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/trips` | 列表（每条附 `report`） |
+| POST | `/api/trips` | `title` 必填；`routeId, routeName, date, role, status, plan, actual, gearUsed[], feedback` → `201 {trip}` |
+| GET | `/api/trips/{id}` | 详情（含 `report`） |
+| PUT / PATCH | `/api/trips/{id}` | 更新 `title/status/actual/feedback/gearUsed` 并重算 `report` |
+| DELETE | `/api/trips/{id}` | 删除 |
+
+### 足垫数据
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/insole/sessions` | 会话列表（含 `metrics`） |
+| POST | `/api/insole/sessions` | `{name, activity, frames[]}` → 计算并保存指标 `201 {session}` |
+| POST | `/api/insole/simulate` | `{activity:'walk'\|'run', durationSec, seed}` → 确定性模拟会话 |
+| GET | `/api/insole/sessions/{id}` | 会话详情 |
+
+特征帧 `insole-feature-frame-v1`：`{seq,ts,activity,steps,pressure:{left:[4],right:[4]},impactG,contactMs}`；`pressure` 四区为 `[足跟,足弓,前掌,趾区]` kPa 演示值。指标 `BI=(L−R)/(L+R)`，`avgCadence=steps/durationSec*60`；`cadenceChangePct` 对比前后各 1/3；提示阈值 `cadenceChangePct ≤ -5%`、`|BI| ≥ 0.1`、`peakImpactG ≥ 5.5`；响应必带 `disclaimer`（非医疗器械）。
+
+### 账号与邮箱验证
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/account/verification-code` | `{email, purpose:'register'\|'login'\|'reset'}` → `{sent, purpose, expiresIn, resendAfter, message, devCode?}`；60s 冷却、10 分钟有效、最多 5 次尝试 |
+| POST | `/api/account/register` | `{email, code, password≥8, nickname?}` → `201 {token, expiresAt, user, session, platforms}` |
+| POST | `/api/account/login` | `{email, password? , code?}`（二选一）→ `{token, expiresAt, user, session, platforms}` |
+| POST | `/api/account/logout` | 需登录；吊销当前会话 → `{ok:true}` |
+| GET | `/api/account/me` | 需登录；`{user, session, platforms, auth}` |
+| PUT / PATCH | `/api/account/me` | `{nickname}` → `{user}` |
+| GET | `/api/account/devices` | 需登录；`{items:[{id,platform,clientId,userAgent,createdAt,expiresAt,current}]}` |
+| DELETE | `/api/account/devices/{sessionId}` | 需登录；下线指定设备会话 |
+| POST | `/api/account/password/reset` | `{email, code, newPassword≥8}` → 重置并吊销全部会话 |
+| DELETE | `/api/account` | 需登录 + body `{password}` → 删除账号及名下装备/行程/足垫记录 |
+
+`devCode` 仅在未配置 SMTP 且 `AUTH_DEV_MODE=1` 时返回，用于本地/演示联调；生产配置 `SMTP_HOST/PORT/USER/PASSWORD/FROM` 并设 `AUTH_DEV_MODE=0`。
+
+### Agent
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/agent/chat` | `{message(1-500), brief?}` → `{reply, mode, model?, trace[], generatedAt, plan?}` |
+
+- `mode`：`rule-agent`（离线规则工具）｜`dashscope-sdk`（`DASHSCOPE_API_KEY`，默认 `qwen-plus`）｜`openai-sdk`（`LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL`）。
+- `trace`：`[{tool,args,summary}]`，记录意图路由与工具执行（`parse_brief/search_routes/build_plan/fetch_weather/gear_advice/build_checklist/insole_simulate/gear_ledger/llm_summarize`）。
+- LLM 仅摘要规则工具结果，不改变结论；超时/失败自动回退 `rule-agent`。

@@ -1,22 +1,15 @@
 # 04 · AI 能力层
 
-## 当前实现（可解释规则引擎 + 可选 LLM 摘要）
+## Agent 编排（`backend/app/services/agent.py`）
 
-| 能力 | 位置 | 说明 |
-| --- | --- | --- |
-| 需求理解（规则解析） | `backend/src/planner.mjs` `parseBriefText` | 从一句话中识别运动类型、时长、体能、同行、预算、日期、目的地关键词 |
-| 路线匹配与评分 | `planner.mjs` `scoreRoute` / `recommendRoutes` | 五维打分（体能 25 / 时间 25 / 季节 15 / 风险 20 / 补给 15），角色分配与依据输出 |
-| 装备匹配规则 | `backend/src/gear.mjs` | 场景—能力—装备规则，缺口优先级与预算 |
-| 足垫指标解算 | `backend/src/insole.mjs` | 特征帧协议 `insole-feature-frame-v1`，BI/压力/触地/冲击/趋势提示 |
-| LLM 摘要增强（可选） | `backend/src/ai.mjs` | 仅当环境变量 `LLM_API_KEY` 存在时调用 OpenAI 兼容接口；只摘要规则结论，超时 6s，失败回退规则引擎 |
+- 单一智能体：意图识别 → 工具调度（`parse_brief / search_routes / build_plan / fetch_weather / gear_advice / build_checklist / insole_simulate / gear_ledger`）→ 确定性草稿 → 可选 LLM 摘要；`/api/agent/chat` 返回 `reply / mode / trace / plan?`。
+- **SDK 接入**：优先 `DASHSCOPE_API_KEY` 使用 `dashscope.Generation.call`（通义千问 `qwen-plus`）；否则 `LLM_API_KEY` 使用 `openai` SDK（OpenAI 兼容）；9 秒超时保护；失败/未配置回退规则 Agent（`mode=rule-agent`）。
+- **安全边界**：LLM 只做规则工具结果的摘要，不得新增路线/天气、改判必需装备或给出医疗诊断；规则引擎兜底。
 
-## 编排原则（来自商业企划案 8.3）
+## 规则能力
 
-1. 规则引擎回答“能不能、是否超限、缺什么”；检索与评分回答“依据是什么、哪个更合适”；LLM 只负责“把结论说清楚”。
-2. 天气预警、风险提示、装备必需项与应急信息必须经规则校验后输出，LLM 不得绕过或改写判定。
-3. 信息不足或冲突时输出追问与不确定项，而不是勉强给结论。
-4. 所有对外结论附来源、更新时间、置信度与不确定项。
+- 需求解析与规范化（`planner.py`）、五维可解释评分与三角色方案、装备清单缺口（`gear.py`）、足垫特征帧解算与 BI（`insole.py`）、账本与复盘（`ledger.py`）、Open-Meteo 天气窗口（`weather.py`）。
 
 ## 未建设（后续）
 
-模型网关（多厂商路由/配额/计费）、Prompt 模板与版本管理、RAG 流水线（解析/切分/Embedding/混合检索/Rerank/评测）、Agent 编排（工具调用/MCP/多 Agent/Human-in-the-loop）、多模态（ASR/TTS/图像生成）、训练与微调（LoRA/DPO）、推理服务化（vLLM/Ollama）与 AI 评测治理（LLM-as-judge、红队）。
+RAG（文档解析/切分/Embedding/混合检索/Rerank/评测）、知识库（路线与装备引用溯源）、多 Agent 协作、多模态生成/语音、模型微调与推理服务化、LLM-as-judge 评测集。

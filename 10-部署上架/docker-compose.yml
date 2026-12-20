@@ -11,10 +11,20 @@ services:
       WEB_DIST: /app/web-dist
       PORT: "3000"
       TZ: Asia/Shanghai
-      # 可选：配置后开启 LLM 摘要增强，不配置则使用规则引擎；密钥不写入仓库。
+      # 账号邮件（生产建议配置；未配置时演示模式返回 devCode，详见 HANDOFF）：
+      # SMTP_HOST: "smtpdm.aliyun.com"
+      # SMTP_PORT: "465"
+      # SMTP_USER: "noreply@your-domain"
+      # SMTP_PASSWORD: ""
+      # SMTP_FROM: "山野智途 <noreply@your-domain>"
+      # AUTH_DEV_MODE: "0"
+      # Agent LLM SDK（可选，优先 DashScope SDK，其次 OpenAI SDK；都不配则规则 Agent）：
+      # DASHSCOPE_API_KEY: ""
+      # DASHSCOPE_MODEL: "qwen-plus"
       # LLM_API_KEY: ""
-      # LLM_BASE_URL: ""
-      # LLM_MODEL: ""
+      # LLM_BASE_URL: "https://api.openai.com/v1"
+      # LLM_MODEL: "gpt-4o-mini"
+      # JWT_SECRET: "（生产建议固定随机密钥，未设置会持久化到 data/.jwt_secret）"
     volumes:
       - ./data:/app/data
     expose:

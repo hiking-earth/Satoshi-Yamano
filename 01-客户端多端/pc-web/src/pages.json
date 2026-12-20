@@ -1,0 +1,67 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "山野智途 · 3D 地球"
+      }
+    },
+    {
+      "path": "pages/plan/plan",
+      "style": {
+        "navigationBarTitleText": "路线规划"
+      }
+    },
+    {
+      "path": "pages/routes/routes",
+      "style": {
+        "navigationBarTitleText": "路线库"
+      }
+    },
+    {
+      "path": "pages/route/detail",
+      "style": {
+        "navigationBarTitleText": "路线详情"
+      }
+    },
+    {
+      "path": "pages/gear/gear",
+      "style": {
+        "navigationBarTitleText": "装备账本"
+      }
+    },
+    {
+      "path": "pages/insole/insole",
+      "style": {
+        "navigationBarTitleText": "足垫数据"
+      }
+    },
+    {
+      "path": "pages/trips/trips",
+      "style": {
+        "navigationBarTitleText": "行程与报告"
+      }
+    },
+    {
+      "path": "pages/account/account",
+      "style": {
+        "navigationBarTitleText": "账号与多端"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#01030a",
+    "backgroundColorTop": "#01030a",
+    "backgroundColorBottom": "#01030a",
+    "backgroundTextStyle": "light",
+    "navigationBarTextStyle": "white",
+    "navigationBarBackgroundColor": "#01030a"
+  },
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^uni-(.*)": "@dcloudio/uni-ui/lib/uni-$1/uni-$1.vue"
+    }
+  }
+}

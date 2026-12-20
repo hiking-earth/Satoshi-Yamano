@@ -25,3 +25,11 @@ Thumbs.db
 .vscode/
 .idea/
 __pycache__/
+.venv/
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+__pycache__/
+*.pyc

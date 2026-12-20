@@ -1,8 +1,19 @@
 /**
  * 前端类型契约（types.ts）
- * 职责：与后端 API 响应结构一一对应（见 02-接入与安全层/contracts/openapi-v0.1.yaml），
- * 保证 TypeScript 侧在编译期发现字段不一致。
+ * 职责：与 FastAPI 的 camelCase JSON 响应/请求一一对应（见 02-接入与安全层/contracts/openapi-v0.2.yaml），
+ * 覆盖路线、规划、装备、行程、足垫、账号多端、平台矩阵与 Agent 响应。
  */
+export type PlatformKey = 'h5' | 'desktop' | 'app' | 'mp-weixin';
+
+export interface PlatformInfo {
+  key: PlatformKey | string;
+  label: string;
+  globe: string;
+  status: 'ready' | 'planned' | string;
+  features: string[];
+  notes: string;
+}
+
 export interface RouteSource {
   label: string;
   url?: string;
@@ -19,12 +30,17 @@ export interface GeoPoint {
   lon: number;
 }
 
+export interface RouteCenter {
+  lat: number;
+  lon: number;
+}
+
 export interface Route {
   id: string;
   name: string;
   type: string;
   region: string;
-  center: GeoPoint;
+  center: RouteCenter;
   distanceKm: number;
   ascentM: number;
   durationHours: number;
@@ -39,8 +55,8 @@ export interface Route {
   rescue: { name: string; phone: string };
   riskPoints: string[];
   highlights: string[];
-  elevationProfile: ElevationPoint[];
-  track: GeoPoint[];
+  elevationProfile?: ElevationPoint[];
+  track?: GeoPoint[];
   gearNeeds: string[];
   source: RouteSource;
   updatedAt: string;
@@ -73,7 +89,7 @@ export interface GearItem {
   why: string;
   canRent: boolean;
   alt: string;
-  priceRange: [number, number];
+  priceRange: number[];
   quantity: number;
   owned: boolean;
   priority?: number;
@@ -152,8 +168,16 @@ export interface WeatherWindow {
   targetRouteName?: string;
 }
 
+export interface AiInfo {
+  mode: string;
+  enabled: boolean;
+  note?: string;
+  summary?: string;
+  model?: string;
+}
+
 export interface PlanResponse {
-  version: string;
+  version?: string;
   brief: PlanBrief;
   conditions: { key: string; label: string; value: string }[];
   followUps: { field: string; question: string; options: string[] }[];
@@ -164,7 +188,7 @@ export interface PlanResponse {
   boundaries: string[];
   generatedAt: string;
   weather?: WeatherWindow;
-  ai: { mode: string; enabled: boolean; note?: string; summary?: string; model?: string };
+  ai?: AiInfo;
 }
 
 export interface GearRecord {
@@ -235,15 +259,76 @@ export interface InsoleSession {
   createdAt: string;
 }
 
+export interface User {
+  id: string;
+  email: string;
+  nickname: string;
+  emailVerified: boolean;
+  createdAt: string;
+}
+
+export interface SessionInfo {
+  id: string;
+  platform: string;
+  clientId: string;
+  userAgent: string;
+  createdAt: number;
+  expiresAt: number;
+  current?: boolean;
+}
+
+export interface AuthResponse {
+  token: string;
+  expiresAt: number;
+  user: User;
+  session: SessionInfo;
+  platforms?: Record<string, PlatformInfo>;
+}
+
+export interface VerificationCodeResponse {
+  sent: boolean;
+  purpose: string;
+  expiresIn: number;
+  resendAfter: number;
+  message: string;
+  devCode?: string;
+}
+
+export interface AgentTraceItem {
+  tool: string;
+  args: Record<string, unknown>;
+  summary: string;
+}
+
+export interface AgentResponse {
+  reply: string;
+  mode: string;
+  model?: string;
+  trace: AgentTraceItem[];
+  generatedAt: string;
+  plan?: PlanResponse;
+}
+
 export interface Meta {
   name: string;
   version: string;
   stage: string;
   versionScheme: string;
+  technology: { frontend: string; backend: string };
   activities: string[];
   gearCategories: string[];
   insoleProtocol: string;
   insoleDisclaimer: string;
   boundaries: string[];
   routeCount: number;
+  platforms: Record<string, PlatformInfo>;
+  auth: {
+    emailVerification: boolean;
+    smtpConfigured: boolean;
+    devMode: boolean;
+    codeTtlSeconds: number;
+    tokenTtlHours: number;
+    providers: string[];
+  };
+  agent: Record<string, unknown>;
 }

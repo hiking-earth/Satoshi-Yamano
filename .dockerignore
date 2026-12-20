@@ -7,3 +7,7 @@ node_modules
 *.log
 .DS_Store
 __pycache__
+**/dist
+**/__pycache__
+**/.pytest_cache
+.venv
