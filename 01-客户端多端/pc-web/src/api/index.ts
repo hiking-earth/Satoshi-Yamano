@@ -6,7 +6,7 @@
 import { del, get, post, put } from './http';
 import type {
   AgentResponse, AuthResponse, GearRecord, InsoleSession, Meta, PlatformInfo,
-  PlanBrief, PlanResponse, Route, Trip, User, VerificationCodeResponse, WeatherWindow,
+  LLMConfigResponse, LLMTestResponse, PlanBrief, PlanResponse, Route, Trip, User, VerificationCodeResponse, WeatherWindow,
 } from '@/types';
 
 // —— 系统与多端 ——
@@ -47,6 +47,10 @@ export const listDevices = () => get<{ items: AuthResponse['session'][] }>('/api
 export const revokeDevice = (id: string) => del<{ ok: boolean }>(`/api/account/devices/${id}`);
 export const resetPassword = (data: { email: string; code: string; newPassword: string }) => post<{ ok: boolean; message: string }>('/api/account/password/reset', data);
 export const deleteAccount = (password: string) => del<{ ok: boolean; message: string }>('/api/account', { password });
+export const getLlmConfig = () => get<LLMConfigResponse>('/api/account/llm');
+export const saveLlmConfig = (data: { mode: 'default' | 'custom'; baseUrl?: string; apiKey?: string; model?: string }) => put<LLMConfigResponse>('/api/account/llm', data);
+export const deleteLlmConfig = () => del<LLMConfigResponse>('/api/account/llm');
+export const testLlmConfig = () => post<LLMTestResponse>('/api/account/llm/test', {});
 
 // —— Agent ——
 export const agentChat = (message: string, brief?: Record<string, unknown>) => post<AgentResponse>('/api/agent/chat', { message, brief });

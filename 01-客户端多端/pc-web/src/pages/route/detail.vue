@@ -77,7 +77,7 @@ import AppNav from '@/components/AppNav.vue';
 import { getMeta, getRoute } from '@/api';
 import type { Route } from '@/types';
 
-const version = ref('v0.0.2');
+const version = ref('v0.0.3');
 const route = ref<Route | null>(null);
 const error = ref('');
 

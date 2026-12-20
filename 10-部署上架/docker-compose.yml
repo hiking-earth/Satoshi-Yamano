@@ -1,6 +1,7 @@
 # 容器编排（10-部署上架/docker-compose.yml）
-# 职责：在单台香港 ECS 上运行 app（Node 后端 + 前端静态文件）与 caddy（自动 HTTPS 反向代理）。
-# 数据持久化：./data 映射到容器 /app/data（JSON 存储）；caddy 证书保存在命名卷中。
+# 职责：在单台香港 ECS 上运行 app（FastAPI + DSH SDK Agent + uni-app H5 静态托管）与 caddy（自动 HTTPS）。
+# 配置：敏感值放入同目录 .env（已被 .gitignore 忽略，部署时保留），本文件只引用 ${VAR}，不写真实密钥。
+# 数据持久化：./data → 容器 /app/data（SQLite、JWT 密钥、DSH_HOME 会话与工作区）。
 services:
   app:
     build:
@@ -11,20 +12,30 @@ services:
       WEB_DIST: /app/web-dist
       PORT: "3000"
       TZ: Asia/Shanghai
-      # 账号邮件（生产建议配置；未配置时演示模式返回 devCode，详见 HANDOFF）：
-      # SMTP_HOST: "smtpdm.aliyun.com"
-      # SMTP_PORT: "465"
-      # SMTP_USER: "noreply@your-domain"
-      # SMTP_PASSWORD: ""
-      # SMTP_FROM: "山野智途 <noreply@your-domain>"
-      # AUTH_DEV_MODE: "0"
-      # Agent LLM SDK（可选，优先 DashScope SDK，其次 OpenAI SDK；都不配则规则 Agent）：
-      # DASHSCOPE_API_KEY: ""
-      # DASHSCOPE_MODEL: "qwen-plus"
-      # LLM_API_KEY: ""
-      # LLM_BASE_URL: "https://api.openai.com/v1"
-      # LLM_MODEL: "gpt-4o-mini"
-      # JWT_SECRET: "（生产建议固定随机密钥，未设置会持久化到 data/.jwt_secret）"
+      # 账号与真实邮箱验证码（阿里云邮件推送 smtpdm，发信地址 verify@mail.nanyuai.top）
+      AUTH_DEV_MODE: ${AUTH_DEV_MODE:-0}
+      SMTP_HOST: ${SMTP_HOST:-smtpdm.aliyun.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-verify@mail.nanyuai.top}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-山野智途 <verify@mail.nanyuai.top>}
+      # Agent 摘要层：DeepSeek Harness Python SDK（默认 DeepSeek key，用户可在账号页覆盖为自定义 OpenAI 兼容接口）
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-}
+      DSH_BIN: /opt/dsh/dsh
+      DSH_HOME: /app/data/dsh-home
+      DSH_MODEL: ${DSH_MODEL:-deepseek-flash}
+      DSH_PROFILE: sdk-minimal
+      DSH_TIMEOUT_SECONDS: "40"
+      DSH_DISABLED: "0"
+      LLM_ALLOW_PRIVATE_BASE_URL: "0"
+      # 其余可选 SDK 兜底（不配置则仅用 DSH + 规则 Agent）
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      DASHSCOPE_MODEL: ${DASHSCOPE_MODEL:-qwen-plus}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      JWT_SECRET: ${JWT_SECRET:-}
     volumes:
       - ./data:/app/data
     expose:

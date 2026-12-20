@@ -1,6 +1,6 @@
 # 接口契约 · v0.2
 
-> 机器可读契约：[`../02-接入与安全层/contracts/openapi-v0.2.yaml`](../02-接入与安全层/contracts/openapi-v0.2.yaml)。
+> 机器可读契约：[`../02-接入与安全层/contracts/openapi-v0.3.yaml`](../02-接入与安全层/contracts/openapi-v0.3.yaml)。
 > FastAPI 运行时实时模式：`https://shanyezhitu.nanyuai.top/api/docs` 与 `/api/openapi.json`。
 > 服务地址：`https://shanyezhitu.nanyuai.top`（本地 `http://127.0.0.1:8000`）。
 

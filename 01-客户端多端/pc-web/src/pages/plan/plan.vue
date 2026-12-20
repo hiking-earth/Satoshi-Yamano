@@ -350,7 +350,7 @@ interface FormState {
   party: string; budget: string; riskTolerance: string; ownedGear: string[]; emergencyContact: string;
 }
 
-const version = ref('v0.0.2');
+const version = ref('v0.0.3');
 const form = reactive<FormState>({
   query: '', activity: '徒步登山', hours: '8', fitness: '进阶', date: '',
   party: '朋友', budget: '', riskTolerance: '均衡', ownedGear: [], emergencyContact: '',

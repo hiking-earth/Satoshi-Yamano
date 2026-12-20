@@ -1,13 +1,14 @@
 """全局配置（config.py）
 
 职责：集中读取版本号、数据目录、前端 H5 构建目录、JWT 密钥、SMTP 邮箱发信、
-LLM/Agent SDK 密钥与 CORS 配置。所有敏感配置仅来自环境变量或运行时数据目录中的密钥文件，
-严禁提交到仓库。
+DSH（DeepSeek Harness）SDK 与 DashScope/OpenAI LLM 密钥以及 CORS 配置。
+所有敏感配置仅来自环境变量或运行时数据目录中的密钥/配置，严禁提交到仓库。
 """
 from __future__ import annotations
 
 import os
 import secrets
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -62,6 +63,15 @@ class Settings:
     llm_api_key: str = ""
     llm_base_url: str = "https://api.openai.com/v1"
     llm_model: str = "gpt-4o-mini"
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = ""
+    dsh_enabled: bool = True
+    dsh_bin: str = ""
+    dsh_home: str = ""
+    dsh_model: str = "deepseek-flash"
+    dsh_profile: str = "sdk-minimal"
+    dsh_timeout_seconds: float = 40.0
+    llm_allow_private_base_url: bool = False
     weather_offline: bool = False
 
     @classmethod
@@ -87,6 +97,7 @@ class Settings:
                     "http://127.0.0.1:8000",
                     "http://localhost:3000",
                     "http://127.0.0.1:3000",
+                    "https://shanyezhitu.nanyuai.top",
                     "tauri://localhost",
                     "http://tauri.localhost",
                 ]
@@ -114,6 +125,15 @@ class Settings:
             llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
             llm_base_url=os.getenv("LLM_BASE_URL", "https://api.openai.com/v1").strip(),
             llm_model=os.getenv("LLM_MODEL", "gpt-4o-mini"),
+            deepseek_api_key=os.getenv("DEEPSEEK_API_KEY", "").strip(),
+            deepseek_base_url=os.getenv("DEEPSEEK_BASE_URL", "").strip(),
+            dsh_enabled=not _bool_env("DSH_DISABLED", False),
+            dsh_bin=os.getenv("DSH_BIN", "").strip() or (shutil.which("dsh") or ""),
+            dsh_home=os.getenv("DSH_HOME", "").strip(),
+            dsh_model=os.getenv("DSH_MODEL", "deepseek-flash").strip() or "deepseek-flash",
+            dsh_profile=os.getenv("DSH_PROFILE", "sdk-minimal").strip() or "sdk-minimal",
+            dsh_timeout_seconds=float(os.getenv("DSH_TIMEOUT_SECONDS", "40")),
+            llm_allow_private_base_url=_bool_env("LLM_ALLOW_PRIVATE_BASE_URL", False),
             weather_offline=_bool_env("WEATHER_OFFLINE", False),
         )
 
@@ -138,6 +158,11 @@ class Settings:
     @property
     def smtp_configured(self) -> bool:
         return bool(self.smtp_host and self.smtp_from)
+
+    @property
+    def resolved_dsh_home(self) -> Path:
+        """DSH 运行时数据目录：显式 DSH_HOME 或 DATA_DIR/dsh-home（绝不隐式读取 ~/.dsh）。"""
+        return Path(self.dsh_home).resolve() if self.dsh_home else (self.data_dir / "dsh-home").resolve()
 
 
 def get_settings() -> Settings:

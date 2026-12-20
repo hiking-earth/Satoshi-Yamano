@@ -14,7 +14,7 @@
         </view>
       </view>
       <view class="nav-pills">
-        <text class="pill">{{ version || 'v0.0.2' }}</text>
+        <text class="pill">{{ version || 'v0.0.3' }}</text>
         <text class="pill warn">测试版</text>
         <text class="pill">{{ platformLabel }}</text>
       </view>

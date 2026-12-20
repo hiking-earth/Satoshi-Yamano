@@ -9,7 +9,7 @@ from ..config import APP_NAME
 from ..deps import get_settings
 from ..data import get_activities, get_routes
 from ..errors import ApiError
-from ..services import agent, insole, platforms
+from ..services import dsh_runtime, insole, platforms
 from ..services.gear import GEAR_CATEGORIES
 from ..services.planner import BOUNDARY_NOTES
 
@@ -34,7 +34,12 @@ def meta(request: Request):
         "version": settings.version,
         "stage": settings.stage,
         "versionScheme": "主版本.预发布版本.测试版本",
-        "technology": {"frontend": "uni-app + Vue 3 + TypeScript + Vite", "backend": "FastAPI + Pydantic + SQLite"},
+        "technology": {
+            "frontend": "uni-app + Vue 3 + TypeScript + Vite",
+            "backend": "FastAPI + Pydantic + SQLite",
+            "agent": "DeepSeek Harness (DSH) Python SDK",
+            "desktop": "Tauri 2 (wrapper for uni-app H5)",
+        },
         "activities": get_activities(),
         "gearCategories": GEAR_CATEGORIES,
         "insoleProtocol": insole.INSOLE_PROTOCOL,
@@ -51,10 +56,13 @@ def meta(request: Request):
             "providers": ["email-code", "password"],
         },
         "agent": {
-            "mode": "sdk+rule-fallback",
+            **dsh_runtime.status(settings),
+            "mode": "dsh-sdk+rule-fallback",
+            "deepseekConfigured": bool(settings.deepseek_api_key),
             "dashscopeConfigured": bool(settings.dashscope_api_key),
             "openaiConfigured": bool(settings.llm_api_key),
-            "sdk": ["dashscope-sdk", "openai-sdk"],
+            "customLlm": True,
+            "sdk": ["dsh-sdk", "custom-openai-sdk", "dashscope-sdk", "openai-sdk"],
             "fallback": "rule-agent",
         },
     }

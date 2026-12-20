@@ -100,7 +100,7 @@ import AppNav from '@/components/AppNav.vue';
 import { getMeta, listInsole, simulateInsole } from '@/api';
 import type { InsoleSession } from '@/types';
 
-const version = ref('v0.0.2');
+const version = ref('v0.0.3');
 const sessions = ref<InsoleSession[]>([]);
 const current = ref<InsoleSession | null>(null);
 const busy = ref(false);

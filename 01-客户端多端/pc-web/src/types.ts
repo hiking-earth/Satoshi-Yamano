@@ -1,6 +1,6 @@
 /**
  * 前端类型契约（types.ts）
- * 职责：与 FastAPI 的 camelCase JSON 响应/请求一一对应（见 02-接入与安全层/contracts/openapi-v0.2.yaml），
+ * 职责：与 FastAPI 的 camelCase JSON 响应/请求一一对应（见 02-接入与安全层/contracts/openapi-v0.3.yaml），
  * 覆盖路线、规划、装备、行程、足垫、账号多端、平台矩阵与 Agent 响应。
  */
 export type PlatformKey = 'h5' | 'desktop' | 'app' | 'mp-weixin';
@@ -314,7 +314,7 @@ export interface Meta {
   version: string;
   stage: string;
   versionScheme: string;
-  technology: { frontend: string; backend: string };
+  technology: { frontend: string; backend: string; agent?: string; desktop?: string };
   activities: string[];
   gearCategories: string[];
   insoleProtocol: string;
@@ -331,4 +331,42 @@ export interface Meta {
     providers: string[];
   };
   agent: Record<string, unknown>;
+}
+
+
+export interface LLMConfigView {
+  mode: 'default' | 'custom';
+  baseUrl: string;
+  model: string;
+  apiKeyMasked: string;
+  apiKeySet: boolean;
+  updatedAt: string;
+}
+
+export interface LLMConfigDefaults {
+  engine: string;
+  model: string;
+  dsh: {
+    engine: string;
+    sdkVersion?: string;
+    enabled: boolean;
+    available: boolean;
+    model: string;
+    deepseekConfigured: boolean;
+  };
+  sampleBaseUrl: string;
+  sampleModel: string;
+}
+
+export interface LLMConfigResponse {
+  config: LLMConfigView;
+  defaults: LLMConfigDefaults;
+  message?: string;
+}
+
+export interface LLMTestResponse {
+  ok: boolean;
+  model: string;
+  reply: string;
+  latencyMs: number;
 }

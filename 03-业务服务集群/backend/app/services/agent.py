@@ -1,19 +1,24 @@
 """Agent 智能体编排（agent.py）
 
 职责：单一智能体按需调度工具（需求解析、路线检索、规则规划、天气、装备、足垫、账本摘要），
-生成可解释回复与可选规划草稿；LLM 通过官方 SDK 接入（DashScope SDK / OpenAI SDK），
-只允许对规则引擎的工具结果做自然语言摘要，不得编造路线、改判必需装备或给出医疗诊断；
-未配置密钥、调用失败或超时自动回退到确定性规则 Agent，保证离线可用。
+生成可解释回复与可选规划草稿；LLM 摘要层默认走 DeepSeek Harness Python SDK（DSH，禁用工具），
+也支持用户在账号页配置自己的 OpenAI 兼容接口（baseUrl/model/apiKey，OpenAI 官方 SDK 调用），
+并保留 DashScope SDK / OpenAI 环境变量兜底。LLM 只允许对规则引擎的工具结果做自然语言摘要，
+不得编造路线、改判必需装备或给出医疗诊断；未配置、调用失败或超时自动回退确定性规则 Agent。
 """
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 from typing import Any
 
 from ..config import Settings
 from ..data import get_routes
-from . import insole, ledger, planner, weather
+from . import dsh_runtime, insole, ledger, llm_config, planner, weather
 from .store import Store
+
+logger = logging.getLogger("shanyezhitu.agent")
 
 SYSTEM_PROMPT = (
     "你是山野智途的行前规划助手。只能基于给定的工具结果做中文摘要与解释，"
@@ -147,17 +152,69 @@ async def _run_tools(store: Store, settings: Settings, owner: str, message: str,
     return await _plan_tools(store, settings, owner, message, brief_override)
 
 
-async def _llm_synthesize(settings: Settings, draft: str, tool_trace: list[dict[str, Any]]) -> tuple[str | None, str | None, str]:
-    """调用官方 SDK 对工具结果做摘要；返回 (文本, 模式, 模型)。失败返回 (None, None, 失败原因)。"""
+async def _call_openai_compatible(base_url: str, api_key: str, model: str, prompt: str, timeout: float = 15.0) -> str:
+    """通过 OpenAI 官方 SDK 调用任意 OpenAI Chat Completions 兼容接口（用户自定义模型）。"""
+    from openai import OpenAI  # type: ignore
+
+    def call() -> str:
+        client = OpenAI(api_key=api_key, base_url=base_url, timeout=timeout, max_retries=0)
+        response = client.chat.completions.create(
+            model=model,
+            temperature=0.2,
+            max_tokens=260,
+            messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
+        )
+        content = response.choices[0].message.content if response.choices else ""
+        if not content or not str(content).strip():
+            raise RuntimeError("empty completion")
+        return str(content).strip()
+
+    return await asyncio.wait_for(asyncio.to_thread(call), timeout=timeout + 1)
+
+
+def _build_llm_prompt(draft: str, tool_trace: list[dict[str, Any]]) -> str:
     context = "\n".join(f"- {item['tool']}: {item['summary']}" for item in tool_trace)
-    prompt = f"工具执行结果：\n{context}\n\n确定性草稿：\n{draft}\n\n请在不改变事实与边界的前提下，用不超过 160 字中文向用户说明结论与下一步建议。"
+    return (
+        f"工具执行结果：\n{context}\n\n确定性草稿：\n{draft}\n\n"
+        "请在不改变事实与边界的前提下，用不超过 160 字中文向用户说明结论与下一步建议。"
+    )
+
+
+async def _llm_synthesize(
+    settings: Settings,
+    draft: str,
+    tool_trace: list[dict[str, Any]],
+    user_llm: dict[str, Any] | None = None,
+) -> tuple[str | None, str | None, str]:
+    """调用 LLM 摘要层；返回 (文本, 模式, 模型或失败说明)。失败回退由调用方处理。"""
+    prompt = _build_llm_prompt(draft, tool_trace)
+    # 1) 用户自定义 OpenAI 兼容模型优先（失败时不偷偷改用平台密钥）
+    if user_llm and user_llm.get("mode") == "custom":
+        try:
+            text = await _call_openai_compatible(user_llm["base_url"], user_llm["api_key"], user_llm["model"], prompt)
+            return text, "custom-openai-sdk", user_llm["model"]
+        except Exception as error:  # noqa: BLE001 用户接口失败仅记录类型，不回显密钥
+            return None, None, f"自定义 LLM 调用失败（{type(error).__name__}），已回退规则 Agent"
+    # 2) 平台默认：DeepSeek Harness Python SDK（禁用工具，只做摘要）
+    errors: list[str] = []
+    if settings.deepseek_api_key and dsh_runtime.is_available(settings):
+        try:
+            text = await dsh_runtime.summarize(settings, SYSTEM_PROMPT, prompt)
+            return text, "dsh-sdk", settings.dsh_model
+        except Exception as error:  # noqa: BLE001 DSH/网络失败回退后续链
+            detail = str(error).replace("\n", " ")[:80]
+            errors.append(f"DSH SDK 调用失败（{type(error).__name__}{'：' + detail if detail else ''}）")
+            logger.warning("DSH SDK 调用失败，回退规则/其他 SDK：%s", type(error).__name__)
+    elif settings.deepseek_api_key and not dsh_runtime.is_available(settings):
+        errors.append("DSH SDK 未安装或已禁用")
+    # 3) DashScope 官方 SDK（环境变量兜底）
     if settings.dashscope_api_key:
         try:
             import dashscope  # type: ignore
 
             dashscope.api_key = settings.dashscope_api_key
 
-            def call_dashscope():
+            def call_dashscope() -> str:
                 response = dashscope.Generation.call(
                     model=settings.dashscope_model,
                     messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
@@ -177,53 +234,76 @@ async def _llm_synthesize(settings: Settings, draft: str, tool_trace: list[dict[
 
             text = await asyncio.wait_for(asyncio.to_thread(call_dashscope), timeout=9)
             return text, "dashscope-sdk", settings.dashscope_model
-        except Exception as error:  # noqa: BLE001 SDK/网络失败自动回退
-            return None, None, f"DashScope SDK 调用失败：{type(error).__name__}"
+        except Exception as error:  # noqa: BLE001
+            errors.append(f"DashScope SDK 调用失败：{type(error).__name__}")
+    # 4) 环境变量 OpenAI 兼容网关兜底
     if settings.llm_api_key:
         try:
-            from openai import OpenAI  # type: ignore
-
-            def call_openai():
-                client = OpenAI(api_key=settings.llm_api_key, base_url=settings.llm_base_url, timeout=8)
-                response = client.chat.completions.create(
-                    model=settings.llm_model,
-                    temperature=0.2,
-                    max_tokens=260,
-                    messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
-                )
-                content = response.choices[0].message.content if response.choices else ""
-                if not content:
-                    raise RuntimeError("empty completion")
-                return content.strip()
-
-            text = await asyncio.wait_for(asyncio.to_thread(call_openai), timeout=9)
+            text = await _call_openai_compatible(settings.llm_base_url, settings.llm_api_key, settings.llm_model, prompt, timeout=9.0)
             return text, "openai-sdk", settings.llm_model
         except Exception as error:  # noqa: BLE001
-            return None, None, f"OpenAI SDK 调用失败：{type(error).__name__}"
-    return None, None, "未配置 DASHSCOPE_API_KEY / LLM_API_KEY，使用规则 Agent"
+            errors.append(f"OpenAI SDK 调用失败：{type(error).__name__}")
+    if errors:
+        return None, None, "；".join(errors)
+    return None, None, "未配置 DEEPSEEK_API_KEY / DASHSCOPE_API_KEY / LLM_API_KEY，使用规则 Agent"
 
 
-async def chat(store: Store, settings: Settings, owner: str, message: str, brief_override: dict[str, Any] | None = None) -> dict[str, Any]:
+async def chat(
+    store: Store,
+    settings: Settings,
+    owner: str,
+    message: str,
+    brief_override: dict[str, Any] | None = None,
+    user_id: str | None = None,
+) -> dict[str, Any]:
     draft, plan, trace = await _run_tools(store, settings, owner, message, brief_override)
-    text, mode, model_or_note = await _llm_synthesize(settings, draft, trace)
+    user_llm = llm_config.get_secret_config(store, settings, user_id) if user_id else None
+    text, mode, model_or_note = await _llm_synthesize(settings, draft, trace, user_llm)
     if text:
         reply, final_mode, model = text, mode or "rule-agent", model_or_note
-        trace.append({"tool": "llm_summarize", "args": {"sdk": mode}, "summary": f"由 {model_or_note} 生成摘要，未改变规则结论"})
+        trace.append({"tool": "llm_summarize", "args": {"sdk": mode, "model": model_or_note}, "summary": f"由 {mode}（{model_or_note}）生成摘要，未改变规则结论"})
     else:
         reply, final_mode, model = draft, "rule-agent", ""
-        trace.append({"tool": "llm_summarize", "args": {}, "summary": f"已回退规则 Agent（{model_or_note}）"})
-    result: dict[str, Any] = {"reply": reply, "mode": final_mode, "model": model, "trace": trace, "generatedAt": planner.datetime.now(planner.timezone.utc).isoformat().replace("+00:00", "Z")}
+        trace.append({"tool": "llm_summarize", "args": {"fallback": "rule-agent"}, "summary": f"已回退规则 Agent（{model_or_note}）"})
+    result: dict[str, Any] = {
+        "reply": reply,
+        "mode": final_mode,
+        "model": model,
+        "llmNote": "" if text else model_or_note,
+        "trace": trace,
+        "generatedAt": planner.datetime.now(planner.timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
     if plan is not None:
         result["plan"] = plan
     return result
 
 
-async def summarize_plan(settings: Settings, plan: dict[str, Any]) -> dict[str, Any]:
+async def summarize_plan(
+    settings: Settings,
+    plan: dict[str, Any],
+    store: Store | None = None,
+    user_id: str | None = None,
+) -> dict[str, Any]:
     """为 /api/plan 提供可选 LLM 摘要（只摘要规则结论，失败回退规则引擎）。"""
-    if not (settings.dashscope_api_key or settings.llm_api_key):
-        return {**plan, "ai": {"mode": "rule-engine", "enabled": False, "note": "未配置 DASHSCOPE_API_KEY / LLM_API_KEY：由可解释规则引擎生成结论（默认离线可用）。"}}
+    user_llm = llm_config.get_secret_config(store, settings, user_id) if (store and user_id) else None
+    has_default = bool(settings.deepseek_api_key or settings.dashscope_api_key or settings.llm_api_key)
+    if not user_llm and not has_default:
+        return {**plan, "ai": {"mode": "rule-engine", "enabled": False, "note": "未配置 DEEPSEEK_API_KEY / DASHSCOPE_API_KEY / LLM_API_KEY：由可解释规则引擎生成结论（默认离线可用）。"}}
     trace = [{"tool": "build_plan", "summary": plan.get("summary", {}).get("text", "")}]
-    text, mode, model_or_note = await _llm_synthesize(settings, plan.get("summary", {}).get("text", ""), trace)
+    text, mode, model_or_note = await _llm_synthesize(settings, plan.get("summary", {}).get("text", ""), trace, user_llm)
     if text:
         return {**plan, "ai": {"mode": mode or "rule-engine", "enabled": True, "model": model_or_note, "summary": text, "note": "AI 仅摘要表达，安全与必需项由规则引擎校验。"}}
     return {**plan, "ai": {"mode": "rule-engine", "enabled": False, "note": f"LLM 调用失败，已回退规则引擎（{model_or_note}）。"}}
+
+
+async def test_custom_llm(settings: Settings, cfg: dict[str, Any]) -> dict[str, Any]:
+    """账号页「测试连接」：用用户保存的配置发一次极小请求，返回耗时与模型回显。"""
+    started = time.monotonic()
+    text = await _call_openai_compatible(
+        cfg["base_url"],
+        cfg["api_key"],
+        cfg["model"],
+        "这是一次连通性测试，请只回复：连接成功",
+        timeout=12.0,
+    )
+    return {"ok": True, "model": cfg["model"], "reply": text[:80], "latencyMs": int((time.monotonic() - started) * 1000)}

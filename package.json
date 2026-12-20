@@ -1,8 +1,8 @@
 {
   "name": "shanyezhitu",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
-  "description": "山野智途 —— AI 路线规划与智能足垫感知平台（uni-app 多端 + FastAPI + Agent MVP）",
+  "description": "山野智途 —— AI 路线规划与智能足垫感知平台（uni-app 多端 + Tauri 桌面 + FastAPI + DSH SDK Agent MVP）",
   "engines": {
     "node": ">=22.13.0"
   },
@@ -16,6 +16,8 @@
     "start": "cd 03-业务服务集群/backend && python3 -m uvicorn app.main:app --host 0.0.0.0 --port 3000",
     "test": "cd 03-业务服务集群/backend && python3 -m pytest -q",
     "check": "npm run type-check:web && npm run test",
-    "build": "npm run build:web"
+    "build": "npm run build:web",
+    "build:desktop": "npm --prefix 01-客户端多端/desktop run build",
+    "dev:desktop": "npm --prefix 01-客户端多端/desktop run dev"
   }
 }

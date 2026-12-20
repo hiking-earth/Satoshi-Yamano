@@ -1,0 +1,16 @@
+{
+  "name": "@shanyezhitu/desktop",
+  "version": "0.0.3",
+  "private": true,
+  "description": "山野智途桌面端（Tauri 2 包裹 uni-app H5 构建产物）",
+  "scripts": {
+    "build:web": "npm --prefix ../pc-web run build:h5",
+    "dev:web": "npm --prefix ../pc-web run dev:h5",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.0"
+  }
+}

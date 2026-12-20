@@ -2,8 +2,8 @@
   "name": "山野智途",
   "appid": "__UNI__SHANYEZT",
   "description": "AI 驱动的户外路线规划与装备匹配平台（3D 地球 + 多端）",
-  "versionName": "0.0.2",
-  "versionCode": "2",
+  "versionName": "0.0.3",
+  "versionCode": "3",
   "transformPx": false,
   "vueVersion": "3",
   "app-plus": {
@@ -15,7 +15,9 @@
     },
     "distribute": {
       "android": {
-        "permissions": ["<uses-permission android:name=\"android.permission.INTERNET\"/>"]
+        "permissions": [
+          "<uses-permission android:name=\"android.permission.INTERNET\"/>"
+        ]
       },
       "ios": {},
       "sdkConfigs": {}
@@ -29,7 +31,7 @@
     }
   },
   "mp-weixin": {
-    "appid": "",
+    "appid": "wx73248e013d48b534",
     "setting": {
       "urlCheck": false,
       "es6": true,

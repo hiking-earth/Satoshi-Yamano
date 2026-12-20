@@ -55,7 +55,7 @@ WEB_DIST=../../01-客户端多端/pc-web/dist/build/h5 uvicorn app.main:app --ho
 ```text
 00-产品与架构设计/       PRD、架构(v0.2)、边界、版本规范、接口契约、多端矩阵、交接文档、历史 docs/handover
 01-客户端多端/pc-web/    uni-app 多端前端（Vue3/TS/Vite/uni-ui + 3D 地球）；其余旧目录保留（空目录 .gitkeep）
-02-接入与安全层/         contracts/openapi-v0.2.yaml；安全头与接入由 FastAPI 中间件实现
+02-接入与安全层/         contracts/openapi-v0.3.yaml；安全头与接入由 FastAPI 中间件实现
 03-业务服务集群/backend/ FastAPI 应用：routers / services / data / tests
 04-AI能力层/             Agent 编排与 SDK 适配说明
 05-中间件层/             无自建中间件（Caddy + 单进程 FastAPI）
@@ -79,7 +79,7 @@ DASHSCOPE_API_KEY=***          # 可选：启用通义千问 SDK 摘要
 # 或 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL（OpenAI 兼容 SDK）
 ```
 
-密钥只通过环境变量或本机注入，禁止写入仓库；详见 [`10-部署上架/README.md`](10-部署上架/README.md) 与 [`00-产品与架构设计/HANDOFF-v0.2.md`](00-产品与架构设计/HANDOFF-v0.2.md)。
+密钥只通过环境变量或本机注入，禁止写入仓库；详见 [`10-部署上架/README.md`](10-部署上架/README.md) 与 [`00-产品与架构设计/HANDOFF-v0.3.md`](00-产品与架构设计/HANDOFF-v0.3.md)。
 
 ## 复用与精简
 
@@ -89,4 +89,4 @@ DASHSCOPE_API_KEY=***          # 可选：启用通义千问 SDK 摘要
 
 ## 边界声明
 
-山野智途是出行规划与安全辅助工具，不是导航、专业向导或救援机构；智能足垫是运动辅助与安全提示硬件，**不是医疗器械**。路线开放状态、预约、天气与高风险信息必须由用户出发前向属地管理方、景区和气象部门复核；遇险请第一时间拨打当地救援电话并向同行者求助。详见 [`00-产品与架构设计/boundaries-v0.2.md`](00-产品与架构设计/boundaries-v0.2.md)。
+山野智途是出行规划与安全辅助工具，不是导航、专业向导或救援机构；智能足垫是运动辅助与安全提示硬件，**不是医疗器械**。路线开放状态、预约、天气与高风险信息必须由用户出发前向属地管理方、景区和气象部门复核；遇险请第一时间拨打当地救援电话并向同行者求助。详见 [`00-产品与架构设计/boundaries-v0.3.md`](00-产品与架构设计/boundaries-v0.3.md)。

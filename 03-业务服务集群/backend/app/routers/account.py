@@ -6,16 +6,18 @@
 from __future__ import annotations
 
 import time
+from typing import Any
 
 from fastapi import APIRouter, Request
 
 from ..deps import client_meta, get_settings, get_store, optional_auth, require_user
 from ..errors import ApiError
 from ..schemas import (
-    DeleteAccountInput, EmailCodeInput, LoginInput, RegisterInput,
+    DeleteAccountInput, EmailCodeInput, LLMConfigInput, LoginInput, RegisterInput,
     ResetPasswordInput, UpdateProfileInput,
 )
-from ..services import auth, platforms
+from ..services import agent as agent_service
+from ..services import auth, dsh_runtime, llm_config, platforms
 
 router = APIRouter(prefix="/api/account", tags=["account"])
 
@@ -107,3 +109,54 @@ def delete_account(body: DeleteAccountInput, request: Request):
         raise ApiError(401, "INVALID_CREDENTIALS", "密码不正确，无法注销账号")
     get_store(request).delete_user(user["id"])
     return {"ok": True, "message": "账号及关联的装备、行程、足垫记录已删除"}
+
+
+# ---------------- 用户自定义 LLM 配置（OpenAI 兼容接口） ----------------
+def _llm_payload(request: Request, user_id: str) -> dict[str, Any]:
+    settings = get_settings(request)
+    store = get_store(request)
+    return {
+        "config": llm_config.public_view(store, settings, user_id),
+        "defaults": {
+            "engine": "DeepSeek Harness Python SDK" if dsh_runtime.is_available(settings) and settings.deepseek_api_key else "rule-agent",
+            "model": settings.dsh_model,
+            "dsh": dsh_runtime.status(settings),
+            "sampleBaseUrl": "https://api.openai.com/v1",
+            "sampleModel": "gpt-4o-mini",
+        },
+    }
+
+
+@router.get("/llm")
+def get_llm(request: Request):
+    user, _ = require_user(request)
+    return _llm_payload(request, user["id"])
+
+
+@router.api_route("/llm", methods=["PUT", "PATCH"])
+def put_llm(body: LLMConfigInput, request: Request):
+    user, _ = require_user(request)
+    llm_config.save_config(get_store(request), get_settings(request), user["id"], body.mode, body.base_url, body.api_key, body.model)
+    return {**_llm_payload(request, user["id"]), "message": "模型配置已保存" if body.mode == "custom" else "已恢复平台默认模型"}
+
+
+@router.delete("/llm")
+def delete_llm(request: Request):
+    user, _ = require_user(request)
+    get_store(request).delete_llm_config(user["id"])
+    return {**_llm_payload(request, user["id"]), "message": "已清除自定义模型配置"}
+
+
+@router.post("/llm/test")
+async def test_llm(request: Request):
+    user, _ = require_user(request)
+    settings = get_settings(request)
+    store = get_store(request)
+    cfg = llm_config.get_secret_config(store, settings, user["id"])
+    if not cfg:
+        raise ApiError(400, "LLM_NOT_CONFIGURED", "请先保存自定义模型配置后再测试")
+    try:
+        result = await agent_service.test_custom_llm(settings, cfg)
+    except Exception as error:  # noqa: BLE001 不回显任何密钥
+        raise ApiError(502, "LLM_TEST_FAILED", f"模型接口调用失败（{type(error).__name__}），请检查地址、密钥与模型名") from error
+    return result

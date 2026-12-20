@@ -32,7 +32,7 @@
 
 - 软件版本格式 `v主.预发布.测试`；第一位正式版、第二位预发布版、第三位测试版；当前所有版本为测试版 `v0.0.x`。
 - 版本号唯一来源为根目录 `VERSION`，同步更新根/前端/后端 `package.json` 的 `version`、`manifest.json` 的 `versionName`，并确保 `/api/health`、`/api/meta` 与页面顶栏一致。
-- 文档版本从 v0 开始（当前 v0.2）；重要变更同步更新 `00-产品与架构设计/` 下架构、契约、交接文档与 `12-运营与迭代闭环/CHANGELOG-v0.2.md`。
+- 文档版本从 v0 开始（当前 v0.2）；重要变更同步更新 `00-产品与架构设计/` 下架构、契约、交接文档与 `12-运营与迭代闭环/CHANGELOG-v0.3.md`。
 
 ## 安全与产品边界
 
@@ -45,4 +45,4 @@
 ## 交付检查
 
 - 修改后至少执行：`npm run check`（vue-tsc + FastAPI pytest）与 `npm run build:web`（必要时 `npm run build:mp-weixin`）；涉及部署时按 `10-部署上架/README.md` 更新并验证线上 `/api/health` 与 `/api/meta`。
-- 每次重要交付更新 `00-产品与架构设计/HANDOFF-v0.2.md`，记录已完成、未完成与验证证据。
+- 每次重要交付更新 `00-产品与架构设计/HANDOFF-v0.3.md`，记录已完成、未完成与验证证据。

@@ -81,7 +81,7 @@ import AppNav from '@/components/AppNav.vue';
 import { createGear, deleteGear, getMeta, listGear } from '@/api';
 import type { GearRecord } from '@/types';
 
-const version = ref('v0.0.2');
+const version = ref('v0.0.3');
 const categories = ['鞋靴', '鞋垫', '匹配袜', '背负', '服装', '照明', '导航', '急救', '露营', '其他'];
 const EMPTY = { name: '', category: '鞋靴', brand: '', size: '', purchaseDate: '', purchasePrice: '', uses: '', distanceKm: '', washCount: '', notes: '' };
 const form = reactive({ ...EMPTY });

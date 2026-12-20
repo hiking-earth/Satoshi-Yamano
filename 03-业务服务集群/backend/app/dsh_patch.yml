@@ -1,0 +1,21 @@
+# DSH 运行时安全补丁（app/dsh_patch.yml）
+# 职责：在 sdk-minimal profile 基础上禁用所有可执行命令与文件读取工具；
+# 山野智途只把 DSH 当作「基于规则工具结果的摘要/解释层」，不允许其执行 shell、读写服务器文件或联网抓取。
+- id: persistent-bash
+  disabled: true
+- id: persistent-pwsh
+  disabled: true
+- id: tool-fs
+  disabled: true
+- id: terminal-bash
+  disabled: true
+- id: terminal-pwsh
+  disabled: true
+- id: subprocess
+  disabled: true
+- id: pty
+  disabled: true
+- id: jobs
+  disabled: true
+- id: mcp-resources
+  disabled: true

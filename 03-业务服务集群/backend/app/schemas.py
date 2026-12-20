@@ -132,3 +132,10 @@ class DeleteAccountInput(ApiModel):
 class AgentChatInput(ApiModel):
     message: str = Field(min_length=1, max_length=500)
     brief: BriefInput | None = None
+
+
+class LLMConfigInput(ApiModel):
+    mode: Literal["default", "custom"] = "default"
+    base_url: str = Field(default="", max_length=300)
+    api_key: str = Field(default="", max_length=256)
+    model: str = Field(default="", max_length=80)

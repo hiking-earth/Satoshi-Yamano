@@ -10,7 +10,7 @@
       <view class="hero">
         <view class="hero-title">账号与多端</view>
         <view class="hero-desc">
-          账号体系已从 Cloudflare / CloudBase 迁移至本平台（FastAPI + SQLite + 邮箱验证码）：支持邮箱验证码注册/登录、密码登录、重置密码、多端设备会话管理与注销。登录后，装备账本、行程与足垫记录按账号跨端同步；未登录时按浏览器匿名标识隔离。
+          账号体系由本平台 FastAPI + SQLite 提供：支持真实邮箱验证码注册/登录、密码登录、重置密码、多端设备会话管理与注销。登录后装备账本、行程、足垫记录与 AI 模型配置按账号跨端同步；未登录时按端匿名标识隔离。
         </view>
         <view class="row" style="margin-top: 8px">
           <text class="he-chip accent">当前端：{{ platformLabel }}</text>
@@ -92,6 +92,44 @@
       </view>
 
       <view v-if="session.token && session.user" class="he-card">
+        <view class="row-between">
+          <view class="section-title" style="margin-bottom: 0">AI 模型配置（Agent）</view>
+          <text class="he-chip" :class="llm.mode === 'custom' || llm.engine.indexOf('DSH') >= 0 ? 'accent' : 'warn'">{{ engineLabel }}</text>
+        </view>
+        <view class="small muted" style="margin-top: 6px; line-height: 1.65">
+          平台默认使用 <text style="font-weight: 700">DeepSeek Harness（DSH）SDK</text> 对规则引擎结论做中文摘要；你也可以配置自己的 OpenAI 兼容接口（如 OpenAI、DeepSeek、通义千问兼容模式、本地网关），API Key 加密保存且仅显示末 4 位。
+        </view>
+        <view class="row" style="margin-top: 10px">
+          <view class="mode-tab" :class="{ on: llm.mode === 'default' }" @click="llm.mode = 'default'"><text>平台默认（DSH SDK）</text></view>
+          <view class="mode-tab" :class="{ on: llm.mode === 'custom' }" @click="llm.mode = 'custom'"><text>自定义 OpenAI 兼容接口</text></view>
+        </view>
+        <view v-if="llm.mode === 'custom'" class="stack" style="margin-top: 10px">
+          <view class="field">
+            <text class="field-label">接口地址 Base URL（生产需 HTTPS）</text>
+            <input v-model="llm.baseUrl" class="he-input" maxlength="300" placeholder="https://api.openai.com/v1" />
+          </view>
+          <view class="field">
+            <text class="field-label">模型名称</text>
+            <input v-model="llm.model" class="he-input" maxlength="80" placeholder="gpt-4o-mini / deepseek-chat / qwen-plus" />
+          </view>
+          <view class="field">
+            <text class="field-label">API Key{{ llm.apiKeySet ? '（已保存 ' + llm.apiKeyMasked + '，留空表示不修改）' : '' }}</text>
+            <input v-model="llm.apiKey" class="he-input" type="text" password maxlength="256" placeholder="sk-..." />
+          </view>
+        </view>
+        <view class="row" style="margin-top: 10px">
+          <button class="he-btn small" :disabled="llm.busy" @click="saveLlm">{{ llm.busy ? '保存中…' : '保存模型配置' }}</button>
+          <button v-if="llm.mode === 'custom'" class="he-btn ghost small" :disabled="llm.testing || !llm.apiKeySet" @click="testLlm">{{ llm.testing ? '测试中…' : '测试连接' }}</button>
+          <button v-if="llm.apiKeySet || llm.mode === 'custom'" class="he-btn ghost small" @click="resetLlm">恢复平台默认</button>
+        </view>
+        <view v-if="llm.message" class="ok-text" style="margin-top: 6px">{{ llm.message }}</view>
+        <view v-if="llm.error" class="error-text" style="margin-top: 6px">{{ llm.error }}</view>
+        <view v-if="llm.mode === 'default'" class="tiny muted" style="margin-top: 6px">
+          DSH SDK：{{ llm.dshAvailable ? '已就绪' : '未安装/已禁用（将回退规则 Agent）' }} · 模型 {{ llm.dshModel }} · 服务端密钥{{ llm.deepseekConfigured ? '已配置' : '未配置' }}
+        </view>
+      </view>
+
+      <view v-if="session.token && session.user" class="he-card">
         <view class="section-title">登录设备（多端会话）</view>
         <view v-if="!devices.length" class="empty-box">暂无设备会话</view>
         <view v-else class="stack">
@@ -153,12 +191,12 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import AppNav from '@/components/AppNav.vue';
 import {
-  deleteAccount, getMe, getMeta, listDevices, login, logout, register,
-  requestCode, resetPassword, revokeDevice, updateMe,
+  deleteAccount, deleteLlmConfig, getLlmConfig, getMe, getMeta, listDevices, login, logout, register,
+  requestCode, resetPassword, revokeDevice, saveLlmConfig, testLlmConfig, updateMe,
 } from '@/api';
 import { FEATURE_LABELS, detectPlatform, PLATFORM_LABELS } from '@/config/platforms';
 import { clearSession, restoreSession, session, setSession } from '@/store/session';
-import type { PlatformInfo } from '@/types';
+import type { LLMConfigResponse, PlatformInfo } from '@/types';
 
 type Mode = 'loginPassword' | 'loginCode' | 'register' | 'reset';
 const modes: { key: Mode; label: string }[] = [
@@ -172,7 +210,7 @@ const MODE_HINT: Record<Mode, string> = {
   register: '先获取验证码，再设置密码完成注册', reset: '验证码校验后设置新密码，所有设备将下线',
 };
 
-const version = ref('v0.0.2');
+const version = ref('v0.0.3');
 const mode = ref<Mode>('loginPassword');
 const form = reactive({ email: '', code: '', password: '', nickname: '' });
 const busy = ref(false);
@@ -187,10 +225,20 @@ const deletePassword = ref('');
 const devices = ref<Awaited<ReturnType<typeof listDevices>>['items']>([]);
 const platforms = ref<Record<string, PlatformInfo>>({});
 const auth = reactive({ smtpConfigured: false, devMode: true });
+const llm = reactive({
+  mode: 'default' as 'default' | 'custom', baseUrl: '', model: '', apiKey: '', apiKeySet: false, apiKeyMasked: '',
+  engine: 'rule-agent', dshAvailable: false, dshModel: 'deepseek-flash', deepseekConfigured: false,
+  busy: false, testing: false, message: '', error: '',
+});
 const currentPlatform = detectPlatform();
 
 const modeHint = computed(() => MODE_HINT[mode.value]);
 const platformLabel = computed(() => PLATFORM_LABELS[currentPlatform] || 'H5 / PC Web');
+const engineLabel = computed(() => {
+  if (llm.mode === 'custom') return '自定义 OpenAI 兼容接口';
+  if (llm.engine.indexOf('DSH') >= 0) return `DSH SDK · ${llm.dshModel}`;
+  return '规则 Agent（未配置 DSH）';
+});
 const submitLabel = computed(() => ({ loginPassword: '登录', loginCode: '验证码登录', register: '注册并登录', reset: '重置密码' }[mode.value]));
 const purposeLabel = computed(() => (mode.value === 'register' ? '注册' : mode.value === 'reset' ? '重置密码' : '登录'));
 const purpose = computed<'register' | 'login' | 'reset'>(() => (mode.value === 'register' ? 'register' : mode.value === 'reset' ? 'reset' : 'login'));
@@ -215,6 +263,74 @@ function switchMode(next: Mode) {
   message.value = '';
   devCode.value = '';
   codeSentMessage.value = '';
+}
+
+
+function applyLlm(response: LLMConfigResponse) {
+  llm.mode = response.config.mode;
+  llm.baseUrl = response.config.baseUrl || '';
+  llm.model = response.config.model || '';
+  llm.apiKeySet = response.config.apiKeySet;
+  llm.apiKeyMasked = response.config.apiKeyMasked;
+  llm.apiKey = '';
+  llm.engine = response.defaults.engine;
+  llm.dshAvailable = Boolean(response.defaults.dsh?.available);
+  llm.dshModel = response.defaults.model || 'deepseek-flash';
+  llm.deepseekConfigured = Boolean(response.defaults.dsh?.deepseekConfigured);
+}
+
+async function loadLlm() {
+  if (!session.token) return;
+  try {
+    applyLlm(await getLlmConfig());
+  } catch { /* 账号页其余功能不受模型配置加载失败影响 */ }
+}
+
+async function saveLlm() {
+  if (llm.mode === 'custom' && (!llm.baseUrl.trim() || !llm.model.trim())) {
+    llm.error = '请填写接口地址与模型名称';
+    return;
+  }
+  llm.busy = true; llm.message = ''; llm.error = '';
+  try {
+    const res = await saveLlmConfig({
+      mode: llm.mode,
+      baseUrl: llm.baseUrl.trim(),
+      model: llm.model.trim(),
+      apiKey: llm.apiKey.trim(),
+    });
+    applyLlm(res);
+    llm.message = res.message || '模型配置已保存';
+  } catch (err) {
+    llm.error = err instanceof Error ? err.message : '保存模型配置失败';
+  } finally {
+    llm.busy = false;
+  }
+}
+
+async function testLlm() {
+  llm.testing = true; llm.message = ''; llm.error = '';
+  try {
+    const res = await testLlmConfig();
+    llm.message = `连接成功 · ${res.model} · ${res.latencyMs}ms · 返回：${res.reply}`;
+  } catch (err) {
+    llm.error = err instanceof Error ? err.message : '模型接口测试失败';
+  } finally {
+    llm.testing = false;
+  }
+}
+
+async function resetLlm() {
+  llm.busy = true; llm.message = ''; llm.error = '';
+  try {
+    const res = await deleteLlmConfig();
+    applyLlm(res);
+    llm.message = res.message || '已恢复平台默认模型';
+  } catch (err) {
+    llm.error = err instanceof Error ? err.message : '恢复默认失败';
+  } finally {
+    llm.busy = false;
+  }
 }
 
 async function loadDevices() {
@@ -251,6 +367,7 @@ async function submit() {
       nickname.value = res.user.nickname;
       message.value = '注册成功，已登录。';
       await loadDevices();
+      await loadLlm();
     } else if (mode.value === 'reset') {
       const res = await resetPassword({ email: form.email.trim(), code: form.code.trim(), newPassword: form.password });
       message.value = res.message || '密码已重置，请重新登录';
@@ -266,6 +383,7 @@ async function submit() {
       nickname.value = res.user.nickname;
       message.value = '登录成功，多端数据将按账号同步。';
       await loadDevices();
+      await loadLlm();
     }
   } catch (err) {
     error.value = err instanceof Error ? err.message : '操作失败';
@@ -289,6 +407,7 @@ async function doLogout() {
   try { await logout(); } catch { /* 即使服务端失败也清理本地会话 */ }
   clearSession();
   devices.value = [];
+  llm.mode = 'default'; llm.baseUrl = ''; llm.model = ''; llm.apiKey = ''; llm.apiKeySet = false; llm.apiKeyMasked = ''; llm.message = ''; llm.error = '';
   message.value = '已退出登录。';
 }
 
@@ -349,6 +468,7 @@ onMounted(async () => {
       clearSession();
     }
     await loadDevices();
+    await loadLlm();
   }
 });
 </script>

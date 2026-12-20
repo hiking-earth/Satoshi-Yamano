@@ -17,13 +17,13 @@
   - `01-客户端多端/pc-web/package.json` → `version`
   - `03-业务服务集群/backend/package.json` → `version`
   - 页面顶栏与 `/api/health`、`/api/meta` 自动读取 `VERSION`
-- 发布测试版时在 `12-运营与迭代闭环/CHANGELOG-v0.2.md` 记录变更。
+- 发布测试版时在 `12-运营与迭代闭环/CHANGELOG-v0.3.md` 记录变更。
 
 ## 2. 文档版本
 
-- **文档从 `v0` 开始**：当前文档版本为 `v0.1`，文件名带版本后缀（如 `PRD-v0.2.md`、`architecture-v0.2.md`）。
+- **文档从 `v0` 开始**：当前文档版本为 `v0.1`，文件名带版本后缀（如 `PRD-v0.3.md`、`architecture-v0.3.md`）。
 - 文档大改时递增小版本：`v0.2`、`v0.3`…；正式发布对应文档升为 `v1.0`。
-- 接口契约同步带版本：`02-接入与安全层/contracts/openapi-v0.2.yaml`；破坏性改动需升 `v0.2` 并在契约中说明兼容策略。
+- 接口契约同步带版本：`02-接入与安全层/contracts/openapi-v0.3.yaml`；破坏性改动需升 `v0.2` 并在契约中说明兼容策略。
 
 ## 3. 版本历史
 

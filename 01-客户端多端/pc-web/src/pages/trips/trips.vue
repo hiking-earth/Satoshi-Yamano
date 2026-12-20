@@ -91,7 +91,7 @@ import AppNav from '@/components/AppNav.vue';
 import { deleteTrip, getMeta, listTrips, updateTrip } from '@/api';
 import type { Trip } from '@/types';
 
-const version = ref('v0.0.2');
+const version = ref('v0.0.3');
 const trips = ref<Trip[]>([]);
 const current = ref<Trip | null>(null);
 const error = ref('');

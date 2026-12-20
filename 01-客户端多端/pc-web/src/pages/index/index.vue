@@ -84,7 +84,7 @@ import ExploreGlobe from '@/components/globe/ExploreGlobe.vue';
 import { getMeta, listRoutes } from '@/api';
 import type { Route } from '@/types';
 
-const version = ref('v0.0.2');
+const version = ref('v0.0.3');
 const routes = ref<Route[]>([]);
 const selectedId = ref('');
 const loading = ref(true);

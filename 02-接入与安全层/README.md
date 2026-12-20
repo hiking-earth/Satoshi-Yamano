@@ -6,7 +6,7 @@
 - 生产 TLS/压缩/反代由 **Caddy** 终止（`10-部署上架/Caddyfile`，自动 HTTPS）。
 - 鉴权：`Authorization: Bearer <JWT>`（PyJWT HS256，会话表校验/吊销），匿名端使用 `X-Client-Id`；`X-Client-Platform` 记录多端来源。
 - 静态托管：FastAPI 挂载 uni-app H5 构建目录，支持 `/api/docs` 在线 OpenAPI。
-- 契约：[`contracts/openapi-v0.2.yaml`](contracts/openapi-v0.2.yaml)；说明见 `00-产品与架构设计/API-CONTRACTS-v0.2.md`。
+- 契约：[`contracts/openapi-v0.3.yaml`](contracts/openapi-v0.3.yaml)；说明见 `00-产品与架构设计/API-CONTRACTS-v0.3.md`。
 
 ## 未建设（后续）
 

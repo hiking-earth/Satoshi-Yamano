@@ -40,7 +40,7 @@
 | --- | --- | --- |
 | 0 产品与架构设计 | `00-产品与架构设计/` | PRD/架构/边界/版本/接口契约/多端矩阵/交接（v0.2）+ 历史 docs、handover |
 | 1 客户端多端 | `01-客户端多端/pc-web/` | uni-app 多端工程：8 个页面 + ExploreGlobe 3D 地球 + uni-ui；保留旧子目录骨架 |
-| 2 接入与安全层 | `02-接入与安全层/` | `contracts/openapi-v0.2.yaml`；安全头/CORS/校验由 FastAPI 中间件与 Pydantic 实现 |
+| 2 接入与安全层 | `02-接入与安全层/` | `contracts/openapi-v0.3.yaml`；安全头/CORS/校验由 FastAPI 中间件与 Pydantic 实现 |
 | 3 业务服务集群 | `03-业务服务集群/backend/` | FastAPI 应用（routers/services/data/tests），账号/规划/装备/行程/足垫/Agent |
 | 4 AI 能力层 | `04-AI能力层/` + `backend/app/services/agent.py` | 规则 Agent 工具编排 + DashScope/OpenAI SDK 可选摘要（失败回退） |
 | 5 中间件层 | `05-中间件层/` | 无自建中间件；Caddy + 单进程 FastAPI + SQLite WAL |
@@ -64,7 +64,7 @@
 ## 4. 多端策略
 
 - 一套 uni-app 代码：H5 为当前主入口与线上交付；微信小程序已通过编译验证（3D 地球自动降采样至 256px）；App 端通过 `uni build -p app` 构建；桌面端后续用 Tauri 包裹 H5 产物。
-- 功能按端分类由后端 `/api/meta.platforms` 维护（见 `00-产品与架构设计/multi-end-v0.2.md`），前端「账号与多端」页按当前端高亮展示。
+- 功能按端分类由后端 `/api/meta.platforms` 维护（见 `00-产品与架构设计/multi-end-v0.3.md`），前端「账号与多端」页按当前端高亮展示。
 - 平台差异：`X-Client-Platform` 随每个请求上报并写入登录会话，用于设备管理与后续按端能力开关；写接口使用 `PUT`（后端兼容 `PATCH`）以适配微信小程序请求限制。
 
 ## 5. 账号与验证码流程

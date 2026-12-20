@@ -33,3 +33,11 @@ __pycache__/
 *.sqlite3
 __pycache__/
 *.pyc
+# Tauri / Rust 构建产物
+**/target/
+**/src-tauri/gen/
+**/*.dmg
+**/rw.*.dmg
+# DSH 本地运行时
+**/dsh-home/
+**/dsh-workspaces/

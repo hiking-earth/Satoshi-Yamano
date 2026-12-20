@@ -74,6 +74,6 @@ cd /opt && rm -rf shanyezhitu.new && git clone --depth 1 https://github.com/hiki
 - 版本：`VERSION`（`v0.0.2`）、`01-客户端多端/pc-web/src/manifest.json`
 - 前端入口：`01-客户端多端/pc-web/src/main.ts`、`App.vue`、`pages.json`；3D 地球：`src/components/globe/ExploreGlobe.vue`
 - 后端入口：`03-业务服务集群/backend/app/main.py`；路由：`app/routers/*`；服务：`app/services/*`；测试：`tests/`
-- 契约：`02-接入与安全层/contracts/openapi-v0.2.yaml`、`00-产品与架构设计/API-CONTRACTS-v0.2.md`
-- 多端矩阵：`00-产品与架构设计/multi-end-v0.2.md`
+- 契约：`02-接入与安全层/contracts/openapi-v0.3.yaml`、`00-产品与架构设计/API-CONTRACTS-v0.3.md`
+- 多端矩阵：`00-产品与架构设计/multi-end-v0.3.md`
 - 部署：`10-部署上架/{Dockerfile,docker-compose.yml,Caddyfile,deploy.sh}`

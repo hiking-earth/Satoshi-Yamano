@@ -5,7 +5,7 @@
   <view class="he-card">
     <view class="section-title">Agent 助手 · 可解释工具编排</view>
     <text class="small muted">
-      由规则 Agent 调度「需求解析 / 路线检索 / 规划 / 天气 / 装备 / 足垫」工具；配置 DASHSCOPE_API_KEY 或 LLM_API_KEY 后自动改用官方 SDK 做自然语言摘要，失败时回退规则结论。
+      由规则 Agent 调度「需求解析 / 路线检索 / 规划 / 天气 / 装备 / 足垫」工具，再由 DeepSeek Harness（DSH）Python SDK 做自然语言摘要；可在「账号与多端」页配置自己的 OpenAI 兼容模型（Base URL / API Key / 模型名），调用失败自动回退规则结论。
     </text>
 
     <view v-if="messages.length" class="agent-messages">

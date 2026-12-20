@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from ..data import get_route, get_routes
-from ..deps import get_settings
+from ..deps import get_settings, get_store, optional_auth
 from ..errors import ApiError
 from ..schemas import BriefInput, BriefParseInput
 from ..services import planner
@@ -48,5 +48,7 @@ async def create_plan(body: BriefInput, request: Request):
         center = top["route"]["center"]
         weather = await fetch_weather_window(center["lat"], center["lon"], plan["brief"].get("date", ""), offline=settings.weather_offline)
         plan["weather"] = {**weather, "targetRouteId": top["route"]["id"], "targetRouteName": top["route"]["name"]}
-    plan = await summarize_plan(settings, plan)
+    resolved = optional_auth(request)
+    user_id = resolved[0]["id"] if resolved else None
+    plan = await summarize_plan(settings, plan, get_store(request), user_id)
     return {"version": settings.version, **plan}

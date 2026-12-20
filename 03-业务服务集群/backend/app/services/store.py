@@ -1,7 +1,7 @@
 """存储层（store.py）
 
 职责：基于标准库 sqlite3 的轻量持久化：用户、邮箱验证码、登录会话（设备）、
-以及装备账本 / 行程 / 足垫会话三类业务记录（按 owner 隔离：登录用户为 user:<id>，匿名端为 anon:<clientId>）。
+用户自定义 LLM 配置（密钥加密保存）、以及装备账本 / 行程 / 足垫会话三类业务记录。
 说明：数据库文件位于 DATA_DIR/shanyezhitu.db；所有写入使用事务，敏感内容（密码、验证码）仅存哈希。
 """
 from __future__ import annotations
@@ -55,6 +55,15 @@ CREATE TABLE IF NOT EXISTS records (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_records_owner_kind ON records(owner, kind);
+CREATE TABLE IF NOT EXISTS user_llm_configs (
+  user_id TEXT PRIMARY KEY,
+  mode TEXT NOT NULL DEFAULT 'default',
+  base_url TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  api_key_enc TEXT NOT NULL DEFAULT '',
+  api_key_last4 TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
 """
 
 KINDS = {"gear", "trips", "insole"}
@@ -114,6 +123,7 @@ class Store:
         with closing(self._connect()) as conn, conn:
             conn.execute("DELETE FROM records WHERE owner=?", (owner,))
             conn.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+            conn.execute("DELETE FROM user_llm_configs WHERE user_id=?", (user_id,))
             conn.execute("DELETE FROM users WHERE id=?", (user_id,))
 
     def public_user(self, user: dict[str, Any]) -> dict[str, Any]:
@@ -244,4 +254,27 @@ class Store:
         self._check_kind(kind)
         with closing(self._connect()) as conn, conn:
             cursor = conn.execute("DELETE FROM records WHERE owner=? AND kind=? AND id=?", (owner, kind, record_id))
+        return cursor.rowcount > 0
+
+    # ---------------- user llm config ----------------
+    def get_llm_config(self, user_id: str) -> dict[str, Any] | None:
+        """读取用户自定义 LLM 配置（密文由 llm_config 服务加解密）。"""
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT * FROM user_llm_configs WHERE user_id=?", (user_id,)).fetchone()
+        return dict(row) if row else None
+
+    def set_llm_config(self, user_id: str, mode: str, base_url: str, model: str, api_key_enc: str, api_key_last4: str) -> dict[str, Any]:
+        now = now_iso()
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "INSERT INTO user_llm_configs(user_id,mode,base_url,model,api_key_enc,api_key_last4,updated_at) VALUES(?,?,?,?,?,?,?) "
+                "ON CONFLICT(user_id) DO UPDATE SET mode=excluded.mode, base_url=excluded.base_url, model=excluded.model, "
+                "api_key_enc=excluded.api_key_enc, api_key_last4=excluded.api_key_last4, updated_at=excluded.updated_at",
+                (user_id, mode, base_url, model, api_key_enc, api_key_last4, now),
+            )
+        return self.get_llm_config(user_id)  # type: ignore[return-value]
+
+    def delete_llm_config(self, user_id: str) -> bool:
+        with closing(self._connect()) as conn, conn:
+            cursor = conn.execute("DELETE FROM user_llm_configs WHERE user_id=?", (user_id,))
         return cursor.rowcount > 0

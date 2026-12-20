@@ -1,7 +1,7 @@
 # 12 · 运营与迭代闭环
 
 - 版本规则：`v主.预发布.测试`；当前测试版 `v0.0.2`；文档 v0.2。
-- 变更记录：[`CHANGELOG-v0.2.md`](CHANGELOG-v0.2.md)（包含 v0.0.2 技术栈重构与 v0.0.1 MVP）。
+- 变更记录：[`CHANGELOG-v0.3.md`](CHANGELOG-v0.3.md)（包含 v0.0.2 技术栈重构与 v0.0.1 MVP）。
 - 发布流程：更新版本与文档 → `npm run check` → `npm run build:web && npm run build:mp-weixin` → 部署 → 验证 `/api/health`、`/api/meta`、账号与 Agent → 更新 HANDOFF/CHANGELOG。
 - 数据运营：示例路线替换为核验路线时附来源、核验日期、许可与不确定项；邮箱验证生产需配置 SMTP；LLM 密钥按需配置且不入库。
 

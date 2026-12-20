@@ -7,7 +7,7 @@ from .conftest import register
 def test_health_meta_and_platforms(client):
     health = client.get("/api/health")
     assert health.status_code == 200
-    assert health.json()["version"] == "v0.0.2" and health.json()["stage"] == "test"
+    assert health.json()["version"] == "v0.0.3" and health.json()["stage"] == "test"
     assert "cs" in health.headers.get("content-security-policy", "").lower() or "default-src" in health.headers.get("content-security-policy", "")
     meta = client.get("/api/meta").json()
     assert meta["name"] == "山野智途"
@@ -36,7 +36,7 @@ def test_routes_and_plan_offline_weather(client):
     plan = client.post("/api/plan", json={"activity": "徒步登山", "hours": 8, "fitness": "进阶", "date": "2026-10-01", "party": "朋友", "ownedGear": ["鞋靴"], "emergencyContact": "李四 13900000000"})
     assert plan.status_code == 200
     payload = plan.json()
-    assert payload["version"] == "v0.0.2"
+    assert payload["version"] == "v0.0.3"
     assert len(payload["options"]) >= 2
     assert payload["weather"]["available"] is False and "离线" in payload["weather"]["reason"]
     assert payload["ai"]["mode"] == "rule-engine" and payload["ai"]["enabled"] is False

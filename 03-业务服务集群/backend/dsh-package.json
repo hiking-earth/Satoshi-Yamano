@@ -1,0 +1,9 @@
+{
+  "name": "shanyezhitu-dsh-runtime",
+  "version": "0.0.3",
+  "private": true,
+  "description": "山野智途 Agent 运行时：DeepSeek Harness（DSH）CLI，固定版本由 Docker 构建阶段安装",
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.3.0-rc.4"
+  }
+}

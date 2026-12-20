@@ -11,3 +11,10 @@ __pycache__
 **/__pycache__
 **/.pytest_cache
 .venv
+**/target
+**/gen
+10-部署上架/.env
+*.db
+**/dsh-home
+**/dsh-workspaces
+**/node_modules/.cache

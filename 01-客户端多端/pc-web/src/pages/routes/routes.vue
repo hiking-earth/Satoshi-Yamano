@@ -51,7 +51,7 @@ import AppNav from '@/components/AppNav.vue';
 import { getMeta, listRoutes } from '@/api';
 import type { Route } from '@/types';
 
-const version = ref('v0.0.2');
+const version = ref('v0.0.3');
 const routes = ref<Route[]>([]);
 const filter = ref('全部');
 const loading = ref(true);

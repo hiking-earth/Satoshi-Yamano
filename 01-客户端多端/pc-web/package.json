@@ -1,6 +1,6 @@
 {
   "name": "@shanyezhitu/uni-client",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "山野智途多端前端（uni-app + Vue3 + TypeScript + Vite）：H5 / 桌面端 / App / 微信小程序",
   "scripts": {
