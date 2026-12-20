@@ -60,3 +60,18 @@ export function clearSession(): void {
 export function getToken(): string {
   return session.token || String(uni.getStorageSync(TOKEN_KEY) || '');
 }
+
+/* —— R7：演示 token 刷新残留静默清理后的一次性 notice 标志 ——
+ * 为什么放这里：演示层（DEV）负责置位，账号页（3b–3d）消费一次显示
+ * 「演示数据已重置，请重新登录」，不弹「登录已过期」toast（那是会话中途失效专用）。 */
+let demoResetNoticePending = false;
+
+export function markDemoResetNotice(): void {
+  demoResetNoticePending = true;
+}
+
+export function consumeDemoResetNotice(): boolean {
+  const pending = demoResetNoticePending;
+  demoResetNoticePending = false;
+  return pending;
+}

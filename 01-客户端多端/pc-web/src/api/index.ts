@@ -24,6 +24,8 @@ export const getWeather = (lat: number, lon: number, date = '') => get<WeatherWi
 // —— 装备账本 ——
 export const listGear = () => get<{ items: GearRecord[]; summary: { count: number; totalCost: number; attention: number } }>('/api/gear');
 export const createGear = (data: Record<string, unknown>) => post<{ item: GearRecord }>('/api/gear', data);
+/** R5 新增：编辑装备（后端 routers/gear.py 本就支持 PUT/PATCH，写操作统一 PUT） */
+export const updateGear = (id: string, data: Record<string, unknown>) => put<{ item: GearRecord }>(`/api/gear/${id}`, data);
 export const deleteGear = (id: string) => del<{ ok: boolean }>(`/api/gear/${id}`);
 
 // —— 行程与复盘 ——
@@ -34,7 +36,11 @@ export const deleteTrip = (id: string) => del<{ ok: boolean }>(`/api/trips/${id}
 
 // —— 足垫数据 ——
 export const listInsole = () => get<{ items: InsoleSession[] }>('/api/insole/sessions');
-export const simulateInsole = (activity: 'walk' | 'run', durationSec: number) => post<{ session: InsoleSession }>('/api/insole/simulate', { activity, durationSec });
+/** R5 扩展：可选 seed（同 seed 结果可复现；不传时后端用默认种子） */
+export const simulateInsole = (activity: 'walk' | 'run', durationSec: number, seed?: number) =>
+  post<{ session: InsoleSession }>('/api/insole/simulate', seed === undefined ? { activity, durationSec } : { activity, durationSec, seed });
+/** R5 新增：会话详情兜底（列表已含 metrics 时优先用列表，缺字段才调用） */
+export const getInsoleSession = (id: string) => get<{ session: InsoleSession }>(`/api/insole/sessions/${id}`);
 
 // —— 账号与邮箱验证 ——
 export const requestCode = (email: string, purpose: 'register' | 'login' | 'reset') => post<VerificationCodeResponse>('/api/account/verification-code', { email, purpose });

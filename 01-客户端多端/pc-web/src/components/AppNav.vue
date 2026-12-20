@@ -1,6 +1,9 @@
 <!-- 顶部品牌与多端导航（components/AppNav.vue）
-  职责：展示山野智途品牌标识、统一版本号与多端标签，并提供地球/规划/路线/装备/足垫/行程/我的导航；
-  使用 uni-app 官方组件库 uni-ui 的 uni-icons 图标，风格沿用旧版徒步地球顶栏。 -->
+  职责：品牌标识 + VersionPill（v0.0.3 · TEST 等宽）+ 端标签 + 7 项一级导航（布局沿用旧版）。
+  v4 新增：DEV 演示黄胶囊「本地演示数据 · 未连接后端」（ux §1.1，移动缩写「演示数据」，
+  点击打开演示控制面板 DemoPanel，完整文案在面板内展示）；一级导航走 relaunchGuard 300ms 防重复。
+  生产摇树：demoOn / panelComp 均含 import.meta.env.DEV 字面量分支，生产折叠为 false/null，
+  DemoPanel 与 src/demo/ 依赖链不进生产包；胶囊文案为静态字符串，无 demo 模块引用。 -->
 <template>
   <view class="app-nav">
     <view class="nav-top">
@@ -14,8 +17,13 @@
         </view>
       </view>
       <view class="nav-pills">
-        <text class="pill">{{ version || 'v0.0.3' }}</text>
-        <text class="pill warn">测试版</text>
+        <VersionPill :version="version || 'v0.0.3'" stage="TEST" />
+        <view v-if="demoOn" class="demo-pill-hit" role="button" aria-label="本地演示数据，打开演示控制面板" @click="panelOpen = true">
+          <text class="pill demo">
+            <text class="demo-pill-full">本地演示数据 · 未连接后端</text>
+            <text class="demo-pill-short">演示数据</text>
+          </text>
+        </view>
         <text class="pill">{{ platformLabel }}</text>
       </view>
     </view>
@@ -34,19 +42,29 @@
         </view>
       </view>
     </scroll-view>
+
+    <!-- DEV 演示控制面板：demoOn 含 import.meta.env.DEV 字面量，生产为 false 不渲染 -->
+    <DemoPanel v-if="demoOn" v-model="panelOpen" />
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 // @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
 import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
+import VersionPill from './ui/VersionPill.vue';
+import DemoPanel from './DemoPanel.vue';
 import { detectPlatform, PLATFORM_LABELS } from '@/config/platforms';
+import { relaunchGuard } from '@/services/nav';
 
 interface NavItem { key: string; label: string; icon: string; url: string }
 
 const props = defineProps<{ active: string; version?: string }>();
 const platformLabel = computed(() => PLATFORM_LABELS[detectPlatform()] || 'H5 / PC Web');
+
+/* DEV 字面量分支：生产折叠为 false，胶囊与面板不渲染 */
+const demoOn = import.meta.env.DEV && import.meta.env.VITE_DEMO !== '0';
+const panelOpen = ref(false);
 
 const tabs: NavItem[] = [
   { key: 'index', label: '地球', icon: 'map', url: '/pages/index/index' },
@@ -58,9 +76,36 @@ const tabs: NavItem[] = [
   { key: 'account', label: '账号与多端', icon: 'person', url: '/pages/account/account' },
 ];
 
-/** 顶部一级导航切换（reLaunch 清空页面栈，避免返回重复页）。 */
+/** 一级导航切换：reLaunch 清栈 + 300ms 防重复守卫（ux I03） */
 function go(item: NavItem) {
   if (item.key === props.active) return;
-  uni.reLaunch({ url: item.url });
+  relaunchGuard(item.url);
 }
 </script>
+
+<style scoped>
+/* 演示胶囊命中区 ≥44（视觉小胶囊 + 透明外扩，ux §1.1） */
+.demo-pill-hit {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--he-touch-min);
+  padding: 8px 0;
+  margin: -8px 0;
+}
+.pill.demo {
+  color: var(--he-color-warning);
+  border-color: rgba(255, 209, 102, 0.36);
+  background: rgba(255, 209, 102, 0.08);
+}
+.demo-pill-short {
+  display: none;
+}
+@media (max-width: 768px) {
+  .demo-pill-full {
+    display: none;
+  }
+  .demo-pill-short {
+    display: inline;
+  }
+}
+</style>

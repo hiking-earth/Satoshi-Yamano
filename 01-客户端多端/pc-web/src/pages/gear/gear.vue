@@ -1,154 +1,380 @@
-<!-- 装备账本页面（pages/gear/gear.vue）
-  职责：登记与管理个人装备档案（鞋靴/鞋垫/匹配袜等），展示次均成本、每公里成本与健康/更换提示；
-  数据按登录账号或匿名端隔离，登录后跨端同步。 -->
+<!-- 装备账本（pages/gear/gear.vue）
+  职责：v4 装备账本（I07）——汇总条（件数/累计投入/需关注，>0 警示色）、分类筛选、需关注置顶卡片；
+  卡片含健康徽标（颜色+文字）、带关注/更换阈值刻度的健康进度条、次均/每公里成本、健康说明与编辑/删除；
+  新增/编辑走 AppModal（<768 自动底部 sheet）严格校验 name 必填与数值非负，成功用返回 item 就地更新并静默刷新汇总；
+  删除二次确认（取消 0 DELETE），失败内联提示。 -->
 <template>
-  <view class="app-page">
-    <view class="star-layer"></view>
-    <view class="page-body">
-      <AppNav active="gear" :version="version" />
+  <PageShell active="gear" :version="version">
+    <PageHeader eyebrow="GEAR LEDGER" title="装备账本" desc="记录购入价格、使用次数、累计里程与洗涤次数，自动计算次均成本与每公里成本，并按阈值提示检查或更换；清单与健康提示为通用参考，不替代专业要求。">
+      <template #actions>
+        <AppButton variant="primary" size="md" @click="openCreate">登记装备</AppButton>
+      </template>
+    </PageHeader>
 
-      <view class="hero">
-        <view class="hero-title">装备账本 · 从“买什么”管到“用多久、何时换”</view>
-        <view class="hero-desc">记录购入价格、使用次数、累计里程与洗涤次数，自动计算次均成本与每公里成本，并给出检查/更换提示；配合规划页装备清单使用，避免重复购买与过度携带。</view>
-      </view>
-
-      <view class="metric-grid three">
-        <view class="metric"><view class="label">已登记装备</view><view class="value">{{ summary.count }}<text class="unit">件</text></view></view>
-        <view class="metric"><view class="label">累计投入</view><view class="value">¥{{ summary.totalCost }}</view></view>
-        <view class="metric"><view class="label">需要关注 / 更换</view><view class="value" :style="{ color: summary.attention ? '#ffd166' : '#b8f36b' }">{{ summary.attention }}<text class="unit">件</text></view></view>
-      </view>
-
-      <view class="he-card">
-        <view class="section-title">登记一件装备</view>
-        <view class="metric-grid two">
-          <view class="field" style="margin-top: 0"><text class="field-label">名称 *</text><input v-model="form.name" class="he-input" maxlength="80" placeholder="如：某品牌徒步鞋" /></view>
-          <view class="field" style="margin-top: 0">
-            <text class="field-label">类别</text>
-            <view class="chip-row">
-              <view v-for="c in categories" :key="c" class="option-chip" :class="{ on: form.category === c }" @click="form.category = c"><text>{{ c }}</text></view>
-            </view>
-          </view>
-          <view class="field" style="margin-top: 0"><text class="field-label">品牌 / 型号</text><input v-model="form.brand" class="he-input" maxlength="60" placeholder="可选" /></view>
-          <view class="field" style="margin-top: 0"><text class="field-label">尺码</text><input v-model="form.size" class="he-input" maxlength="30" placeholder="如 42 / M" /></view>
-          <view class="field" style="margin-top: 0"><text class="field-label">购入日期</text><input v-model="form.purchaseDate" class="he-input" maxlength="10" placeholder="YYYY-MM-DD" /></view>
-          <view class="field" style="margin-top: 0"><text class="field-label">购入价格（元）</text><input v-model="form.purchasePrice" class="he-input" type="digit" placeholder="0" /></view>
-          <view class="field" style="margin-top: 0"><text class="field-label">使用次数</text><input v-model="form.uses" class="he-input" type="digit" placeholder="0" /></view>
-          <view class="field" style="margin-top: 0"><text class="field-label">累计里程（km，鞋靴适用）</text><input v-model="form.distanceKm" class="he-input" type="digit" placeholder="0" /></view>
-          <view class="field" style="margin-top: 0"><text class="field-label">洗涤次数（匹配袜适用）</text><input v-model="form.washCount" class="he-input" type="digit" placeholder="0" /></view>
-          <view class="field" style="margin-top: 0"><text class="field-label">备注</text><input v-model="form.notes" class="he-input" maxlength="300" placeholder="使用场景与状态" /></view>
-        </view>
-        <view class="row" style="margin-top: 10px">
-          <button class="he-btn" :disabled="busy" @click="submit">{{ busy ? '保存中…' : '登记装备' }}</button>
-          <text v-if="error" class="error-text">{{ error }}</text>
-          <text v-if="message" class="ok-text">{{ message }}</text>
-        </view>
-      </view>
-
-      <view class="he-card">
-        <view class="section-title">我的装备</view>
-        <view v-if="!items.length" class="empty-box">还没有装备记录。登记鞋靴、鞋垫或匹配袜后，这里会显示成本与更换提示。</view>
-        <view v-else class="stack">
-          <view v-for="item in items" :key="item.id" class="list-card">
-            <view class="row-between">
-              <view class="row">
-                <text class="he-chip accent">{{ item.category }}</text>
-                <text style="font-weight: 700; font-size: 14px">{{ item.name }}</text>
-                <text class="he-chip" :class="healthClass(item.health.level)">{{ item.health.level }}</text>
-              </view>
-              <button class="he-btn danger small" @click="remove(item.id)">删除</button>
-            </view>
-            <view class="tiny muted" style="margin-top: 4px">
-              {{ [item.brand, item.size ? '尺码 ' + item.size : '', item.purchaseDate ? '购入 ' + item.purchaseDate : ''].filter(Boolean).join(' · ') || '未填写品牌与尺码' }}
-            </view>
-            <view class="metric-grid three" style="margin-top: 8px">
-              <view class="metric"><view class="label">次均成本</view><view class="value" style="font-size: 15px">{{ item.metrics.costPerUse === null ? '—' : '¥' + item.metrics.costPerUse }}</view></view>
-              <view class="metric"><view class="label">每公里成本</view><view class="value" style="font-size: 15px">{{ item.metrics.costPerKm === null ? '—' : '¥' + item.metrics.costPerKm }}</view></view>
-              <view class="metric"><view class="label">使用 / 里程 / 洗涤</view><view class="value" style="font-size: 13px">{{ item.uses }} 次 · {{ item.distanceKm }} km · {{ item.washCount }} 洗</view></view>
-            </view>
-            <view class="small" style="margin-top: 6px; color: #d7e2d8">{{ item.health.text }}</view>
-            <view v-if="item.notes" class="tiny muted">备注：{{ item.notes }}</view>
-          </view>
-        </view>
-      </view>
-      <view style="height: 24px"></view>
+    <view class="summary-bar">
+      <AppCard padding="sm" class="summary-card"><MetricTile label="已登记装备" :value="summary.count" unit="件" /></AppCard>
+      <AppCard padding="sm" class="summary-card"><MetricTile label="累计投入" :value="'¥' + summary.totalCost" /></AppCard>
+      <AppCard padding="sm" class="summary-card"><MetricTile label="需要关注 / 更换" :value="summary.attention" unit="件" :tone="summary.attention > 0 ? 'warn' : 'accent'" :alert="summary.attention > 0" /></AppCard>
     </view>
-  </view>
+    <text class="summary-note">关注/更换阈值：鞋靴 450/650km · 鞋垫 70/100 次 · 匹配袜 30/45 洗 · 其他 200 次；次均成本=购入价/使用次数，每公里成本=购入价/累计里程。</text>
+
+    <view class="filter-row">
+      <AppChip label="全部" :selected="categoryFilter === ''" @change="categoryFilter = ''" />
+      <AppChip v-for="c in categories" :key="c" :label="c" :selected="categoryFilter === c" @change="categoryFilter = c" />
+    </view>
+
+    <AppSkeleton v-if="loading" variant="card" :loading="true" />
+    <AppError v-else-if="error && !items.length" :message="error" title="装备账本加载失败" @retry="load" />
+    <AppEmpty v-else-if="!filteredItems.length" :title="categoryFilter ? '该分类暂无装备' : '还没有装备记录'" :desc="categoryFilter ? '切换分类或登记一件新装备。' : '登记鞋靴、鞋垫或匹配袜后，这里会显示成本与健康更换提示。'" :cta-text="categoryFilter ? '' : '登记第一件装备'" @cta="openCreate" />
+
+    <view v-else class="gear-grid">
+      <AppCard v-for="item in filteredItems" :key="item.id" class="gear-card" :class="{ attention: item.health.level !== '良好' }" padding="sm">
+        <view class="gear-head">
+          <view class="gear-title-wrap">
+            <text class="gear-name">{{ item.name }}</text>
+            <text class="gear-sub">{{ [item.brand, item.size ? '尺码 ' + item.size : '', item.purchaseDate ? '购入 ' + item.purchaseDate : ''].filter(Boolean).join(' · ') || '未填写品牌与尺码' }}</text>
+          </view>
+          <AppTag :tone="healthTagTone(item.health.level)" :label="item.health.level" />
+        </view>
+        <view class="chip-row">
+          <AppTag tone="neutral" :label="item.category" />
+          <AppTag v-if="item.notes" tone="neutral" :label="item.notes" />
+        </view>
+
+        <view class="progress-wrap">
+          <ProgressBar
+            :value="healthState(item).value"
+            :max="healthState(item).max"
+            :tone="healthTone(item.health.level)"
+            :thresholds="healthState(item).thresholds"
+            :label="healthState(item).label"
+          >
+            <template #right><text class="mono progress-right">{{ healthState(item).value }}/{{ healthState(item).max }} {{ healthState(item).unit }}</text></template>
+          </ProgressBar>
+          <text class="health-text">{{ item.health.text }}</text>
+        </view>
+
+        <view class="cost-row">
+          <view class="cost-cell"><text class="cost-label">次均成本</text><text class="cost-val">{{ item.metrics.costPerUse === null ? '—' : '¥' + item.metrics.costPerUse }}</text></view>
+          <view class="cost-cell"><text class="cost-label">每公里成本</text><text class="cost-val">{{ item.metrics.costPerKm === null ? '—' : '¥' + item.metrics.costPerKm }}</text></view>
+          <view class="cost-cell"><text class="cost-label">累计投入</text><text class="cost-val">¥{{ item.metrics.totalCost }}</text></view>
+        </view>
+        <text class="tiny muted usage-line">使用 {{ item.uses }} 次 · 累计 {{ item.distanceKm }} km · 洗涤 {{ item.washCount }} 次</text>
+
+        <view class="card-actions">
+          <AppButton variant="ghost" size="sm" @click="openEdit(item)">编辑</AppButton>
+          <AppButton variant="danger" size="sm" @click="remove(item)">删除</AppButton>
+        </view>
+      </AppCard>
+    </view>
+
+    <view v-if="error && items.length" class="inline-error"><text>{{ error }}</text></view>
+
+    <AppModal
+      v-model="formOpen"
+      :title="editingId ? '编辑装备' : '登记装备'"
+      :confirm-text="editingId ? '保存修改' : '登记装备'"
+      :confirm-loading="busy"
+      :dirty="formDirty"
+      :adaptive="true"
+      @confirm="submit"
+    >
+      <view class="form-grid">
+        <view class="field span-2">
+          <text class="field-label">名称 <text class="required">*</text></text>
+          <wd-input v-model="form.name" placeholder="如：某品牌徒步鞋" :maxlength="80" clearable />
+          <text v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</text>
+        </view>
+        <view class="field span-2">
+          <text class="field-label">类别</text>
+          <view class="chip-row">
+            <AppChip v-for="c in categories" :key="c" :label="c" :selected="form.category === c" @change="form.category = c" />
+          </view>
+        </view>
+        <view class="field">
+          <text class="field-label">品牌 / 型号</text>
+          <wd-input v-model="form.brand" placeholder="可选" :maxlength="60" clearable />
+        </view>
+        <view class="field">
+          <text class="field-label">尺码</text>
+          <wd-input v-model="form.size" placeholder="如 42 / M" :maxlength="30" clearable />
+        </view>
+        <view class="field">
+          <text class="field-label">购入日期</text>
+          <wd-input v-model="form.purchaseDate" placeholder="YYYY-MM-DD" :maxlength="10" clearable />
+        </view>
+        <view class="field">
+          <text class="field-label">购入价格（元）</text>
+          <wd-input v-model="form.purchasePrice" type="digit" placeholder="0" />
+          <text v-if="fieldErrors.purchasePrice" class="field-error">{{ fieldErrors.purchasePrice }}</text>
+        </view>
+        <view class="field">
+          <text class="field-label">使用次数</text>
+          <wd-input v-model="form.uses" type="digit" placeholder="0" />
+          <text v-if="fieldErrors.uses" class="field-error">{{ fieldErrors.uses }}</text>
+        </view>
+        <view class="field">
+          <text class="field-label">累计里程（km，鞋靴适用）</text>
+          <wd-input v-model="form.distanceKm" type="digit" placeholder="0" />
+          <text v-if="fieldErrors.distanceKm" class="field-error">{{ fieldErrors.distanceKm }}</text>
+        </view>
+        <view class="field">
+          <text class="field-label">洗涤次数（匹配袜适用）</text>
+          <wd-input v-model="form.washCount" type="digit" placeholder="0" />
+          <text v-if="fieldErrors.washCount" class="field-error">{{ fieldErrors.washCount }}</text>
+        </view>
+        <view class="field span-2">
+          <text class="field-label">备注</text>
+          <wd-input v-model="form.notes" placeholder="使用场景与状态（可选）" :maxlength="300" clearable />
+        </view>
+      </view>
+      <text v-if="formError" class="field-error">{{ formError }}</text>
+    </AppModal>
+  </PageShell>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
-import AppNav from '@/components/AppNav.vue';
-import { createGear, deleteGear, getMeta, listGear } from '@/api';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { onShow } from '@dcloudio/uni-app';
+import PageShell from '@/components/ui/PageShell.vue';
+import PageHeader from '@/components/ui/PageHeader.vue';
+import AppCard from '@/components/ui/AppCard.vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppTag from '@/components/ui/AppTag.vue';
+import AppChip from '@/components/ui/AppChip.vue';
+import AppModal from '@/components/ui/AppModal.vue';
+import AppSkeleton from '@/components/ui/AppSkeleton.vue';
+import AppError from '@/components/ui/AppError.vue';
+import AppEmpty from '@/components/ui/AppEmpty.vue';
+import MetricTile from '@/components/ui/MetricTile.vue';
+import ProgressBar from '@/components/ui/ProgressBar.vue';
+import { createGear, deleteGear, getMeta, listGear, updateGear } from '@/api';
+import { showConfirm, showToast } from '@/components/ui/feedback';
+import { consumeDirty, markDirty } from '@/store/dirty';
 import type { GearRecord } from '@/types';
 
 const version = ref('v0.0.3');
-const categories = ['鞋靴', '鞋垫', '匹配袜', '背负', '服装', '照明', '导航', '急救', '露营', '其他'];
-const EMPTY = { name: '', category: '鞋靴', brand: '', size: '', purchaseDate: '', purchasePrice: '', uses: '', distanceKm: '', washCount: '', notes: '' };
-const form = reactive({ ...EMPTY });
 const items = ref<GearRecord[]>([]);
 const summary = reactive({ count: 0, totalCost: 0, attention: 0 });
-const busy = ref(false);
+const categories = ref<string[]>(['鞋靴', '鞋垫', '匹配袜', '背负', '服装', '照明', '导航', '急救', '露营', '其他']);
+const categoryFilter = ref('');
+const loading = ref(true);
 const error = ref('');
-const message = ref('');
+const loadedOnce = ref(false);
 
-function healthClass(level: string) {
+const EMPTY_FORM = { name: '', category: '鞋靴', brand: '', size: '', purchaseDate: '', purchasePrice: '', uses: '', distanceKm: '', washCount: '', notes: '' };
+const form = reactive({ ...EMPTY_FORM });
+const snapshot = ref('');
+const formOpen = ref(false);
+const editingId = ref('');
+const busy = ref(false);
+const formError = ref('');
+const fieldErrors = reactive<Record<string, string>>({});
+
+const formDirty = computed(() => JSON.stringify(form) !== snapshot.value && Boolean(editingId.value || form.name || form.brand || form.purchasePrice || form.uses || form.distanceKm || form.washCount || form.notes));
+
+const sortedItems = computed(() => [...items.value].sort((a, b) => {
+  const rank = (level: string) => (level === '建议更换' ? 0 : level === '关注' ? 1 : 2);
+  return rank(a.health.level) - rank(b.health.level);
+}));
+const filteredItems = computed(() => sortedItems.value.filter((item) => !categoryFilter.value || item.category === categoryFilter.value));
+
+function healthTone(level: string): 'green' | 'yellow' | 'red' {
+  return level === '建议更换' ? 'red' : level === '关注' ? 'yellow' : 'green';
+}
+
+/** 健康等级 → AppTag 语义色（绿=健康、黄=关注、红=建议更换；文字标签同时呈现，N46） */
+function healthTagTone(level: string): 'accent' | 'warn' | 'danger' {
   return level === '建议更换' ? 'danger' : level === '关注' ? 'warn' : 'accent';
 }
 
-async function load() {
-  try {
-    const result = await listGear();
-    items.value = result.items;
-    Object.assign(summary, result.summary);
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : '装备账本加载失败';
-  }
+interface HealthCfg { key: 'distanceKm' | 'uses' | 'washCount'; focus: number; replace: number | null; unit: string; label: string }
+function cfgOf(category: string): HealthCfg {
+  if (category === '鞋靴') return { key: 'distanceKm', focus: 450, replace: 650, unit: 'km', label: '累计里程健康进度' };
+  if (category === '鞋垫') return { key: 'uses', focus: 70, replace: 100, unit: '次', label: '使用次数健康进度' };
+  if (category === '匹配袜') return { key: 'washCount', focus: 30, replace: 45, unit: '洗', label: '洗涤次数健康进度' };
+  return { key: 'uses', focus: 200, replace: null, unit: '次', label: '使用次数健康进度' };
+}
+function healthState(item: GearRecord): { value: number; max: number; thresholds: number[]; unit: string; label: string } {
+  const cfg = cfgOf(item.category);
+  const value = Number((item as unknown as Record<string, number>)[cfg.key] || 0);
+  const max = cfg.replace ? Math.round(cfg.replace * 1.15) : Math.round(cfg.focus * 1.2);
+  const thresholds = cfg.replace ? [cfg.focus, cfg.replace] : [cfg.focus];
+  return { value, max, thresholds, unit: cfg.unit, label: cfg.label };
 }
 
-async function submit() {
-  error.value = '';
-  message.value = '';
-  if (!form.name.trim()) { error.value = '请填写装备名称'; return; }
-  busy.value = true;
+function clearErrors(): void {
+  Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k]);
+  formError.value = '';
+}
+
+function resetForm(): void {
+  Object.assign(form, EMPTY_FORM);
+  snapshot.value = JSON.stringify(form);
+  clearErrors();
+}
+
+function openCreate(): void {
+  editingId.value = '';
+  resetForm();
+  formOpen.value = true;
+}
+
+function openEdit(item: GearRecord): void {
+  editingId.value = item.id;
+  Object.assign(form, {
+    name: item.name, category: item.category, brand: item.brand || '', size: item.size || '',
+    purchaseDate: item.purchaseDate || '', purchasePrice: String(item.purchasePrice ?? ''),
+    uses: String(item.uses ?? ''), distanceKm: String(item.distanceKm ?? ''),
+    washCount: String(item.washCount ?? ''), notes: item.notes || '',
+  });
+  snapshot.value = JSON.stringify(form);
+  clearErrors();
+  formOpen.value = true;
+}
+
+function validate(): boolean {
+  clearErrors();
+  let ok = true;
+  if (!form.name.trim()) { fieldErrors.name = '请填写装备名称'; ok = false; }
+  const numericFields: { key: 'purchasePrice' | 'uses' | 'distanceKm' | 'washCount'; label: string }[] = [
+    { key: 'purchasePrice', label: '购入价格' }, { key: 'uses', label: '使用次数' },
+    { key: 'distanceKm', label: '累计里程' }, { key: 'washCount', label: '洗涤次数' },
+  ];
+  for (const item of numericFields) {
+    const raw = String(form[item.key] ?? '').trim();
+    if (raw === '') { form[item.key] = '0'; continue; }
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num < 0) { fieldErrors[item.key] = `${item.label}需为不小于 0 的数字`; ok = false; }
+  }
+  if (form.purchaseDate && !/^\d{4}-\d{2}-\d{2}$/.test(form.purchaseDate.trim())) {
+    fieldErrors.purchaseDate = '日期格式应为 YYYY-MM-DD';
+    ok = false;
+  }
+  return ok;
+}
+
+async function refreshQuiet(): Promise<void> {
   try {
-    await createGear({
-      ...form,
-      purchasePrice: Number(form.purchasePrice) || 0,
-      uses: Number(form.uses) || 0,
-      distanceKm: Number(form.distanceKm) || 0,
-      washCount: Number(form.washCount) || 0,
-    });
-    Object.assign(form, EMPTY);
-    message.value = '已登记到装备账本。';
-    await load();
+    const res = await listGear();
+    items.value = res.items || [];
+    Object.assign(summary, res.summary || { count: 0, totalCost: 0, attention: 0 });
+  } catch { /* 保留当前已就地更新的列表 */ }
+}
+
+async function submit(): Promise<void> {
+  if (busy.value) return;
+  if (!validate()) return;
+  busy.value = true;
+  const payload = {
+    name: form.name.trim(), category: form.category, brand: form.brand.trim(), size: form.size.trim(),
+    purchaseDate: form.purchaseDate.trim(), purchasePrice: Number(form.purchasePrice) || 0,
+    uses: Number(form.uses) || 0, distanceKm: Number(form.distanceKm) || 0,
+    washCount: Number(form.washCount) || 0, notes: form.notes.trim(),
+  };
+  try {
+    if (editingId.value) {
+      const res = await updateGear(editingId.value, payload);
+      const index = items.value.findIndex((i) => i.id === editingId.value);
+      if (index >= 0) items.value.splice(index, 1, res.item);
+      showToast('装备已更新', 'success');
+    } else {
+      const res = await createGear(payload);
+      items.value.unshift(res.item);
+      showToast('已登记到装备账本', 'success');
+    }
+    markDirty('gear');
+    formOpen.value = false;
+    void refreshQuiet();
   } catch (err) {
-    error.value = err instanceof Error ? err.message : '保存失败';
+    formError.value = err instanceof Error ? err.message : '保存失败，请稍后重试';
   } finally {
     busy.value = false;
   }
 }
 
-function remove(id: string) {
-  uni.showModal({
+async function remove(item: GearRecord): Promise<void> {
+  const ok = await showConfirm({
     title: '删除装备记录',
-    content: '确定删除这条装备记录吗？删除后无法恢复。',
-    success: async (res) => {
-      if (!res.confirm) return;
-      try {
-        await deleteGear(id);
-        await load();
-      } catch (err) {
-        error.value = err instanceof Error ? err.message : '删除失败';
-      }
-    },
+    msg: `确定删除「${item.name}」吗？删除后无法恢复，成本与健康提示将一并移除。`,
+    confirmButtonText: '删除',
+    cancelButtonText: '取消',
   });
+  if (!ok) return;
+  try {
+    await deleteGear(item.id);
+    items.value = items.value.filter((i) => i.id !== item.id);
+    showToast('已删除装备记录', 'success');
+    markDirty('gear');
+    void refreshQuiet();
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '删除失败';
+    showToast(error.value, 'error');
+  }
 }
 
-onMounted(async () => {
+async function load(): Promise<void> {
+  loading.value = true;
+  error.value = '';
   try {
-    const meta = await getMeta();
+    const [meta, res] = await Promise.all([getMeta(), listGear()]);
     version.value = meta.version;
-  } catch { /* 保留默认版本 */ }
-  await load();
+    if (meta.gearCategories?.length) categories.value = meta.gearCategories;
+    items.value = res.items || [];
+    Object.assign(summary, res.summary || { count: 0, totalCost: 0, attention: 0 });
+    loadedOnce.value = true;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '装备账本加载失败';
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(() => { void load(); });
+onShow(() => {
+  if (!loadedOnce.value) void load();
+  else if (consumeDirty('gear')) void load();
 });
 </script>
+
+<style scoped>
+.summary-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.summary-card { min-width: 0; }
+.summary-note { display: block; font-size: var(--he-fs-11); line-height: 1.55; color: var(--he-color-muted); margin: 8px 0 12px; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.gear-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.gear-card { min-width: 0; }
+.gear-card.attention { border-top: 2px solid var(--he-color-warning); }
+.gear-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.gear-title-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gear-name { font-size: var(--he-fs-16); font-weight: 700; line-height: var(--he-leading-title); color: var(--he-color-text); word-break: break-word; }
+.gear-sub { font-size: var(--he-fs-11); color: var(--he-color-muted); }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.progress-wrap { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.progress-right { font-size: var(--he-fs-11); color: var(--he-color-muted); }
+.health-text { display: block; font-size: var(--he-fs-12); line-height: var(--he-leading-zh); color: var(--he-color-body-soft); }
+.cost-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.cost-cell { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(255, 255, 255, 0.04); min-width: 0; }
+.cost-label { font-size: var(--he-fs-11); color: var(--he-color-muted); }
+.cost-val { font-family: var(--he-font-mono); font-variant-numeric: tabular-nums; font-size: var(--he-fs-14); font-weight: 800; color: var(--he-color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.usage-line { display: block; margin-top: 6px; }
+.card-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.inline-error { margin-top: 10px; font-size: var(--he-fs-12); color: var(--he-color-danger); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field-label { font-size: var(--he-fs-12); color: var(--he-color-muted); }
+.required { color: var(--he-color-danger); }
+.span-2 { grid-column: span 2; }
+.field-error { font-size: var(--he-fs-12); color: var(--he-color-danger); display: block; margin-top: 2px; }
+@media (max-width: 1199px) and (min-width: 960px) {
+  .gear-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 959px) {
+  .gear-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .summary-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .span-2 { grid-column: span 1; }
+}
+</style>

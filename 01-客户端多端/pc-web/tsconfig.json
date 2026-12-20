@@ -5,7 +5,11 @@
     "resolveJsonModule": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "wot-design-uni": ["./src/types/wot/index.ts"],
+      "wot-design-uni/components/wd-toast/types": ["./src/types/wot/toast.ts"],
+      "wot-design-uni/components/wd-message-box/types": ["./src/types/wot/message.ts"],
+      "wot-design-uni/components/wd-skeleton/types": ["./src/types/wot/skeleton.ts"]
     },
     "lib": ["esnext", "dom"],
     "types": ["@dcloudio/types"]

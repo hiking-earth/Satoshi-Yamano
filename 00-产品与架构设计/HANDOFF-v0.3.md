@@ -4,6 +4,7 @@
 
 ## 1. 本次交付（v0.0.3）
 
+- **答辩演示文稿**：`00-产品与架构设计/山野智途_答辩演示/山野智途_答辩演示.pptx`（18 页 · 16:9 · 12–15 分钟答辩，严格按《答辩PPT生成提示词包》页序，覆盖 01 政策背景 / 02 行业概况 / 03 商业逻辑 / 04 核心技术 / 05 竞品分析 + 06 进展与规划；审核后按反馈将主视觉由荧光绿改为「午夜蓝 · 香槟金 · 冰蓝」并重做 4 张主题配图；政策原文检索自 gov.cn / sport.gov.cn，行业数据引自国家体育总局体育经济司公开报告，无法核实项均保留【需核实】标注）；v3 已对照工作区代码与线上 `/api/meta` 修订 P11/P12/P13（uni-app 3 + FastAPI + Pydantic v2 + SQLite + DSH SDK + Tauri 2、足垫四区与服务端解算、差异化功能按实现状态标注），并同步 P8/P16/P6；同目录新增《演示项目档案_山野智途答辩.md》《风格档案_山野智途.md》。
 - **DSH SDK Agent**：`03-业务服务集群/backend/app/services/dsh_runtime.py` 把 DeepSeek Harness Python SDK 官方源码适配副本（`app/vendor/deepseek_harness`，提交 `9e7a0955`，MIT）接入 Agent 摘要层；运行时为 `@deepseek-ai/dsh@0.3.0-rc.4`（Node 22，`--profile sdk-minimal --patch app/dsh_patch.yml`）。
   - `dsh_patch.yml` 禁用 `persistent-bash / persistent-pwsh / tool-fs / terminal-bash / terminal-pwsh / subprocess / pty / jobs / mcp-resources`，DSH 无任何工具调用能力。
   - vendored `client.py` 子进程仅继承最小安全环境变量（PATH/HOME/TMPDIR/代理等），再注入 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DSH_HOME`，不泄露 SMTP/JWT 等后端密钥。
@@ -73,3 +74,9 @@
 - 契约：`00-产品与架构设计/API-CONTRACTS-v0.3.md`、`02-接入与安全层/contracts/openapi-v0.3.yaml`
 - 部署：`10-部署上架/{Dockerfile,docker-compose.yml,.env.example,Caddyfile,deploy.sh}`；`03-业务服务集群/backend/dsh-package.json`
 - 文档：`00-产品与架构设计/{PRD,architecture,boundaries,multi-end,versioning,HANDOFF}-v0.3.md`、`12-运营与迭代闭环/CHANGELOG-v0.3.md`
+
+## 7. v4 前端界面升级补完（2026-12-21）
+
+- 并行会话重建的 v4 前端已补完：账号与多端页（pages/account/account.vue）重写为 v4 玻璃卡（桌面左右分栏）+ 已登录资料/设备/多端矩阵/AI 模型配置/危险区；`components/ui/` 薄封装与 `wot-design-uni@1.14.0` 接入；`AppTag` info 映射修复；移动端导航与首页路线胶囊不再被 flex 压缩竖排；修复 trips.vue 乱码与 gear/trips 类型错误。
+- 本地验证：`vue-tsc --noEmit` 0 错误；`pytest` 25 passed；H5、mp-weixin 构建成功；Playwright 8 页 × 4 视口无横向溢出、无 pageerror、无自身接口 4xx/5xx；账号注册/登录/LLM 配置掩码与恢复默认/退出流程通过；pytest 使用 `/tmp` 临时虚拟环境运行，未改动项目依赖之外的文件。
+- 线上部署：推送 GitHub `main` 后，在 `/opt/shanyezhitu` 执行 `git pull --ff-only`，并用 Docker Compose 重新构建镜像（重建 H5 与 FastAPI 容器），保留 `10-部署上架/.env` 与 `data/`。

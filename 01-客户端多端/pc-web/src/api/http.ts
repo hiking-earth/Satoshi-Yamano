@@ -4,9 +4,24 @@
  * 与登录 Bearer Token，统一解析 FastAPI 的 { error: { code, message } } 错误格式。
  * 接口地址：H5 同源使用相对路径；Tauri 桌面端、App、微信小程序默认访问线上域名，
  * 可用 VITE_API_BASE 覆盖；请求超时 90 秒以覆盖 DSH/LLM 推理耗时。
+ * v4 演示层：DEV 且 demoEnabled() 时在 request 入口拦截为本地演示数据（VITE_DEMO=0 可关）；
+ * 生产构建 import.meta.env.DEV 为 false，演示分支与演示模块被摇树移除，不参与运行。
  */
 import { detectPlatform } from '@/config/platforms';
 import { clearSession, getToken } from '@/store/session';
+import { demoEnabled } from '@/demo/demo-panel';
+import { demoRequest, DemoApiError } from '@/demo/demo-client';
+import { showNotify } from '@/components/ui/feedback';
+
+// 401 会话失效全局提示：并发多个请求只提示一次并清 token（I02/I12），保留页面表单草稿
+let lastSessionExpiredAt = 0;
+function handleSessionExpired(): void {
+  clearSession();
+  const now = Date.now();
+  if (now - lastSessionExpiredAt < 3000) return;
+  lastSessionExpiredAt = now;
+  showNotify('登录已过期，请重新登录', 'danger');
+}
 
 const PROD_API_BASE = 'https://shanyezhitu.nanyuai.top';
 
@@ -50,6 +65,25 @@ export function request<T>(path: string, options: RequestOptions = {}): Promise<
   };
   const token = getToken();
   if (token) header.Authorization = `Bearer ${token}`;
+  // 仅 DEV 生效；生产构建走真实 uni.request，演示代码不参与运行（import.meta.env.DEV 摇树）
+  if (import.meta.env.DEV && demoEnabled()) {
+    let userAgent = `${detectPlatform()} demo-client`;
+    // #ifdef H5
+    if (typeof navigator !== 'undefined') userAgent = navigator.userAgent || userAgent;
+    // #endif
+    return demoRequest<T>(path, options, {
+      clientId: header['X-Client-Id'],
+      platform: header['X-Client-Platform'],
+      token,
+      userAgent,
+    }).catch((error: unknown) => {
+      // 401 清 token 逻辑对演示层同样生效（I02/N26：页面只提示一次，由页面侧 notified401 守卫）
+      if (error instanceof DemoApiError && error.status === 401 && token) {
+        handleSessionExpired();
+      }
+      throw error;
+    });
+  }
   return new Promise<T>((resolve, reject) => {
     uni.request({
       url: `${BASE_URL}${path}`,
@@ -64,12 +98,15 @@ export function request<T>(path: string, options: RequestOptions = {}): Promise<
           resolve(payload as unknown as T);
           return;
         }
-        const error = (payload as { error?: { message?: string; code?: string } } | null)?.error;
+        const error = (payload as { error?: { message?: string; code?: string; retryAfter?: number } } | null)?.error;
         if (status === 401 && token) {
-          // 登录失效：清理本地会话，页面下次操作会提示重新登录
-          clearSession();
+          handleSessionExpired();
         }
-        reject(new Error(error?.message || `请求失败（HTTP ${status}）`));
+        const wrapped = new Error(error?.message || `请求失败（HTTP ${status}）`) as Error & { code?: string; status?: number; retryAfter?: number };
+        wrapped.code = error?.code;
+        wrapped.status = status;
+        wrapped.retryAfter = error?.retryAfter;
+        reject(wrapped);
       },
       fail: (err) => {
         reject(new Error(err.errMsg?.includes('timeout') ? '请求超时，请检查网络后重试' : '网络异常，请确认后端服务已启动'));

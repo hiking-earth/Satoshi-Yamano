@@ -1,474 +1,1379 @@
-<!-- 账号与多端页面（pages/account/account.vue）
-  职责：邮箱验证码注册/登录/重置密码（FastAPI 签发 JWT）、资料修改、多端登录设备管理、退出与账号注销；
-  展示按端分类的功能矩阵（H5 / 桌面端 / App / 微信小程序），登录后装备/行程/足垫数据跨端同步。 -->
+<!-- 账号与多端（pages/account/account.vue）
+  职责：v4 账号与多端（I10）——未登录为居中玻璃卡（桌面左右分栏：多端/边界说明 + 表单）；
+  标签「登录 / 注册 / 重置密码」，登录支持密码 / 验证码切换；邮箱格式校验、验证码 60s 冷却
+  （按响应 resendAfter，截止时间戳存本地、离开页面再进仍继续；429 按 retryAfter 对齐）、
+  密码 ≥8 位显隐切换、字段下方内联错误、提交单飞；devMode 才显示演示模式 devCode 提示，生产不显示。
+  已登录：当前账号资料卡（昵称修改）、我的设备（平台芯片、current 标记、UA 摘要、下线二次确认、
+  当前设备禁用并说明）、多端功能矩阵（meta.platforms，高亮当前端）、AI 模型配置卡
+  （平台默认 DSH SDK / 自定义 OpenAI 兼容接口；Key 密码输入不显示明文，仅显示掩码；
+  保存 / 测试连接 / 恢复默认均单飞）、危险区折叠内注销（需密码 + 二次确认）。
+  401 由 api/http.ts 统一清 token 并只提示一次；登录 / 退出 / 注销后标记 all-business dirty。 -->
 <template>
-  <view class="app-page">
-    <view class="star-layer"></view>
-    <view class="page-body">
-      <AppNav active="account" :version="version" />
+  <PageShell active="account" :version="version">
+    <PageHeader
+      eyebrow="ACCOUNT & MULTI-END"
+      title="账号与多端"
+      desc="账号体系由本平台 FastAPI + SQLite 提供：支持真实邮箱验证码注册/登录、密码登录、重置密码、多端设备会话管理与注销。登录后装备账本、行程、足垫记录与 AI 模型配置按账号跨端同步；未登录时按端匿名标识隔离。"
+    >
+      <template #actions>
+        <template v-if="loggedIn">
+          <AppButton variant="ghost" size="md" :loading="loggingOut" loading-text="退出中…" @click="doLogout">退出登录</AppButton>
+        </template>
+        <template v-else>
+          <AppTag :tone="auth.devMode ? 'warn' : auth.smtpConfigured ? 'accent' : 'danger'" :label="smtpStatusLabel" />
+        </template>
+      </template>
+    </PageHeader>
 
-      <view class="hero">
-        <view class="hero-title">账号与多端</view>
-        <view class="hero-desc">
-          账号体系由本平台 FastAPI + SQLite 提供：支持真实邮箱验证码注册/登录、密码登录、重置密码、多端设备会话管理与注销。登录后装备账本、行程、足垫记录与 AI 模型配置按账号跨端同步；未登录时按端匿名标识隔离。
-        </view>
-        <view class="row" style="margin-top: 8px">
-          <text class="he-chip accent">当前端：{{ platformLabel }}</text>
-          <text class="he-chip">JWT 会话</text>
-          <text class="he-chip">邮箱验证码</text>
-          <text class="he-chip info">{{ auth.smtpConfigured ? 'SMTP 已配置' : (auth.devMode ? '演示模式（devCode）' : 'SMTP 未配置') }}</text>
-        </view>
-      </view>
+    <AppNotice v-if="metaError" tone="danger" :text="metaError" />
 
-      <view v-if="session.token && session.user" class="he-card">
-        <view class="row-between">
-          <view class="section-title" style="margin-bottom: 0">当前账号</view>
-          <button class="he-btn ghost small" @click="doLogout">退出登录</button>
-        </view>
-        <view class="kv-row"><text class="kv-key">昵称</text><text class="kv-val">{{ session.user.nickname }}</text></view>
-        <view class="kv-row"><text class="kv-key">邮箱</text><text class="kv-val">{{ session.user.email }} · {{ session.user.emailVerified ? '已验证' : '未验证' }}</text></view>
-        <view class="kv-row"><text class="kv-key">当前设备</text><text class="kv-val">{{ session.info?.platform }} · 登录于 {{ formatTime(session.info?.createdAt) }}</text></view>
-        <view class="row" style="margin-top: 8px">
-          <input v-model="nickname" class="he-input" style="flex: 1; min-width: 160px" maxlength="30" placeholder="修改昵称" />
-          <button class="he-btn ghost small" @click="saveNickname">保存昵称</button>
-        </view>
-        <view class="row" style="margin-top: 8px">
-          <button class="he-btn ghost small" @click="go('/pages/gear/gear')">装备账本</button>
-          <button class="he-btn ghost small" @click="go('/pages/trips/trips')">行程与报告</button>
-          <button class="he-btn ghost small" @click="go('/pages/insole/insole')">足垫数据</button>
-        </view>
-        <view v-if="message" class="ok-text" style="margin-top: 6px">{{ message }}</view>
-        <view v-if="error" class="error-text" style="margin-top: 6px">{{ error }}</view>
-      </view>
-
-      <view v-else class="he-card">
-        <view class="row-between">
-          <view class="mode-tabs">
-            <view v-for="item in modes" :key="item.key" class="mode-tab" :class="{ on: mode === item.key }" @click="switchMode(item.key)"><text>{{ item.label }}</text></view>
+    <!-- 未登录：居中玻璃卡，桌面左右分栏 -->
+    <view v-if="!loggedIn" class="auth-wrap">
+      <AppCard class="auth-card">
+        <view class="auth-grid">
+          <view class="auth-aside">
+            <text class="auth-eyebrow">TRAILHEAD ACCOUNT</text>
+            <text class="auth-title">一个账号，串联四端山野记录</text>
+            <text class="auth-desc">同一套 uni-app 代码面向 H5、桌面端、移动 App 与微信小程序；登录后装备账本、行程复盘、足垫记录与 AI 模型配置跨端同步。</text>
+            <view class="chip-row">
+              <AppTag tone="accent" :label="`当前端：${platformLabel}`" />
+              <AppTag tone="neutral" label="JWT 会话" />
+              <AppTag tone="neutral" label="邮箱验证码" />
+              <AppTag :tone="auth.smtpConfigured ? 'accent' : auth.devMode ? 'warn' : 'danger'" :label="smtpStatusLabel" />
+            </view>
+            <view class="auth-points">
+              <text class="bullet-item">· 验证码 {{ Math.round(codeTtl / 60) || 10 }} 分钟有效、60 秒冷却；密码使用 scrypt 哈希存储，验证码只存 HMAC 摘要。</text>
+              <text class="bullet-item">· 仅在你主动提交时保存账号、装备、行程与模拟足垫记录；不采集真实位置轨迹与原始压力波形。</text>
+              <text class="bullet-item">· 平台是行前规划与安全辅助工具，不是医疗器械、导航或救援机构；天气与开放状态请以官方为准。</text>
+            </view>
           </view>
-          <text class="tiny muted">{{ modeHint }}</text>
-        </view>
 
-        <view class="field">
-          <text class="field-label">邮箱</text>
-          <input v-model="form.email" class="he-input" type="text" maxlength="120" placeholder="name@example.com" />
-        </view>
+          <view class="auth-main">
+            <view class="tab-row" role="tablist" aria-label="账号操作">
+              <AppChip
+                v-for="item in tabs"
+                :key="item.key"
+                :label="item.label"
+                :selected="tab === item.key"
+                @change="switchTab(item.key)"
+              />
+            </view>
 
-        <view v-if="mode !== 'loginPassword'" class="field">
-          <text class="field-label">邮箱验证码（{{ codeTtl }} 秒内有效）</text>
-          <view class="row">
-            <input v-model="form.code" class="he-input" style="flex: 1; min-width: 140px" maxlength="6" type="number" placeholder="6 位验证码" />
-            <button class="he-btn ghost small" :disabled="sending" @click="sendCode">{{ sending ? '发送中…' : `获取${purposeLabel}验证码` }}</button>
+            <view v-if="tab === 'login'" class="method-row">
+              <AppChip label="密码登录" :selected="loginMethod === 'password'" @change="switchLoginMethod('password')" />
+              <AppChip label="验证码登录" :selected="loginMethod === 'code'" @change="switchLoginMethod('code')" />
+            </view>
+            <text class="auth-hint">{{ modeHint }}</text>
+
+            <view class="field">
+              <text class="field-label">邮箱</text>
+              <wd-input
+                v-model="form.email"
+                type="text"
+                placeholder="name@example.com"
+                :maxlength="120"
+                clearable
+              />
+              <text v-if="fieldErrors.email" class="field-error">{{ fieldErrors.email }}</text>
+              <text v-else-if="form.email && !emailValid" class="field-error">邮箱格式不正确，请检查后重试</text>
+            </view>
+
+            <view v-if="showCodeField" class="field">
+              <text class="field-label">邮箱验证码（{{ codeTtl }} 秒内有效）</text>
+              <view class="code-row">
+                <view class="code-input">
+                  <wd-input v-model="form.code" type="number" placeholder="6 位验证码" :maxlength="6" clearable />
+                </view>
+                <AppButton
+                  variant="ghost"
+                  size="md"
+                  :loading="sending"
+                  loading-text="发送中…"
+                  :disabled="!emailValid || cooldownActive"
+                  @click="sendCode"
+                >
+                  {{ cooldownActive ? `重新获取 (${remaining}s)` : '获取验证码' }}
+                </AppButton>
+              </view>
+              <text v-if="fieldErrors.code" class="field-error">{{ fieldErrors.code }}</text>
+              <view v-if="auth.devMode" class="dev-box">
+                <AppNotice
+                  tone="warn"
+                  :text="devCode
+                    ? `演示模式（devMode）：本次验证码为 ${devCode}，仅开发/演示环境显示，生产环境不返回。`
+                    : '演示模式（devMode）：SMTP 尚未配置时验证码会显示在这里，生产环境不返回。'"
+                />
+                <AppButton v-if="devCode" variant="text" size="sm" @click="fillDevCode">填入验证码</AppButton>
+              </view>
+            </view>
+
+            <view v-if="showPasswordField" class="field">
+              <text class="field-label">{{ tab === 'reset' ? '新密码（至少 8 位）' : '密码（至少 8 位）' }}</text>
+              <wd-input
+                v-model="form.password"
+                type="text"
+                :show-password="true"
+                placeholder="至少 8 位，建议字母与数字组合"
+                :maxlength="128"
+                clearable
+              />
+              <text v-if="fieldErrors.password" class="field-error">{{ fieldErrors.password }}</text>
+            </view>
+
+            <view v-if="tab === 'register'" class="field">
+              <text class="field-label">昵称（可选）</text>
+              <wd-input
+                v-model="form.nickname"
+                type="text"
+                placeholder="默认使用邮箱前缀"
+                :maxlength="30"
+                clearable
+              />
+              <text v-if="fieldErrors.nickname" class="field-error">{{ fieldErrors.nickname }}</text>
+            </view>
+
+            <view class="submit-row">
+              <AppButton
+                variant="primary"
+                size="lg"
+                block
+                :loading="busy"
+                loading-text="提交中…"
+                @click="submit"
+              >
+                {{ submitLabel }}
+              </AppButton>
+            </view>
+
+            <view v-if="submitError" class="status-slot">
+              <AppNotice tone="danger" :text="submitError" />
+            </view>
+            <view v-if="infoMessage" class="status-slot">
+              <AppNotice tone="ok" :text="infoMessage" />
+            </view>
+
+            <text class="auth-foot">登录即表示同意本平台按最小必要原则保存账号与你主动提交的记录；详情见隐私与边界说明。</text>
           </view>
-          <view v-if="devCode" class="notice warn" style="margin-top: 6px">
-            SMTP 尚未配置（演示模式）：本次验证码为 <text style="font-weight: 800">{{ devCode }}</text>，点击此处可直接填入。
-            <text class="link-text" @click="form.code = devCode">填入验证码</text>
+        </view>
+      </AppCard>
+    </view>
+
+    <!-- 已登录：资料、设备、多端矩阵、AI 模型配置、危险区 -->
+    <view v-else class="account-layout">
+      <AppCard>
+        <SectionTitle title="当前账号" />
+        <view class="profile-grid">
+          <view class="profile-info">
+            <KeyValueRow label="昵称" :value="session.user?.nickname || '—'" />
+            <KeyValueRow label="邮箱" :value="`${session.user?.email || '—'} · ${session.user?.emailVerified ? '已验证' : '未验证'}`" mono />
+            <KeyValueRow label="当前设备" :value="`${platformLabelOf(session.info?.platform || '')} · 登录于 ${formatTime(session.info?.createdAt)}`" mono />
+          </view>
+          <view class="profile-edit">
+            <text class="field-label">修改昵称</text>
+            <view class="nickname-row">
+              <view class="nickname-input">
+                <wd-input v-model="nickname" type="text" placeholder="修改昵称" :maxlength="30" clearable />
+              </view>
+              <AppButton variant="ghost" size="md" :loading="savingNickname" loading-text="保存中…" :disabled="!nickname.trim()" @click="saveNickname">保存昵称</AppButton>
+            </view>
+            <text v-if="profileError" class="field-error">{{ profileError }}</text>
           </view>
         </view>
+      </AppCard>
 
-        <view v-if="mode !== 'loginCode'" class="field">
-          <text class="field-label">{{ mode === 'reset' ? '新密码（至少 8 位）' : '密码（至少 8 位）' }}</text>
-          <input v-model="form.password" class="he-input" type="text" password maxlength="128" placeholder="至少 8 位，建议字母数字组合" />
+      <AppCard>
+        <view class="card-head">
+          <SectionTitle title="我的设备" />
+          <AppTag tone="info" :label="`${devices.length} 台会话`" />
+        </view>
+        <text class="card-desc">同一账号在本平台各端的登录会话。非当前设备可单独下线，当前设备请使用右上角「退出登录」。</text>
+        <AppSkeleton v-if="devicesLoading" variant="list" :rows="2" :loading="true" />
+        <AppEmpty v-else-if="!devices.length" title="暂无设备会话" desc="登录后这里会列出各端的登录设备。" />
+        <view v-else class="device-list">
+          <view v-for="device in devices" :key="device.id" class="device-row" :class="{ current: device.current }">
+            <view class="device-main">
+              <view class="chip-row">
+                <AppTag tone="info" :label="platformLabelOf(device.platform)" />
+                <AppTag v-if="device.current" tone="accent" label="当前设备" />
+              </view>
+              <text class="device-ua">{{ device.userAgent || '未知设备信息' }}</text>
+              <text class="tiny muted mono">{{ device.clientId }} · {{ formatTime(device.createdAt) }} 登录</text>
+            </view>
+            <view class="device-action">
+              <AppButton
+                v-if="!device.current"
+                variant="ghost"
+                size="sm"
+                :loading="kickingId === device.id"
+                loading-text="下线中…"
+                @click="kick(device)"
+              >下线</AppButton>
+              <text v-else class="tiny muted">当前设备不可下线</text>
+            </view>
+          </view>
+        </view>
+      </AppCard>
+
+      <AppCard>
+        <SectionTitle title="多端功能分类" />
+        <text class="card-desc">同一套 uni-app 代码面向四端；当前端高亮显示，3D 地球按端采用不同渲染策略。</text>
+        <view class="platform-grid">
+          <AppCard
+            v-for="[key, platform] in platformList"
+            :key="key"
+            padding="sm"
+            class="platform-card"
+            :class="{ current: key === currentPlatform }"
+          >
+            <view class="platform-head">
+              <text class="platform-name">{{ platform.label }}</text>
+              <AppTag :tone="platform.status === 'ready' ? 'accent' : 'warn'" :label="platform.status === 'ready' ? '可用' : '规划中'" />
+            </view>
+            <view class="chip-row">
+              <AppTag v-if="key === currentPlatform" tone="accent" label="当前端" />
+              <AppTag tone="neutral" :label="`3D 地球：${platform.globe}`" />
+            </view>
+            <view class="chip-row">
+              <AppTag v-for="feature in platform.features" :key="feature" tone="neutral" :label="featureLabel(feature)" />
+            </view>
+            <text class="platform-notes">{{ platform.notes }}</text>
+          </AppCard>
+        </view>
+      </AppCard>
+
+      <AppCard>
+        <view class="card-head">
+          <SectionTitle title="AI 模型配置（Agent）" />
+          <AppTag
+            :tone="llm.savedMode === 'custom' ? 'accent' : 'neutral'"
+            :label="llm.savedMode === 'custom' ? '当前来源：我的模型' : '当前来源：平台默认'"
+          />
+        </view>
+        <text class="card-desc">
+          平台默认使用 DeepSeek Harness（DSH）SDK 对规则引擎结论做中文摘要（模型 {{ llm.dshModel }}，{{ llm.dshAvailable ? '服务端已就绪' : '当前不可用，将回退规则 Agent' }}）；你也可以配置自己的 OpenAI 兼容接口。API Key 由服务端 Fernet 加密存储，界面只显示掩码。
+        </text>
+
+        <view class="chip-row llm-mode-row">
+          <AppChip label="平台默认（DSH SDK）" :selected="llm.editMode === 'default'" @change="switchLlmMode('default')" />
+          <AppChip label="自定义 OpenAI 兼容接口" :selected="llm.editMode === 'custom'" @change="switchLlmMode('custom')" />
         </view>
 
-        <view v-if="mode === 'register'" class="field">
-          <text class="field-label">昵称（可选）</text>
-          <input v-model="form.nickname" class="he-input" maxlength="30" placeholder="默认使用邮箱前缀" />
-        </view>
-
-        <view class="row" style="margin-top: 10px">
-          <button class="he-btn" :disabled="busy" @click="submit">{{ busy ? '提交中…' : submitLabel }}</button>
-          <text v-if="codeSentMessage" class="small muted">{{ codeSentMessage }}</text>
-        </view>
-        <view class="row" style="margin-top: 6px">
-          <text class="tiny muted">登录方式：</text>
-          <text class="link-text" @click="switchMode('loginPassword')">密码登录</text>
-          <text class="link-text" @click="switchMode('loginCode')">邮箱验证码登录</text>
-          <text class="link-text" @click="switchMode('register')">注册</text>
-          <text class="link-text" @click="switchMode('reset')">忘记密码</text>
-        </view>
-        <view v-if="error" class="error-text" style="margin-top: 6px">{{ error }}</view>
-        <view v-if="message" class="ok-text" style="margin-top: 6px">{{ message }}</view>
-      </view>
-
-      <view v-if="session.token && session.user" class="he-card">
-        <view class="row-between">
-          <view class="section-title" style="margin-bottom: 0">AI 模型配置（Agent）</view>
-          <text class="he-chip" :class="llm.mode === 'custom' || llm.engine.indexOf('DSH') >= 0 ? 'accent' : 'warn'">{{ engineLabel }}</text>
-        </view>
-        <view class="small muted" style="margin-top: 6px; line-height: 1.65">
-          平台默认使用 <text style="font-weight: 700">DeepSeek Harness（DSH）SDK</text> 对规则引擎结论做中文摘要；你也可以配置自己的 OpenAI 兼容接口（如 OpenAI、DeepSeek、通义千问兼容模式、本地网关），API Key 加密保存且仅显示末 4 位。
-        </view>
-        <view class="row" style="margin-top: 10px">
-          <view class="mode-tab" :class="{ on: llm.mode === 'default' }" @click="llm.mode = 'default'"><text>平台默认（DSH SDK）</text></view>
-          <view class="mode-tab" :class="{ on: llm.mode === 'custom' }" @click="llm.mode = 'custom'"><text>自定义 OpenAI 兼容接口</text></view>
-        </view>
-        <view v-if="llm.mode === 'custom'" class="stack" style="margin-top: 10px">
+        <view v-if="llm.editMode === 'custom'" class="llm-form">
           <view class="field">
-            <text class="field-label">接口地址 Base URL（生产需 HTTPS）</text>
-            <input v-model="llm.baseUrl" class="he-input" maxlength="300" placeholder="https://api.openai.com/v1" />
+            <text class="field-label">接口地址 Base URL（生产需 HTTPS 公网地址）</text>
+            <wd-input
+              v-model="llm.baseUrl"
+              type="text"
+              :placeholder="llm.sampleBaseUrl || 'https://api.openai.com/v1'"
+              :maxlength="300"
+              clearable
+            />
           </view>
           <view class="field">
             <text class="field-label">模型名称</text>
-            <input v-model="llm.model" class="he-input" maxlength="80" placeholder="gpt-4o-mini / deepseek-chat / qwen-plus" />
+            <wd-input
+              v-model="llm.model"
+              type="text"
+              :placeholder="llm.sampleModel || 'gpt-4o-mini / deepseek-chat'"
+              :maxlength="80"
+              clearable
+            />
           </view>
           <view class="field">
-            <text class="field-label">API Key{{ llm.apiKeySet ? '（已保存 ' + llm.apiKeyMasked + '，留空表示不修改）' : '' }}</text>
-            <input v-model="llm.apiKey" class="he-input" type="text" password maxlength="256" placeholder="sk-..." />
+            <text class="field-label">API Key{{ llm.apiKeySet ? `（已保存 ${llm.apiKeyMasked}，留空则不修改）` : '' }}</text>
+            <!-- Key 输入使用原生 password 属性，不提供明文切换（N60：任何情况下界面不出现完整 Key） -->
+            <input
+              v-model="llm.apiKey"
+              class="he-input api-key-input"
+              :password="true"
+              maxlength="256"
+              :placeholder="llm.apiKeySet ? `已配置：${llm.apiKeyMasked}，留空则不修改` : 'sk-...'"
+            />
+            <text class="tiny muted">不显示明文、不写入日志或控制台；保存成功后仅保留掩码。</text>
           </view>
         </view>
-        <view class="row" style="margin-top: 10px">
-          <button class="he-btn small" :disabled="llm.busy" @click="saveLlm">{{ llm.busy ? '保存中…' : '保存模型配置' }}</button>
-          <button v-if="llm.mode === 'custom'" class="he-btn ghost small" :disabled="llm.testing || !llm.apiKeySet" @click="testLlm">{{ llm.testing ? '测试中…' : '测试连接' }}</button>
-          <button v-if="llm.apiKeySet || llm.mode === 'custom'" class="he-btn ghost small" @click="resetLlm">恢复平台默认</button>
-        </view>
-        <view v-if="llm.message" class="ok-text" style="margin-top: 6px">{{ llm.message }}</view>
-        <view v-if="llm.error" class="error-text" style="margin-top: 6px">{{ llm.error }}</view>
-        <view v-if="llm.mode === 'default'" class="tiny muted" style="margin-top: 6px">
-          DSH SDK：{{ llm.dshAvailable ? '已就绪' : '未安装/已禁用（将回退规则 Agent）' }} · 模型 {{ llm.dshModel }} · 服务端密钥{{ llm.deepseekConfigured ? '已配置' : '未配置' }}
-        </view>
-      </view>
 
-      <view v-if="session.token && session.user" class="he-card">
-        <view class="section-title">登录设备（多端会话）</view>
-        <view v-if="!devices.length" class="empty-box">暂无设备会话</view>
-        <view v-else class="stack">
-          <view v-for="device in devices" :key="device.id" class="day-row" :class="{ target: device.current }">
-            <view>
-              <text class="small" style="font-weight: 600">{{ platformLabelOf(device.platform) }}</text>
-              <text v-if="device.current" class="he-chip accent" style="margin-left: 6px">当前设备</text>
-              <view class="tiny muted">{{ device.clientId }} · {{ formatTime(device.createdAt) }} 登录</view>
-            </view>
-            <button v-if="!device.current" class="he-btn ghost small" @click="kick(device.id)">下线</button>
-            <text v-else class="tiny muted">本机</text>
+        <text v-if="llm.editMode === 'default' && llm.savedMode === 'custom'" class="llm-tip">保存后将清除已保存的自定义接口配置，恢复平台默认 DSH SDK。</text>
+        <text v-if="llm.editMode === 'custom' && (llm.savedMode !== 'custom' || !llm.apiKeySet || llm.busy)" class="llm-tip">配置保存成功后方可测试连接。</text>
+
+        <view class="llm-actions">
+          <AppButton
+            variant="primary"
+            size="md"
+            :loading="llm.busy"
+            loading-text="保存中…"
+            @click="saveLlm"
+          >保存配置</AppButton>
+          <AppButton
+            v-if="llm.editMode === 'custom'"
+            variant="ghost"
+            size="md"
+            :loading="llm.testing"
+            loading-text="测试中…"
+            :disabled="llm.savedMode !== 'custom' || !llm.apiKeySet || llm.busy"
+            @click="testLlm"
+          >测试连接</AppButton>
+          <AppButton
+            v-if="llm.savedMode === 'custom' || llm.apiKeySet"
+            variant="ghost"
+            size="md"
+            :disabled="llm.busy || llm.testing"
+            @click="resetLlm"
+          >恢复平台默认</AppButton>
+        </view>
+
+        <view v-if="llm.savedMode === 'custom'" class="llm-current">
+          <KeyValueRow label="已存地址" :value="llm.savedBaseUrl || '—'" mono />
+          <KeyValueRow label="已存模型" :value="llm.savedModel || '—'" mono />
+          <KeyValueRow label="已存密钥" :value="llm.apiKeySet ? llm.apiKeyMasked : '未设置 API Key'" mono />
+        </view>
+
+        <view v-if="llm.message" class="status-slot"><AppNotice tone="ok" :text="llm.message" /></view>
+        <view v-if="llm.error" class="status-slot"><AppNotice tone="danger" :text="llm.error" /></view>
+        <view v-if="llm.testMessage" class="status-slot"><AppNotice tone="ok" :text="llm.testMessage" /></view>
+        <view v-if="llm.testError" class="status-slot"><AppNotice tone="danger" :text="llm.testError" /></view>
+      </AppCard>
+
+      <AppCard>
+        <view class="card-head">
+          <SectionTitle title="危险区" />
+          <AppButton variant="ghost" size="sm" :aria-expanded="dangerOpen" @click="toggleDanger">{{ dangerOpen ? '收起' : '展开注销账号' }}</AppButton>
+        </view>
+        <view v-if="dangerOpen" class="danger-body">
+          <AppNotice tone="danger" text="注销将永久删除账号及其名下的装备账本、行程与复盘、足垫记录和 AI 模型配置，无法恢复。需输入当前密码并二次确认。" />
+          <view class="field">
+            <text class="field-label">当前密码（用于确认注销）</text>
+            <wd-input
+              v-model="deletePassword"
+              type="text"
+              :show-password="true"
+              placeholder="输入当前密码"
+              :maxlength="128"
+              clearable
+            />
+          </view>
+          <text v-if="deleteError" class="field-error">{{ deleteError }}</text>
+          <view class="danger-actions">
+            <AppButton
+              variant="danger"
+              size="md"
+              :loading="deleting"
+              loading-text="注销中…"
+              @click="doDeleteAccount"
+            >注销账号</AppButton>
           </view>
         </view>
-      </view>
+        <text v-else class="tiny muted">折叠区：注销账号需输入密码并二次确认，删除后数据不可恢复。</text>
+      </AppCard>
 
-      <view class="he-card">
-        <view class="section-title">多端功能分类（同一套 uni-app 代码）</view>
-        <view class="stack">
-          <view v-for="(platform, key) in platforms" :key="key" class="list-card" :class="{ selected: key === currentPlatform }">
-            <view class="row-between">
-              <view class="row">
-                <text style="font-weight: 700; font-size: 14px">{{ platform.label }}</text>
-                <text v-if="key === currentPlatform" class="he-chip accent">当前端</text>
-                <text class="he-chip" :class="platform.status === 'ready' ? 'accent' : 'warn'">{{ platform.status === 'ready' ? '可用' : '规划中' }}</text>
-              </view>
-              <text class="tiny muted">3D 地球：{{ platform.globe }}</text>
-            </view>
-            <view class="chip-row" style="margin-top: 6px">
-              <text v-for="feature in platform.features" :key="feature" class="he-chip">{{ featureLabel(feature) }}</text>
-            </view>
-            <view class="tiny muted" style="margin-top: 5px">{{ platform.notes }}</view>
-          </view>
-        </view>
-      </view>
-
-      <view v-if="session.token && session.user" class="he-card">
-        <view class="section-title">注销账号</view>
-        <view class="small muted">注销将永久删除账号及其名下的装备账本、行程与足垫记录，无法恢复。</view>
-        <view class="row" style="margin-top: 8px">
-          <input v-model="deletePassword" class="he-input" style="flex: 1; min-width: 160px" type="text" password placeholder="输入当前密码确认注销" />
-          <button class="he-btn danger" @click="doDeleteAccount">注销账号</button>
-        </view>
-      </view>
-
-      <view class="he-card">
-        <view class="section-title">隐私与边界</view>
+      <AppCard>
+        <SectionTitle title="隐私与边界" />
         <view class="bullet-list">
           <text class="bullet-item">· 仅在你主动提交时保存账号、装备、行程与模拟足垫记录；不采集真实位置轨迹与原始压力波形。</text>
           <text class="bullet-item">· 验证码 10 分钟有效，密码使用 scrypt 哈希存储，验证码只存 HMAC 摘要；登录令牌使用 JWT 并可在设备页单独下线。</text>
           <text class="bullet-item">· 平台是行前规划与安全辅助工具，不是医疗器械、导航或救援机构；天气与开放状态请以官方为准。</text>
         </view>
-      </view>
-      <view style="height: 24px"></view>
+      </AppCard>
     </view>
-  </view>
+
+    <view style="height: 24px" />
+  </PageShell>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
-import AppNav from '@/components/AppNav.vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { onShow } from '@dcloudio/uni-app';
+import PageShell from '@/components/ui/PageShell.vue';
+import PageHeader from '@/components/ui/PageHeader.vue';
+import SectionTitle from '@/components/ui/SectionTitle.vue';
+import AppCard from '@/components/ui/AppCard.vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppChip from '@/components/ui/AppChip.vue';
+import AppTag from '@/components/ui/AppTag.vue';
+import AppNotice from '@/components/ui/AppNotice.vue';
+import AppEmpty from '@/components/ui/AppEmpty.vue';
+import AppSkeleton from '@/components/ui/AppSkeleton.vue';
+import KeyValueRow from '@/components/ui/KeyValueRow.vue';
+import { showConfirm, showToast } from '@/components/ui/feedback';
 import {
   deleteAccount, deleteLlmConfig, getLlmConfig, getMe, getMeta, listDevices, login, logout, register,
   requestCode, resetPassword, revokeDevice, saveLlmConfig, testLlmConfig, updateMe,
 } from '@/api';
 import { FEATURE_LABELS, detectPlatform, PLATFORM_LABELS } from '@/config/platforms';
-import { clearSession, restoreSession, session, setSession } from '@/store/session';
-import type { LLMConfigResponse, PlatformInfo } from '@/types';
+import { clearSession, consumeDemoResetNotice, restoreSession, session, setSession } from '@/store/session';
+import { consumeDirty, markDirty } from '@/store/dirty';
+import { uiState } from '@/store/ui-state';
+import type { AuthResponse, LLMConfigResponse, PlatformInfo, SessionInfo } from '@/types';
 
-type Mode = 'loginPassword' | 'loginCode' | 'register' | 'reset';
-const modes: { key: Mode; label: string }[] = [
-  { key: 'loginPassword', label: '密码登录' },
-  { key: 'loginCode', label: '验证码登录' },
+type AuthTab = 'login' | 'register' | 'reset';
+type LoginMethod = 'password' | 'code';
+type LlmMode = 'default' | 'custom';
+type Purpose = 'register' | 'login' | 'reset';
+
+const tabs: { key: AuthTab; label: string }[] = [
+  { key: 'login', label: '登录' },
   { key: 'register', label: '注册' },
   { key: 'reset', label: '重置密码' },
 ];
-const MODE_HINT: Record<Mode, string> = {
-  loginPassword: '使用邮箱 + 密码登录', loginCode: '向邮箱发送验证码登录（未设密码也能用）',
-  register: '先获取验证码，再设置密码完成注册', reset: '验证码校验后设置新密码，所有设备将下线',
+const MODE_HINT: Record<string, string> = {
+  'login-password': '使用邮箱 + 密码登录',
+  'login-code': '向邮箱发送 6 位验证码登录（未设密码也能用）',
+  register: '先获取验证码，再设置密码完成注册',
+  reset: '验证码校验后设置新密码，所有设备将下线',
 };
+const PLATFORM_ORDER = ['h5', 'desktop', 'app', 'mp-weixin'];
+const COOLDOWN_KEY = 'syz_code_cooldown';
 
 const version = ref('v0.0.3');
-const mode = ref<Mode>('loginPassword');
-const form = reactive({ email: '', code: '', password: '', nickname: '' });
+const initialized = ref(false);
+const currentPlatform = detectPlatform();
+const tab = ref<AuthTab>('login');
+const loginMethod = ref<LoginMethod>('password');
+const form = reactive({ email: uiState.accountForm.email || '', code: '', password: '', nickname: '' });
+const fieldErrors = reactive({ email: '', code: '', password: '', nickname: '' });
 const busy = ref(false);
 const sending = ref(false);
-const error = ref('');
-const message = ref('');
-const codeSentMessage = ref('');
+const submitError = ref('');
+const infoMessage = ref('');
 const devCode = ref('');
 const codeTtl = ref(600);
+const metaError = ref('');
+const auth = reactive({ smtpConfigured: false, devMode: false });
+
 const nickname = ref('');
-const deletePassword = ref('');
-const devices = ref<Awaited<ReturnType<typeof listDevices>>['items']>([]);
+const savingNickname = ref(false);
+const profileError = ref('');
+const devices = ref<SessionInfo[]>([]);
+const devicesLoading = ref(false);
+const kickingId = ref('');
 const platforms = ref<Record<string, PlatformInfo>>({});
-const auth = reactive({ smtpConfigured: false, devMode: true });
+const loggingOut = ref(false);
+
+const dangerOpen = ref(false);
+const deletePassword = ref('');
+const deleteError = ref('');
+const deleting = ref(false);
+
 const llm = reactive({
-  mode: 'default' as 'default' | 'custom', baseUrl: '', model: '', apiKey: '', apiKeySet: false, apiKeyMasked: '',
-  engine: 'rule-agent', dshAvailable: false, dshModel: 'deepseek-flash', deepseekConfigured: false,
-  busy: false, testing: false, message: '', error: '',
+  savedMode: 'default' as LlmMode,
+  editMode: 'default' as LlmMode,
+  savedBaseUrl: '',
+  savedModel: '',
+  baseUrl: '',
+  model: '',
+  apiKey: '',
+  apiKeySet: false,
+  apiKeyMasked: '',
+  engine: 'rule-agent',
+  dshAvailable: false,
+  dshModel: 'deepseek-flash',
+  deepseekConfigured: false,
+  sampleBaseUrl: '',
+  sampleModel: '',
+  busy: false,
+  testing: false,
+  message: '',
+  error: '',
+  testMessage: '',
+  testError: '',
 });
-const currentPlatform = detectPlatform();
 
-const modeHint = computed(() => MODE_HINT[mode.value]);
-const platformLabel = computed(() => PLATFORM_LABELS[currentPlatform] || 'H5 / PC Web');
-const engineLabel = computed(() => {
-  if (llm.mode === 'custom') return '自定义 OpenAI 兼容接口';
-  if (llm.engine.indexOf('DSH') >= 0) return `DSH SDK · ${llm.dshModel}`;
-  return '规则 Agent（未配置 DSH）';
+/* —— 验证码冷却：截止时间戳持久化本地，跨页/重进继续倒计时（I10/N55） —— */
+const cooldown = reactive({ email: '', purpose: '', deadline: 0 });
+const nowMs = ref(Date.now());
+const remaining = computed(() => {
+  if (!cooldown.deadline) return 0;
+  const active = cooldown.email === form.email.trim().toLowerCase()
+    && cooldown.purpose === purpose.value
+    && cooldown.deadline > nowMs.value;
+  return active ? Math.ceil((cooldown.deadline - nowMs.value) / 1000) : 0;
 });
-const submitLabel = computed(() => ({ loginPassword: '登录', loginCode: '验证码登录', register: '注册并登录', reset: '重置密码' }[mode.value]));
-const purposeLabel = computed(() => (mode.value === 'register' ? '注册' : mode.value === 'reset' ? '重置密码' : '登录'));
-const purpose = computed<'register' | 'login' | 'reset'>(() => (mode.value === 'register' ? 'register' : mode.value === 'reset' ? 'reset' : 'login'));
+const cooldownActive = computed(() => remaining.value > 0);
+let tickTimer: ReturnType<typeof setInterval> | null = null;
 
-function platformLabelOf(key: string) {
-  return PLATFORM_LABELS[key] || key;
+function startTick(): void {
+  if (tickTimer) return;
+  tickTimer = setInterval(() => {
+    nowMs.value = Date.now();
+    if (cooldown.deadline && cooldown.deadline <= nowMs.value) {
+      cooldown.deadline = 0;
+      try { uni.removeStorageSync(COOLDOWN_KEY); } catch { /* 存储不可用时忽略 */ }
+    }
+  }, 1000);
 }
 
-function featureLabel(key: string) {
+function restoreCooldown(): void {
+  try {
+    const raw = uni.getStorageSync(COOLDOWN_KEY);
+    if (!raw) return;
+    const parsed = (typeof raw === 'string' ? JSON.parse(raw) : raw) as { email?: string; purpose?: string; deadline?: number };
+    if (parsed && typeof parsed.deadline === 'number' && parsed.deadline > Date.now()) {
+      cooldown.email = String(parsed.email || '');
+      cooldown.purpose = String(parsed.purpose || '');
+      cooldown.deadline = parsed.deadline;
+      nowMs.value = Date.now();
+    } else {
+      uni.removeStorageSync(COOLDOWN_KEY);
+    }
+  } catch {
+    // 缓存损坏时忽略
+  }
+}
+
+function startCooldown(seconds: number): void {
+  const safe = Math.max(1, Math.ceil(Number(seconds) || 60));
+  cooldown.email = form.email.trim().toLowerCase();
+  cooldown.purpose = purpose.value;
+  cooldown.deadline = Date.now() + safe * 1000;
+  nowMs.value = Date.now();
+  try {
+    uni.setStorageSync(COOLDOWN_KEY, JSON.stringify({
+      email: cooldown.email,
+      purpose: cooldown.purpose,
+      deadline: cooldown.deadline,
+    }));
+  } catch {
+    // 持久化失败不影响本次倒计时
+  }
+}
+
+/* —— 派生状态 —— */
+const loggedIn = computed(() => Boolean(session.token && session.user));
+const platformLabel = computed(() => PLATFORM_LABELS[currentPlatform] || 'H5 / PC Web');
+const smtpStatusLabel = computed(() => {
+  if (auth.devMode) return '演示模式（devCode）';
+  return auth.smtpConfigured ? 'SMTP 已配置' : 'SMTP 未配置';
+});
+const purpose = computed<Purpose>(() => (tab.value === 'register' ? 'register' : tab.value === 'reset' ? 'reset' : 'login'));
+const emailValid = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()));
+const showCodeField = computed(() => tab.value === 'register' || tab.value === 'reset' || (tab.value === 'login' && loginMethod.value === 'code'));
+const showPasswordField = computed(() => tab.value !== 'login' || loginMethod.value === 'password');
+const modeHint = computed(() => (tab.value === 'login' ? MODE_HINT[`login-${loginMethod.value}`] : MODE_HINT[tab.value]));
+const submitLabel = computed(() => (tab.value === 'register' ? '注册并登录' : tab.value === 'reset' ? '重置密码' : '登录'));
+const platformList = computed(() => {
+  const entries = Object.entries(platforms.value);
+  return entries.sort((a, b) => {
+    const ai = PLATFORM_ORDER.indexOf(a[0]);
+    const bi = PLATFORM_ORDER.indexOf(b[0]);
+    return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+  });
+});
+
+function platformLabelOf(key: string): string {
+  return PLATFORM_LABELS[key] || key || '未知端';
+}
+
+function featureLabel(key: string): string {
   return FEATURE_LABELS[key] || key;
 }
 
-function formatTime(seconds?: number) {
+function formatTime(seconds?: number): string {
   if (!seconds) return '—';
   const date = new Date(seconds * 1000);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-function switchMode(next: Mode) {
-  mode.value = next;
-  error.value = '';
-  message.value = '';
+watch(() => form.email, (value) => {
+  uiState.accountForm.email = value;
+});
+
+function clearFieldErrors(): void {
+  fieldErrors.email = '';
+  fieldErrors.code = '';
+  fieldErrors.password = '';
+  fieldErrors.nickname = '';
+  submitError.value = '';
+}
+
+/** 切换标签：清错误与验证码输入，保留邮箱（I10） */
+function switchTab(next: AuthTab): void {
+  if (tab.value === next) return;
+  tab.value = next;
+  form.code = '';
   devCode.value = '';
-  codeSentMessage.value = '';
+  infoMessage.value = '';
+  clearFieldErrors();
 }
 
+function switchLoginMethod(next: LoginMethod): void {
+  if (loginMethod.value === next) return;
+  loginMethod.value = next;
+  form.code = '';
+  devCode.value = '';
+  infoMessage.value = '';
+  clearFieldErrors();
+}
 
-function applyLlm(response: LLMConfigResponse) {
-  llm.mode = response.config.mode;
-  llm.baseUrl = response.config.baseUrl || '';
-  llm.model = response.config.model || '';
-  llm.apiKeySet = response.config.apiKeySet;
-  llm.apiKeyMasked = response.config.apiKeyMasked;
+function fillDevCode(): void {
+  if (!devCode.value) return;
+  form.code = devCode.value;
+  fieldErrors.code = '';
+}
+
+function validateEmail(): boolean {
+  const email = form.email.trim();
+  if (!email) {
+    fieldErrors.email = '请填写邮箱';
+    return false;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    fieldErrors.email = '邮箱格式不正确，请检查后重试';
+    return false;
+  }
+  fieldErrors.email = '';
+  return true;
+}
+
+function validateForm(): boolean {
+  let ok = validateEmail();
+  if (showCodeField.value) {
+    if (!/^\d{6}$/.test(form.code.trim())) {
+      fieldErrors.code = '请输入 6 位数字验证码';
+      ok = false;
+    } else {
+      fieldErrors.code = '';
+    }
+  }
+  if (showPasswordField.value) {
+    if (form.password.length < 8) {
+      fieldErrors.password = '密码至少 8 位';
+      ok = false;
+    } else {
+      fieldErrors.password = '';
+    }
+  }
+  if (tab.value === 'register' && form.nickname.trim().length > 30) {
+    fieldErrors.nickname = '昵称最多 30 个字符';
+    ok = false;
+  }
+  return ok;
+}
+
+async function sendCode(): Promise<void> {
+  if (sending.value || cooldownActive.value) return;
+  submitError.value = '';
+  infoMessage.value = '';
+  devCode.value = '';
+  if (!validateEmail()) return;
+  sending.value = true;
+  try {
+    const res = await requestCode(form.email.trim(), purpose.value);
+    codeTtl.value = res.expiresIn || codeTtl.value;
+    startCooldown(res.resendAfter || 60);
+    infoMessage.value = `${res.message || '验证码已发送'}（${res.expiresIn} 秒内有效）`;
+    if (res.devCode && auth.devMode) devCode.value = res.devCode;
+  } catch (err) {
+    const wrapped = err as Error & { status?: number; retryAfter?: number };
+    if (wrapped.status === 429 && wrapped.retryAfter) {
+      startCooldown(wrapped.retryAfter);
+      submitError.value = wrapped.message || `发送过于频繁，请 ${wrapped.retryAfter} 秒后重试`;
+    } else {
+      submitError.value = wrapped.message || '验证码发送失败，请稍后重试';
+    }
+  } finally {
+    sending.value = false;
+  }
+}
+
+async function submit(): Promise<void> {
+  if (busy.value) return;
+  submitError.value = '';
+  infoMessage.value = '';
+  if (!validateForm()) return;
+  busy.value = true;
+  try {
+    if (tab.value === 'register') {
+      const res = await register({
+        email: form.email.trim(),
+        code: form.code.trim(),
+        password: form.password,
+        nickname: form.nickname.trim() || undefined,
+      });
+      await onAuthed(res, '注册成功，已登录');
+    } else if (tab.value === 'reset') {
+      const email = form.email.trim();
+      await resetPassword({ email, code: form.code.trim(), newPassword: form.password });
+      tab.value = 'login';
+      loginMethod.value = 'password';
+      form.email = email;
+      form.code = '';
+      form.password = '';
+      form.nickname = '';
+      devCode.value = '';
+      clearFieldErrors();
+      infoMessage.value = '密码已重置，所有设备已下线，请使用新密码登录。';
+      showToast('密码已重置，请重新登录', 'success');
+    } else {
+      const payload = loginMethod.value === 'password'
+        ? { email: form.email.trim(), password: form.password }
+        : { email: form.email.trim(), code: form.code.trim() };
+      const res = await login(payload);
+      await onAuthed(res, '登录成功');
+    }
+  } catch (err) {
+    submitError.value = err instanceof Error ? err.message : '操作失败，请稍后重试';
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function onAuthed(res: AuthResponse, message: string): Promise<void> {
+  setSession(res);
+  nickname.value = res.user.nickname || '';
+  form.password = '';
+  form.code = '';
+  form.nickname = '';
+  devCode.value = '';
+  submitError.value = '';
+  infoMessage.value = '';
+  clearFieldErrors();
+  if (res.platforms) platforms.value = res.platforms;
+  await loadAccountData();
+  markDirty('all-business');
+  showToast(message, 'success');
+}
+
+/* —— 账号数据 —— */
+function resetLlmState(): void {
+  llm.savedMode = 'default';
+  llm.editMode = 'default';
+  llm.savedBaseUrl = '';
+  llm.savedModel = '';
+  llm.baseUrl = '';
+  llm.model = '';
   llm.apiKey = '';
-  llm.engine = response.defaults.engine;
-  llm.dshAvailable = Boolean(response.defaults.dsh?.available);
-  llm.dshModel = response.defaults.model || 'deepseek-flash';
-  llm.deepseekConfigured = Boolean(response.defaults.dsh?.deepseekConfigured);
+  llm.apiKeySet = false;
+  llm.apiKeyMasked = '';
+  llm.engine = 'rule-agent';
+  llm.dshAvailable = false;
+  llm.dshModel = 'deepseek-flash';
+  llm.deepseekConfigured = false;
+  llm.sampleBaseUrl = '';
+  llm.sampleModel = '';
+  llm.busy = false;
+  llm.testing = false;
+  llm.message = '';
+  llm.error = '';
+  llm.testMessage = '';
+  llm.testError = '';
 }
 
-async function loadLlm() {
+async function loadDevices(): Promise<void> {
+  if (!session.token) {
+    devices.value = [];
+    return;
+  }
+  devicesLoading.value = true;
+  try {
+    devices.value = (await listDevices()).items || [];
+  } catch {
+    if (session.token) showToast('设备列表加载失败，请稍后重试', 'error');
+  } finally {
+    devicesLoading.value = false;
+  }
+}
+
+function applyLlm(response: LLMConfigResponse): void {
+  const config = response.config;
+  const defaults = response.defaults;
+  llm.savedMode = config.mode;
+  llm.editMode = config.mode;
+  llm.savedBaseUrl = config.baseUrl || '';
+  llm.savedModel = config.model || '';
+  llm.baseUrl = config.baseUrl || '';
+  llm.model = config.model || '';
+  llm.apiKey = '';
+  llm.apiKeySet = Boolean(config.apiKeySet);
+  llm.apiKeyMasked = config.apiKeyMasked || '';
+  llm.engine = defaults.engine || 'rule-agent';
+  llm.dshAvailable = Boolean(defaults.dsh?.available);
+  llm.dshModel = defaults.model || defaults.dsh?.model || 'deepseek-flash';
+  llm.deepseekConfigured = Boolean(defaults.dsh?.deepseekConfigured);
+  llm.sampleBaseUrl = defaults.sampleBaseUrl || '';
+  llm.sampleModel = defaults.sampleModel || '';
+}
+
+async function loadLlm(): Promise<void> {
   if (!session.token) return;
   try {
     applyLlm(await getLlmConfig());
-  } catch { /* 账号页其余功能不受模型配置加载失败影响 */ }
+  } catch {
+    // 模型配置加载失败不影响账号页其他区块；错误保留在下次操作时提示
+  }
 }
 
-async function saveLlm() {
-  if (llm.mode === 'custom' && (!llm.baseUrl.trim() || !llm.model.trim())) {
-    llm.error = '请填写接口地址与模型名称';
+async function loadAccountData(): Promise<void> {
+  if (!session.token) return;
+  try {
+    const me = await getMe();
+    session.user = me.user;
+    session.info = me.session;
+    nickname.value = me.user.nickname || '';
+    if (me.platforms) platforms.value = me.platforms;
+  } catch {
+    if (!session.token) {
+      devices.value = [];
+      resetLlmState();
+      return;
+    }
+  }
+  await Promise.all([loadDevices(), loadLlm()]);
+}
+
+async function saveNickname(): Promise<void> {
+  if (savingNickname.value) return;
+  profileError.value = '';
+  const value = nickname.value.trim();
+  if (!value) {
+    profileError.value = '昵称不能为空';
     return;
   }
-  llm.busy = true; llm.message = ''; llm.error = '';
+  if (value.length > 30) {
+    profileError.value = '昵称最多 30 个字符';
+    return;
+  }
+  savingNickname.value = true;
+  try {
+    const res = await updateMe(value);
+    if (session.user) session.user = res.user;
+    nickname.value = res.user.nickname || value;
+    showToast('昵称已更新', 'success');
+  } catch (err) {
+    profileError.value = err instanceof Error ? err.message : '修改失败，请稍后重试';
+  } finally {
+    savingNickname.value = false;
+  }
+}
+
+async function doLogout(): Promise<void> {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    await logout();
+  } catch {
+    // 即使服务端失败也清理本地会话
+  }
+  clearSession();
+  devices.value = [];
+  nickname.value = '';
+  deletePassword.value = '';
+  deleteError.value = '';
+  dangerOpen.value = false;
+  resetLlmState();
+  loggingOut.value = false;
+  markDirty('all-business');
+  showToast('已退出登录', 'success');
+}
+
+async function kick(device: SessionInfo): Promise<void> {
+  if (device.current || kickingId.value) return;
+  const ok = await showConfirm({
+    title: '下线该设备',
+    msg: `确定让「${platformLabelOf(device.platform)} · ${device.clientId}」下线吗？该设备需要重新登录。`,
+    confirmButtonText: '下线',
+    cancelButtonText: '取消',
+  });
+  if (!ok) return;
+  kickingId.value = device.id;
+  try {
+    await revokeDevice(device.id);
+    devices.value = devices.value.filter((item) => item.id !== device.id);
+    showToast('设备已下线', 'success');
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : '下线失败，请稍后重试', 'error');
+  } finally {
+    kickingId.value = '';
+  }
+}
+
+function toggleDanger(): void {
+  dangerOpen.value = !dangerOpen.value;
+  if (!dangerOpen.value) {
+    deletePassword.value = '';
+    deleteError.value = '';
+  }
+}
+
+async function doDeleteAccount(): Promise<void> {
+  if (deleting.value) return;
+  deleteError.value = '';
+  if (!deletePassword.value) {
+    deleteError.value = '请输入当前密码确认注销';
+    return;
+  }
+  const ok = await showConfirm({
+    title: '注销账号（不可恢复）',
+    msg: '将永久删除账号及其名下的装备账本、行程与复盘、足垫记录和 AI 模型配置，无法恢复。确定继续吗？',
+    confirmButtonText: '确认注销',
+    cancelButtonText: '取消',
+  });
+  if (!ok) return;
+  deleting.value = true;
+  try {
+    await deleteAccount(deletePassword.value);
+    clearSession();
+    devices.value = [];
+    nickname.value = '';
+    deletePassword.value = '';
+    dangerOpen.value = false;
+    resetLlmState();
+    markDirty('all-business');
+    showToast('账号及关联数据已删除', 'success');
+  } catch (err) {
+    deleteError.value = err instanceof Error ? err.message : '注销失败，请检查密码后重试';
+  } finally {
+    deleting.value = false;
+  }
+}
+
+/* —— AI 模型配置 —— */
+function switchLlmMode(next: LlmMode): void {
+  if (llm.busy || llm.testing || llm.editMode === next) return;
+  llm.editMode = next;
+  llm.error = '';
+  llm.message = '';
+  llm.testError = '';
+  llm.testMessage = '';
+}
+
+async function saveLlm(): Promise<void> {
+  if (llm.busy) return;
+  llm.error = '';
+  llm.message = '';
+  llm.testError = '';
+  llm.testMessage = '';
+  if (llm.editMode === 'custom') {
+    if (!llm.baseUrl.trim()) {
+      llm.error = '请填写接口地址 Base URL';
+      return;
+    }
+    if (!llm.model.trim()) {
+      llm.error = '请填写模型名称';
+      return;
+    }
+  }
+  llm.busy = true;
   try {
     const res = await saveLlmConfig({
-      mode: llm.mode,
+      mode: llm.editMode,
       baseUrl: llm.baseUrl.trim(),
       model: llm.model.trim(),
       apiKey: llm.apiKey.trim(),
     });
     applyLlm(res);
     llm.message = res.message || '模型配置已保存';
+    markDirty('plan');
+    showToast('模型配置已保存', 'success');
   } catch (err) {
-    llm.error = err instanceof Error ? err.message : '保存模型配置失败';
+    llm.error = err instanceof Error ? err.message : '保存模型配置失败，请稍后重试';
   } finally {
     llm.busy = false;
   }
 }
 
-async function testLlm() {
-  llm.testing = true; llm.message = ''; llm.error = '';
+async function testLlm(): Promise<void> {
+  if (llm.testing || llm.busy || llm.savedMode !== 'custom' || !llm.apiKeySet) return;
+  llm.testing = true;
+  llm.testError = '';
+  llm.testMessage = '';
+  llm.message = '';
+  llm.error = '';
   try {
     const res = await testLlmConfig();
-    llm.message = `连接成功 · ${res.model} · ${res.latencyMs}ms · 返回：${res.reply}`;
+    llm.testMessage = `连接成功 · ${res.model} · 延迟 ${res.latencyMs}ms`;
+    showToast('连接测试通过', 'success');
   } catch (err) {
-    llm.error = err instanceof Error ? err.message : '模型接口测试失败';
+    llm.testError = err instanceof Error ? err.message : '模型接口测试失败，请检查配置';
   } finally {
     llm.testing = false;
   }
 }
 
-async function resetLlm() {
-  llm.busy = true; llm.message = ''; llm.error = '';
+async function resetLlm(): Promise<void> {
+  if (llm.busy || llm.testing) return;
+  const ok = await showConfirm({
+    title: '恢复平台默认模型',
+    msg: '将删除已保存的自定义接口地址、模型与 API Key，恢复使用平台默认 DSH SDK。确定继续吗？',
+    confirmButtonText: '恢复默认',
+    cancelButtonText: '取消',
+  });
+  if (!ok) return;
+  llm.busy = true;
+  llm.error = '';
+  llm.message = '';
+  llm.testError = '';
+  llm.testMessage = '';
   try {
     const res = await deleteLlmConfig();
     applyLlm(res);
     llm.message = res.message || '已恢复平台默认模型';
+    markDirty('plan');
+    showToast('已恢复平台默认模型', 'success');
   } catch (err) {
-    llm.error = err instanceof Error ? err.message : '恢复默认失败';
+    llm.error = err instanceof Error ? err.message : '恢复默认失败，请稍后重试';
   } finally {
     llm.busy = false;
   }
 }
 
-async function loadDevices() {
-  if (!session.token) { devices.value = []; return; }
-  try { devices.value = (await listDevices()).items; } catch { devices.value = []; }
-}
-
-async function sendCode() {
-  if (!form.email.trim()) { error.value = '请先填写邮箱'; return; }
-  sending.value = true;
-  error.value = '';
-  devCode.value = '';
-  codeSentMessage.value = '';
-  try {
-    const res = await requestCode(form.email.trim(), purpose.value);
-    codeTtl.value = res.expiresIn;
-    codeSentMessage.value = res.message + `（${res.expiresIn} 秒内有效）`;
-    if (res.devCode) devCode.value = res.devCode;
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : '验证码发送失败';
-  } finally {
-    sending.value = false;
-  }
-}
-
-async function submit() {
-  error.value = '';
-  message.value = '';
-  busy.value = true;
-  try {
-    if (mode.value === 'register') {
-      const res = await register({ email: form.email.trim(), code: form.code.trim(), password: form.password, nickname: form.nickname.trim() });
-      setSession(res);
-      nickname.value = res.user.nickname;
-      message.value = '注册成功，已登录。';
-      await loadDevices();
-      await loadLlm();
-    } else if (mode.value === 'reset') {
-      const res = await resetPassword({ email: form.email.trim(), code: form.code.trim(), newPassword: form.password });
-      message.value = res.message || '密码已重置，请重新登录';
-      mode.value = 'loginPassword';
-      form.code = '';
-      form.password = '';
-    } else {
-      const payload = mode.value === 'loginPassword'
-        ? { email: form.email.trim(), password: form.password }
-        : { email: form.email.trim(), code: form.code.trim() };
-      const res = await login(payload);
-      setSession(res);
-      nickname.value = res.user.nickname;
-      message.value = '登录成功，多端数据将按账号同步。';
-      await loadDevices();
-      await loadLlm();
-    }
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : '操作失败';
-  } finally {
-    busy.value = false;
-  }
-}
-
-async function saveNickname() {
-  if (!nickname.value.trim()) return;
-  try {
-    const res = await updateMe(nickname.value.trim());
-    if (session.user) session.user = res.user;
-    message.value = '昵称已更新。';
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : '修改失败';
-  }
-}
-
-async function doLogout() {
-  try { await logout(); } catch { /* 即使服务端失败也清理本地会话 */ }
-  clearSession();
-  devices.value = [];
-  llm.mode = 'default'; llm.baseUrl = ''; llm.model = ''; llm.apiKey = ''; llm.apiKeySet = false; llm.apiKeyMasked = ''; llm.message = ''; llm.error = '';
-  message.value = '已退出登录。';
-}
-
-async function kick(id: string) {
-  try {
-    await revokeDevice(id);
-    await loadDevices();
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : '下线失败';
-  }
-}
-
-function doDeleteAccount() {
-  if (!deletePassword.value) { error.value = '请输入当前密码'; return; }
-  uni.showModal({
-    title: '注销账号',
-    content: '将永久删除账号及名下的装备、行程、足垫记录，确定继续吗？',
-    success: async (res) => {
-      if (!res.confirm) return;
-      try {
-        await deleteAccount(deletePassword.value);
-        clearSession();
-        deletePassword.value = '';
-        devices.value = [];
-        message.value = '账号及关联数据已删除。';
-      } catch (err) {
-        error.value = err instanceof Error ? err.message : '注销失败';
-      }
-    },
-  });
-}
-
-function go(url: string) {
-  uni.navigateTo({ url });
-}
-
 onMounted(async () => {
   restoreSession();
-  if (session.user) nickname.value = session.user.nickname;
+  restoreCooldown();
+  startTick();
+  if (consumeDemoResetNotice()) showToast('演示数据已重置，请重新登录', 'info');
+  if (session.user) nickname.value = session.user.nickname || '';
+  if (!form.email && uiState.accountForm.email) form.email = uiState.accountForm.email;
+
   try {
     const meta = await getMeta();
     version.value = meta.version;
     platforms.value = meta.platforms || {};
     auth.smtpConfigured = meta.auth.smtpConfigured;
     auth.devMode = meta.auth.devMode;
-    codeTtl.value = meta.auth.codeTtlSeconds;
+    codeTtl.value = meta.auth.codeTtlSeconds || 600;
   } catch (err) {
-    error.value = err instanceof Error ? err.message : '元信息加载失败';
+    metaError.value = err instanceof Error ? err.message : '元信息加载失败';
   }
-  if (session.token) {
-    try {
-      const me = await getMe();
-      session.user = me.user;
-      session.info = me.session;
-      nickname.value = me.user.nickname;
-      platforms.value = me.platforms || platforms.value;
-    } catch {
-      clearSession();
-    }
-    await loadDevices();
-    await loadLlm();
+
+  if (session.token) await loadAccountData();
+  initialized.value = true;
+});
+
+onShow(() => {
+  if (initialized.value && consumeDirty('account')) void loadAccountData();
+});
+
+onUnmounted(() => {
+  if (tickTimer) {
+    clearInterval(tickTimer);
+    tickTimer = null;
   }
 });
 </script>
+
+<style scoped>
+/* —— 未登录玻璃卡（桌面左右分栏） —— */
+.auth-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 16px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 920px;
+  border-radius: var(--he-home-panel-radius);
+  background: var(--he-glass-bg);
+  backdrop-filter: var(--he-glass-filter);
+  box-shadow: var(--he-shadow-lg), var(--he-card-highlight);
+}
+.auth-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--he-space-6);
+  align-items: start;
+}
+.auth-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: var(--he-space-6);
+  border-right: 1px solid var(--he-color-border);
+  min-width: 0;
+}
+.auth-eyebrow {
+  font-size: var(--he-fs-11);
+  letter-spacing: var(--he-tracking-eyebrow);
+  color: var(--he-color-muted);
+}
+.auth-title {
+  font-size: var(--he-fs-22);
+  font-weight: 800;
+  line-height: var(--he-leading-title);
+  letter-spacing: var(--he-tracking-zh-title);
+  color: var(--he-color-text);
+}
+.auth-desc {
+  font-size: var(--he-fs-13);
+  line-height: var(--he-leading-zh);
+  color: var(--he-color-muted);
+  max-width: 36em;
+}
+.auth-points {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.auth-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tab-row,
+.method-row,
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.method-row {
+  margin-top: 10px;
+}
+.auth-hint {
+  display: block;
+  margin-top: 8px;
+  font-size: var(--he-fs-11);
+  color: var(--he-color-muted);
+}
+.code-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.code-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dev-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.submit-row {
+  margin-top: 16px;
+}
+.status-slot {
+  margin-top: 10px;
+}
+.auth-foot {
+  display: block;
+  margin-top: 12px;
+  font-size: var(--he-fs-11);
+  line-height: 1.55;
+  color: var(--he-color-muted);
+}
+
+/* —— 已登录布局 —— */
+.account-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--he-section-gap);
+  padding-bottom: 8px;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.card-head :deep(.ui-section-title) {
+  margin-bottom: 0;
+}
+.card-desc {
+  display: block;
+  margin: 8px 0 12px;
+  font-size: var(--he-fs-12);
+  line-height: var(--he-leading-zh);
+  color: var(--he-color-muted);
+  max-width: 42em;
+}
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--he-space-6);
+  margin-top: 10px;
+  align-items: start;
+}
+.profile-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.nickname-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.nickname-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.device-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  min-height: 56px;
+  border-radius: var(--he-control-radius-sm);
+  border: 1px solid var(--he-color-border);
+  background: rgba(255, 255, 255, 0.025);
+}
+.device-row.current {
+  border-color: rgba(var(--he-color-accent-rgb), 0.4);
+  background: rgba(var(--he-color-accent-rgb), 0.05);
+}
+.device-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.device-ua {
+  display: block;
+  font-size: var(--he-fs-11);
+  line-height: 1.5;
+  color: var(--he-color-body-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.device-action {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 96px;
+}
+.platform-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.platform-card {
+  min-width: 0;
+  gap: 6px;
+}
+.platform-card.current {
+  border-color: rgba(var(--he-color-accent-rgb), 0.4);
+  box-shadow: var(--he-shadow-sm), inset 0 1px 0 rgba(var(--he-color-accent-rgb), 0.2), var(--he-card-bottom-edge);
+}
+.platform-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.platform-name {
+  font-size: var(--he-fs-14);
+  font-weight: 700;
+  color: var(--he-color-text);
+  line-height: var(--he-leading-title);
+}
+.platform-notes {
+  display: block;
+  font-size: var(--he-fs-11);
+  line-height: 1.55;
+  color: var(--he-color-muted);
+}
+
+/* —— AI 模型配置 —— */
+.llm-mode-row {
+  margin-bottom: 10px;
+}
+.llm-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+.llm-form .field:last-child {
+  grid-column: span 2;
+}
+.api-key-input {
+  letter-spacing: 0.08em;
+}
+.llm-tip {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--he-fs-11);
+  line-height: 1.55;
+  color: var(--he-color-warning);
+}
+.llm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.llm-current {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--he-control-radius-sm);
+  border: 1px solid var(--he-color-border);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+/* —— 危险区 —— */
+.danger-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.danger-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.field-error {
+  font-size: var(--he-fs-12);
+  line-height: 1.45;
+  color: var(--he-color-danger);
+  display: block;
+}
+
+@media (max-width: 959px) {
+  .auth-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--he-space-4);
+  }
+  .auth-aside {
+    padding-right: 0;
+    padding-bottom: var(--he-space-4);
+    border-right: 0;
+    border-bottom: 1px solid var(--he-color-border);
+  }
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--he-space-4);
+  }
+}
+
+@media (max-width: 767px) {
+  .platform-grid,
+  .llm-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .llm-form .field:last-child {
+    grid-column: span 1;
+  }
+  .device-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .device-action {
+    min-width: 0;
+    justify-content: flex-start;
+  }
+  .code-row,
+  .nickname-row {
+    flex-wrap: wrap;
+  }
+  .code-input,
+  .nickname-input {
+    flex: 1 1 160px;
+  }
+}
+</style>

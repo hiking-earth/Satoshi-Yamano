@@ -19,7 +19,7 @@ import {globePoint,globeTouchDistance,hitGlobePin} from './globe-input';
 import {HE_PALETTE} from '@/theme/palette';
 import {globeZoomSignal,globeZoomFactor} from '@/services/globe-control';
 // 路线锚点数据：center=[经度,纬度]；risk 仅用于标记颜色（低=强调绿、中=路标黄、高=危险红）。
-const props=defineProps<{routes:{id:string;center:[number,number];risk?:string}[];selectedId?:string;pageScrollTop?:number}>();
+const props=defineProps<{routes:{id:string;center:[number,number];risk?:string}[];selectedId?:string;pageScrollTop?:number;maxDiameter?:number}>();
 const emit=defineEmits<{(e:'select',id:string):void}>();
 const id='earth-'+Math.random().toString(36).slice(2,9),instance=getCurrentInstance();
 // Match the 1024px source texture on capable desktop/tablet screens while
@@ -63,8 +63,8 @@ function end(e:any){if(!moved&&touch){const p=point(e,true),hit=p&&hitGlobePin(h
 function wheel(e:any){e.preventDefault?.();zoom=Math.max(.8,Math.min(3,zoom*(e.deltaY>0?.92:1.08)));interacting=true;if(wheelPreviewTimer)clearTimeout(wheelPreviewTimer);wheelPreviewTimer=setTimeout(()=>{wheelPreviewTimer=undefined;interacting=false;schedule();},120);schedule();}
 function zoomBy(f:number){zoom=Math.max(.8,Math.min(3,zoom*f));schedule();}
 function reset(){lon=105;lat=28;zoom=1;schedule();}
-// 顶栏按钮发请求，这里消费；画布内双指缩放仍直接生效。
-watch(globeZoomSignal, () => zoomBy(globeZoomFactor.value));
+// 顶栏按钮发请求，这里消费；factor=0 为复位信号（ux I04），复用已有 reset()，其余维持乘法缩放。
+watch(globeZoomSignal, () => { if (globeZoomFactor.value === 0) reset(); else zoomBy(globeZoomFactor.value); });
 function retryRender(){resolution=preferredResolution;renderNotice.value='';schedule();}
 function schedule(){if(queued||disposed)return;queued=true;setTimeout(()=>{queued=false;if(!disposed)draw();},16);}
 function lowerRenderResolution(size:number,generation:number){
@@ -89,7 +89,7 @@ function nativePin(ctx:any,x:number,y:number,route:{id:string;risk?:string}){
 }
 let painted=false;
 function draw(){
- const ctx=uni.createCanvasContext(id,instance?.proxy),h=height.value,cx=width/2,cy=width<600?h*.60:h/2+12,r=Math.min(width*.43,h*(width<600?.32:.39))*zoom,size=interacting?previewResolution:resolution;
+ const ctx=uni.createCanvasContext(id,instance?.proxy),h=height.value,cx=width/2,cy=h*0.5,r=Math.min(width*(width<600?.23:.43),h*(width<600?.40:.29),width<600?120:280,(props.maxDiameter??560)/2)*zoom,size=interacting?previewResolution:resolution;
  const generation=++textureGeneration;
  ctx.clearRect(0,0,width,h);
  photoCanvasSize.value=size;
@@ -124,7 +124,7 @@ function draw(){
 }
 
 async function measure(){await nextTick();uni.createSelectorQuery().in(instance?.proxy).select('#'+id).boundingClientRect((v:any)=>{if(v?.width){width=v.width;canvasWidth.value=Math.max(1,Math.round(v.width));canvasBounds={left:v.left,top:v.top};void nextTick(schedule);}}).exec();}
-function resize(){const w=uni.getWindowInfo();height.value=w.windowWidth>=800?Math.max(360,w.windowHeight-162):Math.max(360,w.windowHeight);void measure();}
+function resize(){const w=uni.getWindowInfo();height.value=w.windowWidth>=960?w.windowHeight:w.windowWidth>=768?Math.round(w.windowHeight*0.62):Math.max(320,Math.round(w.windowHeight*0.48));void measure();}
 // #ifdef H5
 let nativeCanvas:HTMLElement|null=null;
 const mouseBindings=[['mousedown',mouseStart],['mousemove',mouseMove],['mouseup',end],['mouseleave',cancel],['wheel',wheel]] as const;
@@ -140,6 +140,6 @@ onMounted(async()=>{resize();uni.onWindowResize(resize);
 });watch(()=>props.routes,schedule,{deep:false});watch(()=>props.selectedId,()=>{const route=props.routes.find(r=>r.id===props.selectedId);if(route){lon=route.center[0];lat=route.center[1];}schedule();});
 </script>
 <style scoped>
-.globe-shell{position:relative;width:100%;overflow:hidden;background:var(--he-bg, var(--he-color-background));border-radius:24px}.earth-photo{position:absolute;z-index:1;transform-origin:top left;pointer-events:none;border-radius:50%;box-shadow:0 0 20px rgba(var(--he-color-accent-rgb),.24),0 15px 45px rgba(1,3,10,.38)}.globe-canvas{position:relative;z-index:2;width:100%;touch-action:none}.globe-tools{position:absolute;right:12px;top:calc(var(--he-status-bar, 0px) + 84px);bottom:auto;display:flex;gap:6px}.globe-tool{width:36px;height:36px;line-height:34px;padding:0;margin:0;background:var(--he-overlay, rgba(5,12,18,.84));color:var(--he-text, var(--he-color-text));border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);font-size:20px;backdrop-filter:blur(12px)}.reset{width:52px;font-size:12px}.globe-credit{position:absolute;bottom:16px;left:20px;font-size:10px;color:var(--he-muted, var(--he-color-muted))}.globe-render-notice{position:absolute;z-index:2;top:calc(var(--he-status-bar, 0px) + 76px);left:12px;right:12px;min-height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);background:rgba(5,12,18,.97);color:var(--he-text, var(--he-color-text));font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);backdrop-filter:blur(8px)}.globe-render-notice button{flex:none;margin:0;padding:0 10px;min-height:24px;height:24px;line-height:22px;border-radius:999px;background:var(--he-color-accent);color:var(--he-color-on-accent);font-size:11px}
+.globe-shell{position:relative;width:100%;overflow:hidden;background:var(--he-bg, var(--he-color-background));border-radius:24px}.earth-photo{position:absolute;z-index:1;transform-origin:top left;pointer-events:none;border-radius:50%;box-shadow:0 0 20px rgba(var(--he-color-accent-rgb),.24),0 15px 45px rgba(1,3,10,.38)}.globe-canvas{position:relative;z-index:2;width:100%;touch-action:none}.globe-tools{position:absolute;right:12px;top:calc(var(--he-status-bar, 0px) + 84px);bottom:auto;display:flex;gap:6px}.globe-tool{width:36px;height:36px;line-height:34px;padding:0;margin:0;background:var(--he-overlay, rgba(5,12,18,.84));color:var(--he-text, var(--he-color-text));border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);font-size:20px;backdrop-filter:blur(12px)}.reset{width:52px;font-size:12px}.globe-credit{position:absolute;bottom:16px;left:20px;font-size:11px;color:var(--he-muted, var(--he-color-muted))}.globe-render-notice{position:absolute;z-index:2;top:calc(var(--he-status-bar, 0px) + 76px);left:12px;right:12px;min-height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);background:rgba(5,12,18,.97);color:var(--he-text, var(--he-color-text));font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);backdrop-filter:blur(8px)}.globe-render-notice button{flex:none;margin:0;padding:0 10px;min-height:24px;height:24px;line-height:22px;border-radius:999px;background:var(--he-color-accent);color:var(--he-color-on-accent);font-size:11px}
 @media(max-width:900px){.globe-tools{top:calc(var(--he-status-bar, 0px) + 124px);right:12px;bottom:auto}.globe-credit{bottom:calc(var(--he-home-mobile-panel-height, 49vh) + 132px);left:14px;text-shadow:0 1px 4px rgba(0,0,0,.85)}}
 </style>

@@ -12,6 +12,14 @@
 - **测试**：pytest 由 22 项增至 25 项（新增自定义 LLM 加密/掩码/测试连接/Agent 生效/SSRF 校验/注销清理）；vue-tsc 0 错误；H5、微信小程序、Tauri 构建通过。
 - **文档**：全部升级为 v0.3 / v0.0.3，补充架构、边界、隐私、契约（Markdown + OpenAPI v0.3）、多端矩阵与 HANDOFF 线上证据。
 
+## v0.0.3 · v4 前端界面升级补完（2026-12-21，测试版）
+
+### 前端（不发版，版本号保持 v0.0.3）
+- 引入白名单组件库 `wot-design-uni@1.14.0`（MIT），`pages.json` 合并 easycom 规则，深色主题映射集中 `theme/wot-theme.ts`；新增 `components/ui/` 薄封装（PageShell/PageHeader/AppCard/AppButton/AppTag/AppNotice/AppChip/AppModal/AppSkeleton/AppEmpty/AppError/DataTable/ProgressBar 等）。
+- 8 页按 v4「深空徒步 · 野外仪表盘」重写：首页 3D 地球舞台 + 悬浮 HUD/Dock、规划三方案/检查单/应急卡/Agent、路线库筛选与详情、装备账本、足垫数据、行程复盘；补完账号与多端页（居中玻璃卡登录/注册/重置、验证码 60s 本地持久倒计时、`devCode` 仅 devMode 显示、设备管理与下线确认、多端矩阵、AI 模型配置掩码/测试/恢复默认、危险区折叠注销）。
+- 交互与健壮性：请求单飞与过期响应丢弃、条件修改提示、401 全局单次提示、剪贴板失败降级、模态焦点管理与 Esc/脏检查、页面状态单例保留；修复 trips 模板乱码、gear/trips 类型错误、AppTag `info` 映射导致的控制台报错，以及移动端导航/路线胶囊 flex 收缩导致文字竖排的问题。
+- 验证（本地无头 Chromium，8 页 × 4 视口 1440/1024/390/360）：零横向溢出、零 pageerror、零自身接口 4xx/5xx；账号注册→设备→LLM `http://` 拒绝→合法保存仅显示 `sk-…末4`→恢复默认→退出全流程通过；`vue-tsc` 0 错误、`pytest` 25 passed、H5 1.38MB / mp-weixin 1.22MB 构建完成（主包 <2MB）。
+
 ## v0.0.2（2026-12-21，测试版）
 
 ### 技术栈重构

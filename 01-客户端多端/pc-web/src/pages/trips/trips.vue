@@ -1,174 +1,343 @@
-<!-- 行程与报告页面（pages/trips/trips.vue）
-  职责：管理由规划页保存的行程；补充实际里程/爬升/耗时、足部舒适度与问题反馈，生成计划 vs 实际复盘报告；
-  支持删除行程。报告仅作个人复盘参考，不构成安全承诺或医疗建议。 -->
+<!-- 行程与复盘（pages/trips/trips.vue）
+  职责：v4 行程与复盘（I09）——PageHeader + 行程卡（标题/路线/日期/角色/状态，展开状态按 id 保留在 uiState）；
+  展开显示计划 vs 实际对比表（DataTable，语义色：优于计划=绿、低于计划=黄、显著偏差=橙，配「超出/不足」文字）
+  与后端 report 结论/建议/boundary；补充/编辑实际数据走 AppModal（<768 自动 sheet），PUT 单飞，成功用返回 trip
+  就地替换并重算报告；删除二次确认（取消 0 DELETE）；空态 CTA 去规划页。 -->
 <template>
-  <view class="app-page">
-    <view class="star-layer"></view>
-    <view class="page-body">
-      <AppNav active="trips" :version="version" />
+  <PageShell active="trips" :version="version">
+    <PageHeader eyebrow="TRIP REVIEW" title="行程与复盘" desc="管理由规划页保存的行程；回来后补充实际里程、爬升、耗时与体感反馈，系统按规则重新生成计划对比与改进建议。报告为个人复盘参考，不构成安全承诺或医疗建议。">
+      <template #actions>
+        <AppButton variant="primary" size="md" @click="goPlan">去规划新行程</AppButton>
+      </template>
+    </PageHeader>
 
-      <view class="hero">
-        <view class="hero-title">行程与出行复盘</view>
-        <view class="hero-desc">出发前在规划页“保存为行程”，回来后补充实际里程、爬升、耗时与足部/装备感受，系统自动对比计划与实际并给出下次改进建议。</view>
-      </view>
+    <AppSkeleton v-if="loading" variant="card" :loading="true" />
+    <AppError v-else-if="error && !items.length" :message="error" title="行程加载失败" @retry="load" />
+    <AppEmpty v-else-if="!items.length" title="还没有行程" desc="先在规划页生成方案并保存，回来补充实际数据即可生成复盘报告。" cta-text="去规划新行程" @cta="goPlan" />
 
-      <view v-if="error" class="notice danger">{{ error }}</view>
-
-      <view v-if="!trips.length" class="empty-box">
-        还没有保存的行程。请先到「规划」页生成方案并点击「保存为行程」。
-      </view>
-
-      <view v-else class="stack">
-        <view class="stack">
-          <view
-            v-for="trip in trips"
-            :key="trip.id"
-            class="list-card"
-            :class="{ selected: current && current.id === trip.id }"
-            @click="selectTrip(trip)"
-          >
-            <view class="row">
-              <text class="he-chip" :class="trip.status === 'completed' ? 'accent' : 'warn'">{{ trip.status === 'completed' ? '已完成' : '计划中' }}</text>
-              <text v-if="trip.role" class="he-chip">{{ trip.role }}</text>
-              <text class="tiny muted">{{ trip.date || '日期待定' }}</text>
+    <view v-else class="trip-grid">
+      <AppCard v-for="trip in items" :key="trip.id" class="trip-card" padding="sm">
+        <view class="trip-head" role="button" :aria-expanded="isExpanded(trip.id) ? 'true' : 'false'" @click="toggle(trip.id)">
+          <view class="trip-head-main">
+            <view class="chip-row">
+              <AppTag :tone="roleTone(trip.role)" :label="trip.role || '未标注角色'" />
+              <AppTag :tone="trip.status === 'completed' ? 'accent' : 'warn'" :label="trip.status === 'completed' ? '已完成' : '计划中'" />
             </view>
-            <view class="option-name">{{ trip.title }}</view>
-            <view class="tiny muted">计划：{{ trip.plan.distanceKm }} km · 爬升 {{ trip.plan.ascentM }} m · 约 {{ trip.plan.durationHours }} h · {{ trip.plan.difficulty }}</view>
+            <text class="trip-title">{{ trip.title }}</text>
+            <text class="trip-route">{{ trip.routeName || '未关联路线' }} · {{ trip.date || '日期待定' }}</text>
           </view>
+          <text class="expand-arrow" aria-hidden="true">{{ isExpanded(trip.id) ? '收起' : '展开' }}</text>
         </view>
 
-        <view v-if="current" class="he-card">
-          <view class="row-between">
-            <view class="section-title" style="margin-bottom: 0">{{ current.title }}</view>
-            <button class="he-btn danger small" @click="remove(current.id)">删除</button>
-          </view>
-          <view class="kv-row"><text class="kv-key">路线</text><text class="kv-val">{{ current.routeName || '—' }}</text></view>
-          <view class="kv-row"><text class="kv-key">计划</text><text class="kv-val">{{ current.plan.distanceKm }} km / 爬升 {{ current.plan.ascentM }} m / 约 {{ current.plan.durationHours }} h / {{ current.plan.difficulty }}</text></view>
-          <view class="kv-row"><text class="kv-key">出发日期</text><text class="kv-val">{{ current.date || '待定' }}</text></view>
+        <view v-if="isExpanded(trip.id)" class="trip-body">
+          <view v-if="trip.report" class="report-block">
+            <DataTable :columns="columns" :rows="rowsOf(trip)">
+              <template #cell="{ row, column, value }">
+                <text v-if="column.key === 'diff'" class="diff-text" :class="'tone-' + row.tone">{{ value }}</text>
+                <text v-else :class="{ mini: column.key !== 'metric' }">{{ value }}</text>
+              </template>
+            </DataTable>
 
-          <view class="section-title" style="margin-top: 12px">补充实际数据</view>
-          <view class="metric-grid three">
-            <view class="field" style="margin-top: 0"><text class="field-label">实际里程（km）</text><input v-model="edit.actualDistanceKm" class="he-input" type="digit" /></view>
-            <view class="field" style="margin-top: 0"><text class="field-label">实际爬升（m）</text><input v-model="edit.actualAscentM" class="he-input" type="digit" /></view>
-            <view class="field" style="margin-top: 0"><text class="field-label">实际耗时（h）</text><input v-model="edit.actualDurationHours" class="he-input" type="digit" /></view>
-          </view>
-          <view class="metric-grid two" style="margin-top: 8px">
-            <view class="field" style="margin-top: 0">
-              <text class="field-label">足部 / 装备舒适度（1–5）</text>
-              <view class="chip-row">
-                <view v-for="n in [1, 2, 3, 4, 5]" :key="n" class="option-chip" :class="{ on: edit.comfort === n }" @click="edit.comfort = n"><text>{{ n }} 分</text></view>
-              </view>
-            </view>
-            <view class="field" style="margin-top: 0">
-              <text class="field-label">本次问题或备注</text>
-              <input v-model="edit.issue" class="he-input" maxlength="200" placeholder="如：补给不足、鞋底打滑" />
+            <view class="report-box">
+              <text class="report-label">复盘结论</text>
+              <text v-for="line in trip.report.lines" :key="line" class="report-line">· {{ line }}</text>
+              <text v-if="trip.report.suggestions?.length" class="report-label" style="margin-top: 6px">下一步建议</text>
+              <text v-for="s in trip.report.suggestions" :key="s" class="suggest-line">· {{ s }}</text>
+              <text class="report-boundary">{{ trip.report.boundary }}</text>
             </view>
           </view>
-          <view class="row" style="margin-top: 10px">
-            <button class="he-btn" :disabled="busy" @click="save('completed')">{{ busy ? '保存中…' : '完成行程并生成复盘' }}</button>
-            <button class="he-btn ghost" :disabled="busy" @click="save('planned')">仅保存计划</button>
-            <text v-if="message" class="ok-text">{{ message }}</text>
-          </view>
+          <view v-else class="tiny muted">保存计划后尚未生成复盘报告，可先编辑实际数据。</view>
 
-          <view v-if="current.report" class="notice info" style="margin-top: 12px">
-            <view style="font-weight: 700; margin-bottom: 4px">出行复盘报告</view>
-            <view v-for="line in current.report.lines" :key="line" class="bullet-item">· {{ line }}</view>
-            <view style="margin-top: 6px; color: #dcf7bd; font-weight: 600">下次改进建议：</view>
-            <view v-for="item in current.report.suggestions" :key="item" class="bullet-item">· {{ item }}</view>
-            <view class="tiny muted" style="margin-top: 4px">{{ current.report.boundary }}</view>
+          <view class="trip-actions">
+            <AppButton variant="ghost" size="sm" @click.stop="openEdit(trip)">补充 / 编辑实际数据</AppButton>
+            <AppButton variant="danger" size="sm" @click.stop="remove(trip)">删除行程</AppButton>
           </view>
         </view>
-      </view>
-      <view style="height: 24px"></view>
+        <text v-else class="trip-hint">点击展开：计划 vs 实际对比与复盘建议</text>
+      </AppCard>
     </view>
-  </view>
+    <view v-if="error && items.length" class="inline-error">{{ error }}</view>
+
+    <AppModal
+      v-model="formOpen"
+      :title="'补充 / 编辑实际数据 · ' + (editing?.title || '')"
+      confirm-text="保存并重算复盘"
+      :confirm-loading="busy"
+      :dirty="formDirty"
+      :adaptive="true"
+      @confirm="submit"
+    >
+      <view class="form-grid">
+        <view class="field">
+          <text class="field-label">实际里程（km）</text>
+          <wd-input v-model="form.distanceKm" type="digit" placeholder="00" />
+          <text v-if="errors.distanceKm" class="field-error">{{ errors.distanceKm }}</text>
+        </view>
+        <view class="field">
+          <text class="field-label">实际累计爬升（m）</text>
+          <wd-input v-model="form.ascentM" type="digit" placeholder="0" />
+          <text v-if="errors.ascentM" class="field-error">{{ errors.ascentM }}</text>
+        </view>
+        <view class="field">
+          <text class="field-label">实际耗时（h）</text>
+          <wd-input v-model="form.durationHours" type="digit" placeholder="0" />
+          <text v-if="errors.durationHours" class="field-error">{{ errors.durationHours }}</text>
+        </view>
+        <view class="field">
+          <text class="field-label">足部舒适度（1–5）</text>
+          <wd-input v-model="form.comfort" type="digit" placeholder="如 4" />
+          <text v-if="errors.comfort" class="field-error">{{ errors.comfort }}</text>
+        </view>
+        <view class="field span-2">
+          <text class="field-label">天气与路况备注</text>
+          <wd-input v-model="form.weatherNote" placeholder="如：午后阵雨，山脊风大" :maxlength="120" clearable />
+        </view>
+        <view class="field span-2">
+          <text class="field-label">遇到的问题</text>
+          <wd-input v-model="form.issue" placeholder="如：鞋底打滑 / 水带不足 / 无" :maxlength="160" clearable />
+        </view>
+        <view class="field span-2">
+          <text class="field-label">本次亮点</text>
+          <wd-input v-model="form.highlight" placeholder="可选：值得记录的感受或发现" :maxlength="160" clearable />
+        </view>
+      </view>
+      <text v-if="formError" class="field-error">{{ formError }}</text>
+    </AppModal>
+  </PageShell>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
-import AppNav from '@/components/AppNav.vue';
+import PageShell from '@/components/ui/PageShell.vue';
+import PageHeader from '@/components/ui/PageHeader.vue';
+import AppCard from '@/components/ui/AppCard.vue';
+import AppButton from '@/components/ui/AppButton.vue';
+import AppTag from '@/components/ui/AppTag.vue';
+import AppModal from '@/components/ui/AppModal.vue';
+import AppSkeleton from '@/components/ui/AppSkeleton.vue';
+import AppError from '@/components/ui/AppError.vue';
+import AppEmpty from '@/components/ui/AppEmpty.vue';
+import DataTable from '@/components/ui/DataTable.vue';
 import { deleteTrip, getMeta, listTrips, updateTrip } from '@/api';
+import { showConfirm, showToast } from '@/components/ui/feedback';
+import { navigateSafe } from '@/services/nav';
+import { consumeDirty, markDirty } from '@/store/dirty';
+import { uiState } from '@/store/ui-state';
 import type { Trip } from '@/types';
 
 const version = ref('v0.0.3');
-const trips = ref<Trip[]>([]);
-const current = ref<Trip | null>(null);
+const items = ref<Trip[]>([]);
+const loading = ref(true);
 const error = ref('');
-const message = ref('');
+const loadedOnce = ref(false);
+const expanded = uiState.tripsExpanded;
+const formOpen = ref(false);
+const editing = ref<Trip | null>(null);
 const busy = ref(false);
-const edit = reactive({ actualDistanceKm: '', actualAscentM: '', actualDurationHours: '', comfort: 4, issue: '' });
+const formError = ref('');
+const errors = reactive<Record<string, string>>({});
+const form = reactive({ distanceKm: '', ascentM: '', durationHours: '', comfort: '', weatherNote: '', issue: '', highlight: '' });
+const snapshot = ref('');
+const formDirty = computed(() => JSON.stringify(form) !== snapshot.value);
 
-function selectTrip(trip: Trip | null) {
-  current.value = trip;
-  message.value = '';
-  if (!trip) return;
-  edit.actualDistanceKm = String(trip.actual?.distanceKm || trip.plan?.distanceKm || '');
-  edit.actualAscentM = String(trip.actual?.ascentM || trip.plan?.ascentM || '');
-  edit.actualDurationHours = String(trip.actual?.durationHours || trip.plan?.durationHours || '');
-  edit.comfort = Number(trip.feedback?.comfort) || 4;
-  edit.issue = trip.feedback?.issue || '';
+const columns = [
+  { key: 'metric', label: '指标' },
+  { key: 'plan', label: '计划', align: 'right' as const },
+  { key: 'actual', label: '实际', align: 'right' as const },
+  { key: 'diff', label: '差值', align: 'right' as const },
+];
+
+function roleTone(role: string): 'accent' | 'caution' | 'info' {
+  return role.includes('挑战') ? 'caution' : role.includes('保底') ? 'info' : 'accent';
+}
+function isExpanded(id: string): boolean {
+  return expanded.includes(id);
+}
+function toggle(id: string): void {
+  const index = expanded.indexOf(id);
+  if (index >= 0) expanded.splice(index, 1);
+  else expanded.push(id);
 }
 
-async function load(keepId?: string) {
-  try {
-    const result = await listTrips();
-    trips.value = result.items;
-    const target = result.items.find((item) => item.id === keepId) || result.items[0] || null;
-    selectTrip(target);
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : '行程加载失败';
+interface CompareRow { metric: string; plan: string; actual: string; diff: string; tone: 'ok' | 'warn' | 'caution' | 'neutral'; [key: string]: string }
+
+function rowsOf(trip: Trip): CompareRow[] {
+  const plan = trip.plan || ({} as Trip['plan']);
+  const actual = trip.actual || ({} as Trip['actual']);
+  const pDist = Number(plan.distanceKm) || 0;
+  const aDist = Number(actual.distanceKm) || 0;
+  const pAsc = Number(plan.ascentM) || 0;
+  const aAsc = Number(actual.ascentM) || 0;
+  const pDur = Number(plan.durationHours) || 0;
+  const aDur = Number(actual.durationHours) || 0;
+  const diffDist = aDist - pDist;
+  const diffAsc = aAsc - pAsc;
+  const diffDur = aDur - pDur;
+  const distTone = diffDist >= 0 ? 'ok' : diffDist >= -pDist * 0.1 ? 'warn' : 'caution';
+  const ascTone = diffAsc >= 0 ? 'ok' : diffAsc >= -pAsc * 0.1 ? 'warn' : 'caution';
+  const durTone = diffDur <= 0 ? 'ok' : diffDur <= pDur * 0.25 ? 'warn' : 'caution';
+  const sign = (n: number, digits = 1) => `${n > 0 ? '+' : ''}${n.toFixed(digits)}`;
+  return [
+    { metric: '里程（km）', plan: pDist.toFixed(1), actual: aDist ? aDist.toFixed(1) : '—', diff: diffDist >= 0 ? `${sign(diffDist)} 超出` : `${sign(diffDist)} 不足`, tone: distTone },
+    { metric: '累计爬升（m）', plan: String(pAsc), actual: aAsc ? String(aAsc) : '—', diff: diffAsc >= 0 ? `${diffAsc >= 0 ? '+' : ''}${diffAsc} 超出` : `${diffAsc} 不足`, tone: ascTone },
+    { metric: '耗时（h）', plan: pDur.toFixed(1), actual: aDur ? aDur.toFixed(1) : '—', diff: diffDur <= 0 ? `${sign(diffDur)} 节省` : `${sign(diffDur)} 超出`, tone: durTone },
+    { metric: '舒适度（1–5）', plan: '—', actual: trip.feedback?.comfort ? `${trip.feedback.comfort}/5` : '未填写', diff: '—', tone: 'neutral' },
+    { metric: '问题反馈', plan: '—', actual: trip.feedback?.issue || '无', diff: '—', tone: 'neutral' },
+  ];
+}
+
+function clearErrors(): void {
+  Object.keys(errors).forEach((k) => delete errors[k]);
+  formError.value = '';
+}
+function openEdit(trip: Trip): void {
+  editing.value = trip;
+  const actual = trip.actual || ({} as Trip['actual']);
+  Object.assign(form, {
+    distanceKm: actual.distanceKm !== undefined && actual.distanceKm !== null ? String(actual.distanceKm) : '',
+    ascentM: actual.ascentM !== undefined && actual.ascentM !== null ? String(actual.ascentM) : '',
+    durationHours: actual.durationHours !== undefined && actual.durationHours !== null ? String(actual.durationHours) : '',
+    comfort: trip.feedback?.comfort ? String(trip.feedback.comfort) : '',
+    weatherNote: actual.weatherNote || '',
+    issue: trip.feedback?.issue || '',
+    highlight: trip.feedback?.highlight || '',
+  });
+  snapshot.value = JSON.stringify(form);
+  clearErrors();
+  formOpen.value = true;
+}
+
+function validate(): boolean {
+  clearErrors();
+  let ok = true;
+  const checkNum = (key: 'distanceKm' | 'ascentM' | 'durationHours', label: string) => {
+    const raw = String(form[key] ?? '').trim();
+    if (raw === '') return;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) { errors[key] = `${label}需为不小于 0 的数字`; ok = false; }
+  };
+  checkNum('distanceKm', '实际里程');
+  checkNum('ascentM', '实际累计爬升');
+  checkNum('durationHours', '实际耗时');
+  const comfortRaw = String(form.comfort || '').trim();
+  if (comfortRaw !== '') {
+    const c = Number(comfortRaw);
+    if (!Number.isInteger(c) || c < 1 || c > 5) { errors.comfort = '舒适度需为 1–5 的整数'; ok = false; }
   }
+  return ok;
 }
 
-async function save(status: 'planned' | 'completed') {
-  const trip = current.value;
-  if (!trip) return;
+async function submit(): Promise<void> {
+  const trip = editing.value;
+  if (!trip || busy.value) return;
+  if (!validate()) return;
   busy.value = true;
-  error.value = '';
-  message.value = '';
   try {
-    const result = await updateTrip(trip.id, {
-      status,
-      actual: {
-        distanceKm: Number(edit.actualDistanceKm) || 0,
-        ascentM: Number(edit.actualAscentM) || 0,
-        durationHours: Number(edit.actualDurationHours) || 0,
-      },
-      feedback: { comfort: Number(edit.comfort) || 3, issue: edit.issue.trim() },
-    });
-    message.value = status === 'completed' ? '已保存实际数据并生成复盘报告。' : '已保存行程。';
-    await load(result.trip.id);
-    message.value = status === 'completed' ? '已保存实际数据并生成复盘报告。' : '已保存行程。';
+    const actual: Record<string, unknown> = {
+      distanceKm: Number(form.distanceKm) || 0,
+      ascentM: Number(form.ascentM) || 0,
+      durationHours: Number(form.durationHours) || 0,
+      weatherNote: form.weatherNote.trim(),
+    };
+    const feedback: Record<string, unknown> = {};
+    if (String(form.comfort).trim() !== '') feedback.comfort = Number(form.comfort);
+    if (form.issue.trim()) feedback.issue = form.issue.trim();
+    if (form.highlight.trim()) feedback.highlight = form.highlight.trim();
+    const res = await updateTrip(trip.id, { actual, feedback, status: trip.status === 'planned' && (actual.distanceKm || actual.durationHours) ? 'completed' : trip.status });
+    const index = items.value.findIndex((t) => t.id === trip.id);
+    if (index >= 0) items.value.splice(index, 1, res.trip);
+    formOpen.value = false;
+    markDirty('trips');
+    showToast('已更新复盘报告', 'success');
   } catch (err) {
-    error.value = err instanceof Error ? err.message : '保存失败';
+    formError.value = err instanceof Error ? err.message : '保存实际数据失败，请重试';
   } finally {
     busy.value = false;
   }
 }
 
-function remove(id: string) {
-  uni.showModal({
+async function remove(trip: Trip): Promise<void> {
+  const ok = await showConfirm({
     title: '删除行程',
-    content: '确定删除这条行程记录吗？',
-    success: async (res) => {
-      if (!res.confirm) return;
-      try {
-        await deleteTrip(id);
-        await load();
-      } catch (err) {
-        error.value = err instanceof Error ? err.message : '删除失败';
-      }
-    },
+    msg: `确定删除「${trip.title}」吗？行程与复盘报告将一并移除，且无法恢复。`,
+    confirmButtonText: '删除',
+    cancelButtonText: '取消',
   });
+  if (!ok) return;
+  try {
+    await deleteTrip(trip.id);
+    items.value = items.value.filter((t) => t.id !== trip.id);
+    const idx = expanded.indexOf(trip.id);
+    if (idx >= 0) expanded.splice(idx, 1);
+    markDirty('trips');
+    showToast('行程已删除', 'success');
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '删除行程失败';
+    showToast(error.value, 'error');
+  }
 }
 
-onMounted(async () => {
+function goPlan(): void {
+  navigateSafe('/pages/plan/plan');
+}
+
+async function load(): Promise<void> {
+  loading.value = true;
+  error.value = '';
   try {
-    const meta = await getMeta();
+    const [meta, res] = await Promise.all([getMeta(), listTrips()]);
     version.value = meta.version;
-  } catch { /* 保留默认版本 */ }
-  await load();
+    items.value = res.items || [];
+    loadedOnce.value = true;
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '行程加载失败';
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(() => { void load(); });
+onShow(() => {
+  if (!loadedOnce.value) void load();
+  else if (consumeDirty('trips')) void load();
 });
-onShow(() => { void load(current.value?.id); });
 </script>
+
+<style scoped>
+.trip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.trip-card { min-width: 0; }
+.trip-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; cursor: pointer; }
+.trip-head-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.trip-title { font-size: var(--he-fs-16); font-weight: 700; line-height: var(--he-leading-title); color: var(--he-color-text); word-break: break-word; }
+.trip-route { font-size: var(--he-fs-13); color: var(--he-color-muted); }
+.expand-arrow { font-size: var(--he-fs-12); color: var(--he-color-info); white-space: nowrap; min-height: 32px; display: flex; align-items: center; }
+.trip-hint { display: block; font-size: var(--he-fs-11); color: var(--he-color-muted); margin-top: 8px; }
+.trip-body { margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.07); padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.report-block { display: flex; flex-direction: column; gap: 8px; }
+.diff-text { font-family: var(--he-font-mono); font-variant-numeric: tabular-nums; font-size: var(--he-fs-12); font-weight: 600; }
+.diff-text.tone-ok { color: var(--he-color-accent); }
+.diff-text.tone-warn { color: var(--he-color-warning); }
+.diff-text.tone-caution { color: var(--he-color-caution); }
+.diff-text.tone-neutral, .mini { color: var(--he-color-muted); }
+.report-box { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(var(--he-color-info-rgb), 0.28); background: rgba(var(--he-color-info-rgb), 0.06); display: flex; flex-direction: column; gap: 3px; }
+.report-label { font-size: var(--he-fs-11); font-weight: 700; color: var(--he-color-info); letter-spacing: 0.02em; }
+.report-line { font-size: var(--he-fs-13); line-height: var(--he-leading-zh); color: var(--he-color-body-soft); }
+.suggest-line { font-size: var(--he-fs-13); line-height: var(--he-leading-zh); color: var(--he-color-accent); }
+.report-boundary { font-size: var(--he-fs-11); line-height: 1.55; color: var(--he-color-muted); margin-top: 4px; }
+.trip-actions { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.inline-error { margin-top: 10px; font-size: var(--he-fs-12); color: var(--he-color-danger); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field-label { font-size: var(--he-fs-12); color: var(--he-color-muted); }
+.span-2 { grid-column: span 2; }
+.field-error { font-size: var(--he-fs-12); color: var(--he-color-danger); display: block; margin-top: 2px; }
+@media (max-width: 959px) {
+  .trip-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .span-2 { grid-column: span 1; }
+}
+</style>
