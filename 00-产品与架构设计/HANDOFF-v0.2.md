@@ -49,12 +49,15 @@ cd /opt && rm -rf shanyezhitu.new && git clone --depth 1 https://github.com/hiki
 - [x] 无头 Chromium 截图验证：深空背景 + NASA Blue Marble 3D 地球 + 绿/黄/红路线锚点 + 品牌导航 + 底部路线面板；uni-ui 图标显示正常
 - [x] 本地 FastAPI 集成：`/api/health` 返回 `v0.0.2`；`/api/meta` 显示 `uni-app + Vue 3 + TypeScript + Vite` 与 `FastAPI + Pydantic + SQLite`、四端矩阵；注册（邮箱验证码）→ 登录 → 创建装备 → 设备列表（h5）→ Agent 规划/足垫工具链全部成功
 
-### 线上（部署后补充）
-- [ ] `curl -fsS https://shanyezhitu.nanyuai.top/api/health` 返回 `version: v0.0.2`
-- [ ] 首页与静态资源 200，标题「山野智途 · 3D 地球路线规划」，3D 地球与锚点渲染
-- [ ] `/api/meta` 含 platforms / auth / agent（smtpConfigured、devMode 状态）
-- [ ] 邮箱验证码注册/登录链路在线上可用（演示模式 devCode；配置 SMTP 后真实发信）
-- [ ] `/api/agent/chat` 返回 `rule-agent`（未配 LLM 密钥）或对应 SDK 模式
+### 线上（2026-12-21 实测）
+- [x] `GET https://shanyezhitu.nanyuai.top/api/health` → `{"status":"ok","name":"山野智途","version":"v0.0.2","stage":"test",...}`
+- [x] 首页 `https://shanyezhitu.nanyuai.top/` 返回 200，`<title>山野智途 · 3D 地球路线规划</title>`，JS 资源 `/assets/index-*.js` 返回 200
+- [x] `/api/meta` → technology `uni-app + Vue 3 + TypeScript + Vite` / `FastAPI + Pydantic + SQLite`；platforms `h5/desktop/app/mp-weixin`；auth `emailVerification=true, smtpConfigured=false, devMode=true`；agent `dashscopeConfigured=false, openaiConfigured=false, sdk=[dashscope-sdk,openai-sdk]`
+- [x] 线上账号链路（演示模式 devCode）：`verification-code` 200 → `register` 201（返回 token/user）→ 创建装备 201（健康等级「建议更换」）→ `/api/account/devices` 200（h5 当前设备）
+- [x] 线上 Agent：`POST /api/agent/chat`（嵩山/新手/朋友）→ `mode=rule-agent`，trace 含 parse_brief/search_routes/build_plan/fetch_weather/gear_advice/build_checklist/llm_summarize
+- [x] 线上规划：`POST /api/plan`（徒步登山/8h/进阶/朋友）→ 3 套方案（稳妥香山 100、挑战麦理浩径 94、保底莫干山 91），Open-Meteo 实时天气 `available=true`
+
+> 说明：SMTP 尚未配置，账号邮箱验证走演示模式 `devCode`；配置 `SMTP_HOST/...` 并设 `AUTH_DEV_MODE=0` 后即真实发信。LLM 密钥未配置，Agent 使用规则模式；配置 `DASHSCOPE_API_KEY` 或 `LLM_API_KEY` 即启用官方 SDK 摘要。首次 HTTPS 访问若遇短时代理/TLS 报错，重试即可（Caddy 证书与校园网络代理抖动）。
 
 ## 5. 已知限制与待办
 
