@@ -13,6 +13,7 @@ dist/
 # 环境变量与密钥（严禁入库）
 .env
 .env.*
+!10-部署上架/.env.example
 *.pem
 *.key
 *.p12
