@@ -20,7 +20,7 @@
 ## 交互与平台适配
 
 - **请求方法**：微信小程序 `wx.request` 不支持 PATCH → 更新接口统一 `PUT`，FastAPI 同时兼容 `PATCH`。
-- **API 基址**：`src/api/http.ts` 在 H5 同源页面使用相对路径；Tauri 桌面端（`tauri://localhost` / `http://tauri.localhost`）、App 与微信小程序默认访问 `https://shanyezhitu.nanyuai.top`，可用 `VITE_API_BASE` 覆盖；请求超时 60 秒以覆盖 DSH 摘要耗时。
+- **API 基址**：`src/api/http.ts` 在 H5 同源页面使用相对路径；Tauri 桌面端（`tauri://localhost` / `http://tauri.localhost`）、App 与微信小程序默认访问 `https://shanyezhitu.nanyuai.top`，可用 `VITE_API_BASE` 覆盖；请求超时 90 秒以覆盖 DSH/自定义模型推理耗时。
 - **3D 地球**：`ExploreGlobe.vue` 在 H5 用原生 Canvas2D 绘制锚点（延迟到 nextTick 后），App/小程序使用 uni Canvas 旧接口；小程序分辨率 256px，其余按设备自适应 512–1024px。
 - **桌面端**：`01-客户端多端/desktop/` Tauri 2 包裹 `pc-web/dist/build/h5`，窗口标题「山野智途 · 3D 地球路线规划」，identifier `top.nanyuai.shanyezhitu`；CORS 放行 Tauri 两个源。
 - **微信小程序**：`manifest.json` 正式 AppID 为 `wx73248e013d48b534`（沿用徒步地球）；上线前需在微信公众平台配置 request 合法域名与隐私协议。

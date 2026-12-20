@@ -25,7 +25,7 @@
 
 ## 请求层与多端适配
 
-- `src/api/http.ts`：H5 同源使用相对路径；Tauri（`tauri://localhost` / `http://tauri.localhost`）、App、微信小程序默认请求 `https://shanyezhitu.nanyuai.top`，可用 `VITE_API_BASE` 覆盖；超时 60 秒；写接口使用 `PUT`（后端兼容 `PATCH`）。
+- `src/api/http.ts`：H5 同源使用相对路径；Tauri（`tauri://localhost` / `http://tauri.localhost`）、App、微信小程序默认请求 `https://shanyezhitu.nanyuai.top`，可用 `VITE_API_BASE` 覆盖；超时 90 秒；写接口使用 `PUT`（后端兼容 `PATCH`）。
 - 3D 地球：`src/components/globe/` 复用 `ExploreGlobe.vue`、`earth-texture-renderer.ts`、`earth-texture.json`、`globe-projection.ts`、`globe-input.ts`；`src/services/globe-control.ts`；H5 锚点用原生 Canvas2D 在 `nextTick` 后绘制。
 - 色板：`shared/design/palette.{json,css}` → `src/theme/palette.ts`。
 

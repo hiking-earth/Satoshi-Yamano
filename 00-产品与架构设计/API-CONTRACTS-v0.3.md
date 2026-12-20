@@ -107,7 +107,7 @@
 
 - `mode` 优先级：
   1. `custom-openai-sdk`：登录用户在账号页配置的自定义 OpenAI 兼容模型（`/api/account/llm`）；失败直接回退 `rule-agent`，不改用平台密钥；
-  2. `dsh-sdk`：平台默认 **DeepSeek Harness Python SDK**（`DEEPSEEK_API_KEY`，默认模型 `deepseek-flash`，`DSH_DISABLED=0` 且 `DSH_BIN` 可用；禁用全部工具）；
+  2. `dsh-sdk`：平台默认 **DeepSeek Harness Python SDK**（`DEEPSEEK_API_KEY`，默认模型 `deepseek-flash`、`reasoning_effort=low`、`max_tokens=1536`，`DSH_DISABLED=0` 且 `DSH_BIN` 可用；禁用全部工具）；
   3. `dashscope-sdk`（`DASHSCOPE_API_KEY`，默认 `qwen-plus`）；
   4. `openai-sdk`（`LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL` 环境变量兜底）；
   5. `rule-agent`（离线规则工具）。

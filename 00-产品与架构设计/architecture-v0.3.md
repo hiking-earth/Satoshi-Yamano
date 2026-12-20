@@ -105,7 +105,7 @@
 
 - **适配层**：`backend/app/services/dsh_runtime.py` 使用独立 `DSH_HOME`（`DATA_DIR/dsh-home`）与临时空工作区，启动 `dsh --profile sdk-minimal --patch app/dsh_patch.yml`；`dsh_patch.yml` 禁用 `persistent-bash / persistent-pwsh / tool-fs / terminal-* / subprocess / pty / jobs / mcp-resources`，DSH 只接收拼好的规则摘要提示词，无工具调用能力。
 - **密钥隔离**：vendored `deepseek_harness/client.py` 改为只继承 PATH/HOME/TMPDIR/代理等最小环境变量，再注入 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DSH_HOME`，不向 DSH 子进程传递 SMTP/JWT 等后端密钥；DSH 子进程仍使用 Node 22 运行（`@deepseek-ai/dsh` 需 Node 22/24）。
-- **并发与超时**：后端线程信号量并发上限 2，异步 `wait_for` 超时 `DSH_TIMEOUT_SECONDS=40`；前端 `uni.request` 超时 60 秒；失败/超时在 `trace.llm_summarize` 标注并回退规则 Agent。
+- **并发与超时**：后端线程信号量并发上限 2，异步 `wait_for` 超时 `DSH_TIMEOUT_SECONDS=45`；DSH 摘要使用 `reasoning_effort=low` + `max_tokens=1536`（避免推理模型把输出预算耗在 reasoning 上导致 max-tokens）；自定义 OpenAI 模型使用 `max_tokens=1024`、超时 30 秒；前端 `uni.request` 超时 90 秒；失败/超时在 `trace.llm_summarize` 标注并回退规则 Agent。
 - **运行时体积**：Docker 构建阶段 `npm install @deepseek-ai/dsh@0.3.0-rc.4` 约 930MB，镜像包含 Node 二进制 + `/opt/dsh`；服务器配置 2GB swap 保障构建。
 
 ### 8.2 用户自定义 OpenAI 兼容模型

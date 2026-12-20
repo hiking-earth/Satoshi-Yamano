@@ -51,7 +51,7 @@ npm run build:desktop      # Tauri 2：构建 H5 → 编译 .app / .dmg（macOS�
 ```bash
 export DEEPSEEK_API_KEY=sk-xxx        # DeepSeek 官方 key
 export DSH_BIN=/path/to/dsh           # 可选：dsh 可执行文件；项目内 npm install @deepseek-ai/dsh 后包装脚本
-export DSH_MODEL=deepseek-flash       # 默认 deepseek-flash
+export DSH_MODEL=deepseek-flash       # 默认 deepseek-flash（reasoning_effort=low，max_tokens=1536）
 ```
 
 生产运行（同源托管 H5 + API）：见 [`10-部署上架/README.md`](10-部署上架/README.md)，敏感值写入服务器 `10-部署上架/.env`（不入库）。
@@ -78,7 +78,7 @@ export DSH_MODEL=deepseek-flash       # 默认 deepseek-flash
 ## 环境变量（不入库）
 
 - **账号发信**：`SMTP_HOST=smtpdm.aliyun.com`、`SMTP_PORT=465`、`SMTP_USER=verify@mail.nanyuai.top`、`SMTP_PASSWORD=***`、`SMTP_FROM="山野智途 <verify@mail.nanyuai.top>"`、`AUTH_DEV_MODE=0`。
-- **Agent 默认模型**：`DEEPSEEK_API_KEY=***`、`DEEPSEEK_BASE_URL=`（默认官方 Anthropic 兼容入口）、`DSH_BIN=/opt/dsh/dsh`、`DSH_HOME=/app/data/dsh-home`、`DSH_MODEL=deepseek-flash`、`DSH_PROFILE=sdk-minimal`、`DSH_TIMEOUT_SECONDS=40`。
+- **Agent 默认模型**：`DEEPSEEK_API_KEY=***`、`DEEPSEEK_BASE_URL=`（默认官方 Anthropic 兼容入口）、`DSH_BIN=/opt/dsh/dsh`、`DSH_HOME=/app/data/dsh-home`、`DSH_MODEL=deepseek-flash`、`DSH_REASONING_EFFORT=low`、`DSH_PROFILE=sdk-minimal`、`DSH_TIMEOUT_SECONDS=45`。
 - **可选兜底**：`DASHSCOPE_API_KEY`（通义千问）或 `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`（OpenAI 兼容）。
 - **用户自定义模型**：不落环境变量，登录用户在账号页配置并加密存入 SQLite；`LLM_ALLOW_PRIVATE_BASE_URL=0` 禁止内网/本机地址。
 

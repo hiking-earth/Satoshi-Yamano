@@ -10,7 +10,7 @@
 | 域名 | `https://shanyezhitu.nanyuai.top`（Caddy 自动 Let's Encrypt HTTPS） |
 | 运行时 | Docker Compose：`app`（三阶段：Node 构建 H5 → Node 安装 DSH CLI → Python 3.12 运行 FastAPI + `/opt/dsh` + H5 托管）+ `caddy:2-alpine` |
 | 邮件 | 阿里云邮件推送 DirectMail：`mail.nanyuai.top`（已验证）、`verify@mail.nanyuai.top`、`smtpdm.aliyun.com:465` SSL、`AUTH_DEV_MODE=0` |
-| Agent | `DEEPSEEK_API_KEY`（`.env`）、`DSH_BIN=/opt/dsh/dsh`、`DSH_HOME=/app/data/dsh-home`、`DSH_MODEL=deepseek-flash`、`DSH_PROFILE=sdk-minimal` |
+| Agent | `DEEPSEEK_API_KEY`（`.env`）、`DSH_BIN=/opt/dsh/dsh`、`DSH_HOME=/app/data/dsh-home`、`DSH_MODEL=deepseek-flash`、`DSH_REASONING_EFFORT=low`、`DSH_PROFILE=sdk-minimal`、`DSH_TIMEOUT_SECONDS=45` |
 | 安全组 | 入方向 TCP 80 / 443 / 22、ICMP 放行 |
 | 已移除 | 阿里云邮件推送域名 `mail.yipu.nanyuai.top` 及其发信地址、DNS MX/SPF/DKIM/DMARC 记录 |
 

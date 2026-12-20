@@ -7,8 +7,8 @@
 
 ### LLM 摘要层优先级
 
-1. **用户自定义 OpenAI 兼容模型**（`mode=custom-openai-sdk`）：账号页配置 `baseUrl` + `apiKey` + `model`，`openai` SDK 调用；失败直接回退规则 Agent，不改用平台密钥。
-2. **DeepSeek Harness Python SDK**（`mode=dsh-sdk`）：`app/services/dsh_runtime.py` + `app/vendor/deepseek_harness`（上游 `python/sdk` 提交 `9e7a0955`）+ `@deepseek-ai/dsh@0.3.0-rc.4` 运行时；`--profile sdk-minimal --patch app/dsh_patch.yml` 禁用全部工具；独立 `DSH_HOME` 与临时空工作区；`DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` 通过最小环境变量注入；缓存/并发/超时（默认 40s）保护，失败回退。
+1. **用户自定义 OpenAI 兼容模型**（`mode=custom-openai-sdk`）：账号页配置 `baseUrl` + `apiKey` + `model`，`openai` SDK 调用（`max_tokens=1024`、超时 30s）；失败直接回退规则 Agent，不改用平台密钥。
+2. **DeepSeek Harness Python SDK**（`mode=dsh-sdk`）：`app/services/dsh_runtime.py` + `app/vendor/deepseek_harness`（上游 `python/sdk` 提交 `9e7a0955`）+ `@deepseek-ai/dsh@0.3.0-rc.4` 运行时；`--profile sdk-minimal --patch app/dsh_patch.yml` 禁用全部工具；独立 `DSH_HOME` 与临时空工作区；`DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` 通过最小环境变量注入；`reasoning_effort=low`、`max_tokens=1536`、超时 45s、并发上限 2；失败回退。
 3. **DashScope SDK / OpenAI 环境变量**兜底（`dashscope-sdk` / `openai-sdk`）。
 4. **规则 Agent**（`mode=rule-agent`）：离线可用，永远兜底。
 

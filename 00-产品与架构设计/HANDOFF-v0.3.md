@@ -1,79 +1,75 @@
-# 交接文档（HANDOFF）· v0.2
+# 交接文档（HANDOFF）· v0.3
 
-> 软件版本：`v0.0.2`（测试版）｜文档版本：`v0.2`｜日期：2026-12-21
+> 软件版本：`v0.0.3`（测试版）｜文档版本：`v0.3`｜日期：2026-12-21
 
-## 1. 本次交付（技术栈重构）
+## 1. 本次交付（v0.0.3）
 
-- **前端**：`01-客户端多端/pc-web/` 迁移到 **uni-app + Vue 3 + TypeScript + Vite + uni-ui**；一套代码面向 H5 / 桌面端 / App / 微信小程序；构建验证：H5 与微信小程序均通过，vue-tsc 0 错误。
-- **3D 地球**：复用旧版徒步地球 `ExploreGlobe.vue` + `earth-texture-renderer.ts` + `globe-projection.ts` + `globe-input.ts` + `earth-texture.json` + 色板；深空 + NASA Blue Marble 球体 + 路线锚点；H5 锚点用原生 Canvas2D（nextTick 后绘制）并修复层级显示。
-- **后端**：`03-业务服务集群/backend/` 迁移到 **FastAPI + Pydantic v2 + SQLite**；Cloudflare Workers / CloudBase 业务全部移除并迁移到阿里云香港服务器；接口 camelCase 兼容、Pydantic 校验、统一错误格式、安全头中间件、CORS。
-- **账号与邮箱验证**：验证码（注册/登录/重置）、scrypt 密码、JWT（PyJWT）、多端设备管理、退出、重置密码、资料修改、注销；SMTP 通过环境变量配置，未配置时 `AUTH_DEV_MODE=1` 返回 `devCode` 供演示；生产配置 SMTP 后设 `AUTH_DEV_MODE=0`。
-- **Agent + SDK**：规则工具编排（意图路由 → 工具 → 确定性草稿），可选 `dashscope` SDK / `openai` SDK 摘要；SDK 失败自动回退；`/api/agent/chat` 返回 `trace`。
-- **多端功能分类**：`/api/meta.platforms` 与「账号与多端」页展示四端功能矩阵；`X-Client-Platform` 写入会话。
-- **文档 v0.2**：PRD、架构、边界、版本规范、接口契约（Markdown + OpenAPI v0.2）、多端矩阵、隐私、CHANGELOG、HANDOFF；旧目录框架与历史 docs/handover 全部保留。
-- **版本**：统一 `v0.0.2`（`VERSION`、根/前端 package.json、manifest.json、`/api/health`、`/api/meta`、页面顶栏）。
+- **DSH SDK Agent**：`03-业务服务集群/backend/app/services/dsh_runtime.py` 把 DeepSeek Harness Python SDK 官方源码适配副本（`app/vendor/deepseek_harness`，提交 `9e7a0955`，MIT）接入 Agent 摘要层；运行时为 `@deepseek-ai/dsh@0.3.0-rc.4`（Node 22，`--profile sdk-minimal --patch app/dsh_patch.yml`）。
+  - `dsh_patch.yml` 禁用 `persistent-bash / persistent-pwsh / tool-fs / terminal-bash / terminal-pwsh / subprocess / pty / jobs / mcp-resources`，DSH 无任何工具调用能力。
+  - vendored `client.py` 子进程仅继承最小安全环境变量（PATH/HOME/TMPDIR/代理等），再注入 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DSH_HOME`，不泄露 SMTP/JWT 等后端密钥。
+  - 参数：`model=deepseek-flash`、`reasoning_effort=low`、`max_tokens=1536`、`DSH_TIMEOUT_SECONDS=45`、线程信号量并发 2；失败/超时回退规则 Agent 并在 `trace.llm_summarize` 说明原因。
+- **用户自定义 OpenAI 兼容 LLM**：账号级配置（`GET/PUT/PATCH/DELETE /api/account/llm`、`POST /api/account/llm/test`）；Fernet 加密（密钥由 JWT secret 派生）存 `user_llm_configs`，仅返回 `sk-…末4位`；`validate_base_url` 强制 HTTPS 公网并阻止 localhost/内网/元数据地址（`LLM_ALLOW_PRIVATE_BASE_URL=0`）；`openai` SDK 调用（`max_tokens=1024`、超时 30s）；自定义配置优先于平台默认，失败直接回退规则 Agent 不改用平台密钥。前端「账号与多端」页新增配置卡片（保存 / 测试连接 / 恢复默认）。
+- **真实邮箱验证码**：阿里云邮件推送 DirectMail，域名 `mail.nanyuai.top`（已验证），发信地址 `verify@mail.nanyuai.top`，SMTP `smtpdm.aliyun.com:465` SSL；`SMTP_PASSWORD` 已通过 API `ModifyMailAddress` 重置并写入服务器 `.env`；线上 `AUTH_DEV_MODE=0`、`smtpConfigured=true`、`devMode=false`，真实验证码发信。
+- **删除 yipu 发信**：使用 DNS 账号 key（`LTAI5t8K…`，具备 DirectMail 权限）删除 `mail.yipu.nanyuai.top` 域名（id 595563）、发信地址 `noreply@mail.yipu.nanyuai.top`（id 551406）以及 DNS 残留记录（`mail.yipu` MX/SPF TXT、`_dmarc.mail.yipu` TXT、`aliyun-cn-hangzhou._domainkey.mail.yipu` TXT）；保留 `mail.nanyuai.top`。
+- **Tauri 2 桌面端**：`01-客户端多端/desktop/`（Cargo/Tauri/图标/能力清单/README）；加载 `pc-web/dist/build/h5`；Tauri 源自动指向线上 API；本机构建 `山野智途.app`（4.73 MiB）与 `山野智途_0.0.3_aarch64.dmg`（2.5MB，CRC 校验 VALID）。
+- **微信小程序**：`manifest.json` 正式 AppID 为 `wx73248e013d48b534`（沿用旧版徒步地球），`npm run build:mp-weixin` 产物 `project.config.json` 已核对为该 AppID。
+- **部署**：Dockerfile 三阶段（web-build Node 构建 H5 → dsh-deps Node 安装 DSH CLI → Python 3.12 运行 FastAPI + `/opt/dsh` + H5）；compose 使用 `.env` 注入 SMTP 与 DeepSeek 密钥，挂载 `./data:/app/data`（含 `dsh-home`）；服务器增加 2GB swap（`/etc/fstab` 持久化）。
+- **版本与文档**：统一 `v0.0.3`（`VERSION`、根/前端 `package.json`、`manifest.json`、桌面 `package.json`/`Cargo.toml`/`tauri.conf.json`、`/api/health`、`/api/meta`、页面顶栏）；文档 v0.3（PRD/架构/边界/版本/接口契约/OpenAPI v0.3/多端矩阵/隐私/CHANGELOG/各层 README）。
 
 ## 2. 环境与访问（不含任何密钥）
 
 | 项 | 值 |
 | --- | --- |
-| 仓库 | `https://github.com/hiking-earth/Satoshi-Yamano`（仅 `main`） |
-| 服务器 | 阿里云香港 ECS `i-j6c4tjbs3135xvk28jmt`，Ubuntu 22.04，`47.238.214.62` |
-| 部署目录 | `/opt/shanyezhitu`（`git clone` 或 `deploy.sh` 上传；数据卷 `10-部署上架/data` 保留 SQLite） |
-| 域名 | `https://shanyezhitu.nanyuai.top`（云解析 A 记录 `shanyezhitu` → 47.238.214.62） |
-| 运行时 | Docker Compose：`app`（多阶段：Node 构建 H5 + Python FastAPI 运行）+ `caddy`（自动 HTTPS） |
-| 数据库 | `/opt/shanyezhitu/10-部署上架/data/shanyezhitu.db`（SQLite WAL）；JWT 密钥未显式配置时持久化在同目录 `.jwt_secret` |
-| 环境变量 | `SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASSWORD/SMTP_FROM/AUTH_DEV_MODE`、`DASHSCOPE_API_KEY/DASHSCOPE_MODEL`、`LLM_API_KEY/LLM_BASE_URL/LLM_MODEL`、`JWT_SECRET`（均在 compose 中注释，密钥不入库） |
+| 仓库 | `https://github.com/hiking-earth/Satoshi-Yamano`（仅 `main`，最新 `v0.0.3` 代码提交 `f61568a`） |
+| 服务器 | 阿里云香港 ECS `i-j6c4tjbs3135xvk28jmt`，Ubuntu 22.04，2C2G + 2GB swap，`47.238.214.62` |
+| 部署目录 | `/opt/shanyezhitu`；数据 `/opt/shanyezhitu/10-部署上架/data`（SQLite、`.jwt_secret`、`dsh-home`、`dsh-workspaces`） |
+| 密钥 | `/opt/shanyezhitu/10-部署上架/.env`（chmod 600，不入库；含 `SMTP_PASSWORD`、`DEEPSEEK_API_KEY`） |
+| 域名 | `https://shanyezhitu.nanyuai.top`（云解析 A `shanyezhitu` → 47.238.214.62，Caddy 自动 HTTPS） |
+| 邮件 | `mail.nanyuai.top`、`verify@mail.nanyuai.top`、`smtpdm.aliyun.com:465`、`AUTH_DEV_MODE=0`；`mail.yipu.nanyuai.top` 已删除 |
+| Agent | `DEEPSEEK_API_KEY`（.env）、`DSH_BIN=/opt/dsh/dsh`、`DSH_HOME=/app/data/dsh-home`、`DSH_MODEL=deepseek-flash`、`DSH_REASONING_EFFORT=low`、`DSH_PROFILE=sdk-minimal`、`DSH_TIMEOUT_SECONDS=45` |
+| 运行时 | Docker Compose：`app`（`10--app` 镜像约 1GB 级，含 Node+DSH+Python)+`caddy:2-alpine` |
 
 ## 3. 部署 / 更新
 
-```bash
-# 方式 A：本地脚本（SSH 可达服务器）
-bash 10-部署上架/deploy.sh
+- 服务器 `.env` 位置：`/opt/shanyezhitu/10-部署上架/.env`（参考仓库 `10-部署上架/.env.example`）。
+- 更新流程：推送 GitHub `main` → 在服务器备份 `data/` → 拉取新代码并替换目录 → 恢复 `data/` 与 `.env` → `docker compose -f 10-部署上架/docker-compose.yml up -d --build`（本次通过云助手后台脚本 `/opt/deploy-v003.sh` 完成，缓存命中时约 35 秒）。
+- 首次/依赖变更构建：DSH CLI `npm install` 约 109 秒（667 packages）；复制 `/opt/dsh` 约 42 秒；需要 2GB swap。
 
-# 方式 B：云助手 / 服务器本机（从 GitHub main 拉取并多阶段重建）
-cd /opt && rm -rf shanyezhitu.new && git clone --depth 1 https://github.com/hiking-earth/Satoshi-Yamano.git shanyezhitu.new \
-  && (test -d shanyezhitu/10-部署上架/data && rm -rf /opt/syz-data-backup && cp -a shanyezhitu/10-部署上架/data /opt/syz-data-backup || true) \
-  && (test -d shanyezhitu && mv shanyezhitu "shanyezhitu.old.$(date +%s)" || true) \
-  && mv shanyezhitu.new shanyezhitu \
-  && (test -d /opt/syz-data-backup && mkdir -p shanyezhitu/10-部署上架 && cp -a /opt/syz-data-backup shanyezhitu/10-部署上架/data || true) \
-  && cd shanyezhitu && docker compose -f 10-部署上架/docker-compose.yml up -d --build
-```
+## 4. 验证证据（2026-12-21）
 
-## 4. 验证证据
+### 本地
+- [x] `npm run check`：`vue-tsc --noEmit` 0 错误 + 后端 `pytest` **25 passed**（规划/装备/足垫/账本/账号验证码/多端设备/接口/Agent 22 项 + 自定义 LLM 加密/掩码/测试连接/Agent 生效/SSRF/注销清理 3 项）。
+- [x] `npm run build:web` 成功；`npm run build:mp-weixin` 成功，`dist/build/mp-weixin/project.config.json` 的 `appid` 为 `wx73248e013d48b534`；H5 `pages-account-account.*.js` 包含「AI 模型配置」。
+- [x] 本地真实 DSH SDK 集成（`DSH_BIN` + DeepSeek key）：`/api/agent/chat` 返回 `mode=dsh-sdk`、`model=deepseek-flash`，trace 含规则工具与 `llm_summarize`；DSH 补丁测试中「请执行 ls /」返回「无工具模式」且 tool 事件为 0。
+- [x] 本地伪 OpenAI 服务 pytest 验证自定义模型：保存加密、掩码、`llm/test`、`/api/agent/chat` 与 `/api/plan` 返回 `custom-openai-sdk`。
+- [x] Tauri 2 构建：`src-tauri` release 编译通过（1m03s），`山野智途.app` 4.73 MiB；`tsconfig/tauri.conf.json` 版本 0.0.3；dmg 2.5MB `hdiutil verify` 校验 VALID（Tauri 自带 dmg 脚本受本机 grep 兼容问题影响，手动 `hdiutil create` 生成）。
 
-### 本地（2026-12-21）
-- [x] 后端 `pytest`：22 passed（规划/装备/足垫/账本/账号验证码/多端设备/注销/接口/Agent）
-- [x] 前端 `vue-tsc --noEmit`：0 错误
-- [x] `uni build`（H5）成功，产物 `01-客户端多端/pc-web/dist/build/h5`（1.1MB）；`uni build -p mp-weixin` 成功（996KB）
-- [x] 无头 Chromium 截图验证：深空背景 + NASA Blue Marble 3D 地球 + 绿/黄/红路线锚点 + 品牌导航 + 底部路线面板；uni-ui 图标显示正常
-- [x] 本地 FastAPI 集成：`/api/health` 返回 `v0.0.2`；`/api/meta` 显示 `uni-app + Vue 3 + TypeScript + Vite` 与 `FastAPI + Pydantic + SQLite`、四端矩阵；注册（邮箱验证码）→ 登录 → 创建装备 → 设备列表（h5）→ Agent 规划/足垫工具链全部成功
-
-### 线上（2026-12-21 实测）
-- [x] `GET https://shanyezhitu.nanyuai.top/api/health` → `{"status":"ok","name":"山野智途","version":"v0.0.2","stage":"test",...}`
-- [x] 首页 `https://shanyezhitu.nanyuai.top/` 返回 200，`<title>山野智途 · 3D 地球路线规划</title>`，JS 资源 `/assets/index-*.js` 返回 200
-- [x] `/api/meta` → technology `uni-app + Vue 3 + TypeScript + Vite` / `FastAPI + Pydantic + SQLite`；platforms `h5/desktop/app/mp-weixin`；auth `emailVerification=true, smtpConfigured=false, devMode=true`；agent `dashscopeConfigured=false, openaiConfigured=false, sdk=[dashscope-sdk,openai-sdk]`
-- [x] 线上账号链路（演示模式 devCode）：`verification-code` 200 → `register` 201（返回 token/user）→ 创建装备 201（健康等级「建议更换」）→ `/api/account/devices` 200（h5 当前设备）
-- [x] 线上 Agent：`POST /api/agent/chat`（嵩山/新手/朋友）→ `mode=rule-agent`，trace 含 parse_brief/search_routes/build_plan/fetch_weather/gear_advice/build_checklist/llm_summarize
-- [x] 线上规划：`POST /api/plan`（徒步登山/8h/进阶/朋友）→ 3 套方案（稳妥香山 100、挑战麦理浩径 94、保底莫干山 91），Open-Meteo 实时天气 `available=true`
-
-> 说明：SMTP 尚未配置，账号邮箱验证走演示模式 `devCode`；配置 `SMTP_HOST/...` 并设 `AUTH_DEV_MODE=0` 后即真实发信。LLM 密钥未配置，Agent 使用规则模式；配置 `DASHSCOPE_API_KEY` 或 `LLM_API_KEY` 即启用官方 SDK 摘要。首次 HTTPS 访问若遇短时代理/TLS 报错，重试即可（Caddy 证书与校园网络代理抖动）。
+### 线上（https://shanyezhitu.nanyuai.top，实测）
+- [x] `/api/health` → `{"status":"ok","name":"山野智途","version":"v0.0.3","stage":"test"}`；首页 200，`<title>山野智途 · 3D 地球路线规划</title>`，主 JS `/assets/index-*.js` 200（约 235KB）。
+- [x] `/api/meta` → technology 含 `agent: DeepSeek Harness (DSH) Python SDK`、`desktop: Tauri 2`；`auth: {emailVerification:true, smtpConfigured:true, devMode:false}`；`agent: {engine: DeepSeek Harness Python SDK, sdkVersion: 0.3.0-rc.4, enabled:true, available:true, model: deepseek-flash, reasoningEffort: low, profile: sdk-minimal, deepseekConfigured:true, customLlm:true, sdk:[dsh-sdk, custom-openai-sdk, dashscope-sdk, openai-sdk]}`。
+- [x] 容器内 `/opt/dsh/dsh --version` → `0.3.0-rc.4`；`.env` 权限 `-rw-------`。
+- [x] 线上真实发信：`POST /api/account/verification-code`（`purpose=register`）返回 200 `{sent:true, message:"验证码已发送至邮箱"}` 且**无 `devCode`**，耗时约 13s；另通过 `smtplib` 使用 `verify@mail.nanyuai.top` 成功发送验收邮件到用户 iCloud 邮箱（`refused={}`）。
+- [x] 线上默认 Agent（登录账号）：`POST /api/agent/chat` 返回 200、`mode=dsh-sdk`、`model=deepseek-flash`、`elapsed≈6.5s`，trace 末项「由 dsh-sdk（deepseek-flash）生成摘要，未改变规则结论」；回复含「稳妥方案 嵩山三皇寨—少林寺穿越」并保留规则风险/缺口/天气提示。
+- [x] 线上规划：`POST /api/plan` → 3 套方案（香山 100 / 麦理浩径第二段 94 / 莫干山 91），Open-Meteo `weather.available=true`，`ai.mode=dsh-sdk`、`enabled=true`。
+- [x] 线上自定义模型：`PUT /api/account/llm`（`https://api.deepseek.com` / `deepseek-flash` / DeepSeek 测试 key）→ 200，掩码 `sk-…78f7`，响应不含明文；`POST /api/account/llm/test` → 200 `{ok:true, reply:"连接成功", latencyMs≈3438}`；`POST /api/agent/chat` → `mode=custom-openai-sdk`、`model=deepseek-flash`；`POST /api/plan` → `ai.mode=custom-openai-sdk`、`enabled=true`；`DELETE /api/account/llm` → 恢复 `default`。
+- [x] DirectMail 清理：当前域名仅剩 `mail.nanyuai.top`，发信地址仅剩 `verify@mail.nanyuai.top`；`mail.yipu` 相关 MX/SPF/DKIM/DMARC 记录已删除（`yipu` A 记录为其他服务，未改动）。
 
 ## 5. 已知限制与待办
 
-- 未提供 SMTP 凭据：线上当前为演示模式（`devCode` 返回验证码）；请所有者配置阿里云邮件推送（或企业邮箱 SMTP）后切换 `AUTH_DEV_MODE=0`。
-- 未提供 LLM 密钥：Agent 默认规则模式；配置 `DASHSCOPE_API_KEY`（优先）或 `LLM_API_KEY` 即启用官方 SDK 摘要。
-- 路线库仍为 11 条示例档案；真实开放状态、天气阈值与来源需逐条官方复核。
-- 真实智能足垫 BLE/原始波形/标定硬件尚未接入，当前为特征帧协议 + 确定性模拟。
-- 微信小程序需在开发者工具导入 `dist/build/mp-weixin` 并填写正式 AppID；App 端打包需 HBuilderX/云打包环境；桌面端 Tauri 壳待后续接入。
-- 软件登录后不会自动合并登录前的匿名数据（匿名数据按 `X-Client-Id` 独立保存）。
-- SQLite 单文件适合 MVP 单实例；多实例/高并发前迁移 PostgreSQL，并增加监控告警、自动备份。
+- **微信小程序**：代码与 AppID 已就绪，需在微信开发者工具导入 `01-客户端多端/pc-web/dist/build/mp-weixin`，在公众平台配置 request 合法域名 `https://shanyezhitu.nanyuai.top` 与隐私协议后真机验收/提审。
+- **桌面端**：仅 macOS arm64 已本机构建 `.app`/dmg；Windows/Linux 需在对应系统执行 `npm run build:desktop`；暂未接入自动更新与签名公证。dmg 由 `hdiutil create` 生成（Tauri 内置 dmg 脚本在当前本机环境报告 grep 正则错误，已绕过）。
+- **DSH 延迟**：线上自定义 DeepSeek 推理模型首个摘要调用曾耗时 53s（在 90s 前端超时内）；DSH 摘要约 6.5s。后续可增加超时提示/流式输出或评测采样。
+- **真实智能足垫**：仍为 `insole-feature-frame-v1` 特征帧协议与确定性模拟，BLE/原始波形/标定参数未接入。
+- **路线库**：11 条示例档案，开放状态/天气阈值/来源需逐条官方复核；未登录匿名数据不自动合并到账号。
+- **运维**：未建监控/告警/自动备份与 PostgreSQL 迁移；DSH 运行时安装体积约 930MB、镜像约 1GB+，需关注磁盘与内存；服务器密钥仅在 `.env`，请定期轮换 DeepSeek/SMTP 密钥（若泄露需同步更新 `.env` 并重启）。
+- **测试账号**：线上保留一个历史测试账号（`live…@shanyezhitu.com`，自定义 LLM 配置已在验证后重置为默认）；无生产用户数据。
 
 ## 6. 关键文件索引
 
-- 版本：`VERSION`（`v0.0.2`）、`01-客户端多端/pc-web/src/manifest.json`
-- 前端入口：`01-客户端多端/pc-web/src/main.ts`、`App.vue`、`pages.json`；3D 地球：`src/components/globe/ExploreGlobe.vue`
-- 后端入口：`03-业务服务集群/backend/app/main.py`；路由：`app/routers/*`；服务：`app/services/*`；测试：`tests/`
-- 契约：`02-接入与安全层/contracts/openapi-v0.3.yaml`、`00-产品与架构设计/API-CONTRACTS-v0.3.md`
-- 多端矩阵：`00-产品与架构设计/multi-end-v0.3.md`
-- 部署：`10-部署上架/{Dockerfile,docker-compose.yml,Caddyfile,deploy.sh}`
+- 版本：`VERSION`（`v0.0.3`）、`01-客户端多端/pc-web/src/manifest.json`（AppID `wx73248e013d48b534`）、`01-客户端多端/desktop/src-tauri/tauri.conf.json`
+- 前端：`01-客户端多端/pc-web/src/api/http.ts`、`src/pages/account/account.vue`（AI 模型配置）、`src/components/globe/ExploreGlobe.vue`
+- 桌面端：`01-客户端多端/desktop/src-tauri/{Cargo.toml,tauri.conf.json,src/main.rs,capabilities/default.json}`；产物 `desktop/src-tauri/target/release/bundle/macos/山野智途.app` 与 `山野智途_0.0.3_aarch64.dmg`
+- 后端：`03-业务服务集群/backend/app/{main.py,config.py}`、`app/services/{agent.py,dsh_runtime.py,llm_config.py}`、`app/vendor/deepseek_harness/`、`app/dsh_patch.yml`、`app/routers/account.py`、`tests/test_llm_config.py`
+- 契约：`00-产品与架构设计/API-CONTRACTS-v0.3.md`、`02-接入与安全层/contracts/openapi-v0.3.yaml`
+- 部署：`10-部署上架/{Dockerfile,docker-compose.yml,.env.example,Caddyfile,deploy.sh}`；`03-业务服务集群/backend/dsh-package.json`
+- 文档：`00-产品与架构设计/{PRD,architecture,boundaries,multi-end,versioning,HANDOFF}-v0.3.md`、`12-运营与迭代闭环/CHANGELOG-v0.3.md`
