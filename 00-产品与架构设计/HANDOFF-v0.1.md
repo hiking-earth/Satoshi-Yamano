@@ -42,14 +42,18 @@ cd /opt && rm -rf shanyezhitu.new \
 
 > 注意：替换 `/opt/shanyezhitu` 前务必备份 `10-部署上架/data`（存放 `store.json`）。
 
-## 4. 验证证据（部署后更新）
+## 4. 验证证据（2026-12-20 已实测）
 
-- [ ] 本地 `npm run check`：前端 `tsc --noEmit` 通过 + 后端 23 项测试通过
-- [ ] 前端生产构建成功（`vite build`）
-- [ ] `curl -fsS https://shanyezhitu.nanyuai.top/api/health` 返回 `version: v0.0.1`、`status: ok`
-- [ ] 首页 HTML 返回 200，标题为「山野智途 · 路线与装备智能决策」
-- [ ] `POST /api/plan` 返回三套方案（真实天气数据可用时 `weather.available=true`）
-- [ ] HTTPS 证书有效（Caddy 自动签发）
+- [x] 本地 `npm run check`：前端 `tsc --noEmit` 通过 + 后端 23 项测试全部通过（规划 8、指标/账本 7、接口冒烟 8）
+- [x] 前端生产构建成功：`vite build` 输出 `dist/index.html`、`assets/index-*.css`（11.5 kB）、`assets/index-*.js`（274 kB）
+- [x] `curl https://shanyezhitu.nanyuai.top/api/health` → `{"status":"ok","name":"山野智途","version":"v0.0.1","stage":"test",...}`，HTTP 200，TLS 校验通过
+- [x] 首页 `https://shanyezhitu.nanyuai.top/` 返回 200（746 bytes），`<title>山野智途 · 路线与装备智能决策</title>`；JS 资源 `/assets/index-Bhz-2NRF.js` 返回 200
+- [x] `POST /api/plan`（徒步登山/8h/进阶/2026-12-21/朋友）返回 3 套方案：稳妥「香山—植物园轻徒步」100、挑战「麦理浩径第二段」94、保底「莫干山古道环线」91；`weather.available=true`（Open-Meteo，目标日「晴」）
+- [x] `GET /api/meta` → `山野智途 v0.0.1 test`、11 条路线、5 条边界声明；`POST /api/gear` 鞋靴 680 km 返回健康等级「建议更换」、次均成本 50、每公里成本 0.88
+- [x] 香港 ECS 容器运行：`10--app-1`（Node 22 后端 + 前端静态）与 `10--caddy-1`（80/443）均 `Up`；部署目录 `/opt/shanyezhitu`（由 GitHub `main` 克隆构建）
+- [x] 阿里云基础设施：云解析 `nanyuai.top` 新增 `shanyezhitu` A → `47.238.214.62`（TTL 600）；安全组放行 TCP 80/443；SSH 公钥已写入服务器 `authorized_keys`
+
+> 备注：首次访问时 Caddy 正在签发 Let's Encrypt 证书，前 2 次请求返回 TLS 握手错误，约 5 秒后恢复正常；后续自动续期。校园网络经代理访问偶发 502，重试即恢复，不影响线上。
 
 ## 5. 已知限制与待办
 

@@ -21,4 +21,4 @@
 ### 验证
 - 后端 `node --test`：23 项通过（规划/装备/足垫/账本/接口）。
 - 前端 `tsc --noEmit` 与 Vite 生产构建通过。
-- 线上 `/api/health` 返回 `v0.0.1`，HTTPS 证书有效（详见 HANDOFF）。
+- 线上 `https://shanyezhitu.nanyuai.top` 实测：`/api/health` 返回 `v0.0.1`、首页 200、`POST /api/plan` 返回 3 套方案且 Open-Meteo 天气可用、HTTPS 证书有效（详见 HANDOFF）。
