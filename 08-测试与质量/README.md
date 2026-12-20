@@ -7,7 +7,7 @@
 | 规划与装备单元测试（8 项） | `03-业务服务集群/backend/test/planner.test.mjs` | `npm test` |
 | 足垫指标与账本单元测试（7 项） | `03-业务服务集群/backend/test/metrics.test.mjs` | `npm test` |
 | HTTP 接口冒烟测试（8 项） | `03-业务服务集群/backend/test/api.test.mjs` | `npm test` |
-| 前端 TypeScript 类型检查 | `01-客户端多端/web/tsconfig.json` → `src/**/*` | `npm run type-check:web` |
+| 前端 TypeScript 类型检查 | `01-客户端多端/pc-web/tsconfig.json` → `src/**/*` | `npm run type-check:web` |
 | 前端生产构建 | Vite | `npm run build:web` |
 | 一键检查 | 根脚本 | `npm run check`（type-check + test） |
 

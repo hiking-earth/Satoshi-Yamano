@@ -20,8 +20,8 @@
 
 ```bash
 # 1) 安装前端依赖
-npm --prefix 01-客户端多端/web install
-# 2) 构建前端（输出到 01-客户端多端/web/dist）
+npm --prefix 01-客户端多端/pc-web install
+# 2) 构建前端（输出到 01-客户端多端/pc-web/dist）
 npm run build
 # 3) 启动后端（同时托管前端静态文件，默认 http://localhost:3000）
 npm start
@@ -40,7 +40,7 @@ npm test            # 后端 23 项测试（规则/指标/接口）
 
 ```text
 00-产品与架构设计/     PRD、架构、限制边界、版本规范、接口契约、交接文档
-01-客户端多端/web/     React 19 + TypeScript + Vite 单页应用（五大功能视图）
+01-客户端多端/pc-web/     React 19 + TypeScript + Vite 单页应用（五大功能视图）
 02-接入与安全层/       contracts/openapi-v0.1.yaml（接口契约）
 03-业务服务集群/backend/  Node 22 原生 http 后端（规划/装备/账本/足垫/天气/存储）
 04-AI能力层/           规则引擎 + 可选 LLM 摘要适配（不得绕过规则校验）
@@ -61,7 +61,9 @@ npm test            # 后端 23 项测试（规则/指标/接口）
 ## 复用与精简说明
 
 - **复用**：旧版「徒步地球」的深色户外色板（`#01030a` / `#b8f36b` 等）、保守装备规则思路（季节/高海拔/风险叠加）、路线来源与核验日期展示方式。
-- **精简**：旧版 3D 地球、Cloudflare Workers/Vinext、uni-app 多端、Tauri 桌面、CloudBase 云函数、数千个路线快照与历史文档均不在 MVP 范围内，已从当前 `main` 移除；旧版完整代码保留在仓库标签 `archive/pre-rebuild-20261220`（重构前存档）。
+- **保留目录结构**：完整保留旧版 0–12 层及子目录骨架（如 `01-客户端多端/{app,desktop,shared,assets,scripts,docs}`、`02-接入与安全层/edge-gateway`、`03-业务服务集群/{domain-data,database,examples}`、`09-工程化与CI-CD/{config,plugins,scripts}`、`10-部署上架/static-fallback` 等）；仅移除不再使用的旧代码，空目录保留原名并用 `.gitkeep` 占位（不删除文件夹）。
+- **恢复的历史资料**：`00-产品与架构设计/docs/`、`00-产品与架构设计/handover/`、`01-客户端多端/docs/` 与 `.github/SECURITY.md` 保留原始文档；`01-客户端多端/shared/design/palette.json` 作为复用的设计 Token 保留。
+- **精简**：旧版 3D 地球、Cloudflare Workers/Vinext、uni-app 多端、Tauri 桌面、CloudBase 云函数、数千个路线快照等未使用代码已从当前 `main` 移除；旧版完整代码保留在仓库标签 `archive/pre-rebuild-20261220`（重构前存档）。
 
 ## 边界声明
 

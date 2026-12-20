@@ -32,7 +32,7 @@
 | 层 | 目录 | 本 MVP 实物 | 状态 |
 | --- | --- | --- | --- |
 | 0 产品与架构设计 | `00-产品与架构设计/` | PRD、架构、边界、版本、接口契约、交接文档（均 v0.1） | 完整 |
-| 1 客户端多端 | `01-客户端多端/web/` | React 19 + TypeScript + Vite SPA：规划/路线库/装备账本/足垫数据/行程报告五视图 | 完整（仅 Web，移动端响应式） |
+| 1 客户端多端 | `01-客户端多端/pc-web/` | React 19 + TypeScript + Vite SPA：规划/路线库/装备账本/足垫数据/行程报告五视图 | 完整（仅 Web，移动端响应式） |
 | 2 接入与安全层 | `02-接入与安全层/` | `contracts/openapi-v0.1.yaml`；实际接入逻辑在 `backend/src/server.mjs`（安全头、校验、错误格式） | 契约 + 内嵌接入 |
 | 3 业务服务集群 | `03-业务服务集群/backend/` | 规划、装备、天气、足垫、账本、存储模块与 23 项测试 | 完整（单体） |
 | 4 AI 能力层 | `04-AI能力层/README.md` + `backend/src/planner.mjs`/`ai.mjs` | 可解释规则引擎（默认）；可选 LLM 摘要适配（不绕过规则） | 规则引擎 + 可选 LLM |
@@ -71,7 +71,8 @@
 | 处理 | 内容 |
 | --- | --- |
 | **复用** | 深色户外色板（`#01030a` 背景、`#050c12` 面板、`#b8f36b` 强调绿、`#ffd166` 警示等）；保守装备规则思路（季节/高海拔/风险叠加、租赁替代）；路线来源/核验日期/不确定项展示模式；README 与免责边界写法 |
-| **删除** | 3D 地球/MapLibre/Vinext/Cloudflare Workers、uni-app 多端、Tauri 桌面、CloudBase 云函数、6,000+ 路线快照与官方公告数据、历史文档与交接 JSON、旧版 0–12 空壳层；当前仓库由 6,059 个文件精简至约 60 个文件 |
+| **删除（仅未使用代码）** | 3D 地球/MapLibre/Vinext/Cloudflare Workers、uni-app 多端、Tauri 桌面、CloudBase 云函数、6,000+ 路线快照等未使用代码；**保留 0–12 层及全部原命名子目录骨架**，无内容的目录留空并以 `.gitkeep` 占位（涉及 `app`、`desktop`、`shared`、`scripts`、`docs`、`domain-data`、`database`、`edge-gateway`、`static-fallback` 等） |
+| **保留资料** | `00-产品与架构设计/docs`、`handover`、`01-客户端多端/docs` 历史文档；`01-客户端多端/shared/design/palette.json` 设计 Token；`.github/SECURITY.md` 安全说明 |
 | **保留存档** | 旧版完整代码在远端标签 `archive/pre-rebuild-20261220`（重构前 0–12 结构提交 `f03e04e` 在重写 main 前亦可从 reflog/历史找回） |
 
 ## 6. 演进路径

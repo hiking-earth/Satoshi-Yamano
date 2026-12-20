@@ -14,7 +14,7 @@
 - 下一测试迭代：`v0.0.2`；进入预发布：`v0.1.0`；正式版：`v1.0.0`（示例）。
 - 版本号唯一来源为仓库根目录 `VERSION`；必须同步更新：
   - 根 `package.json` → `version`（`0.0.1`，无 `v` 前缀）
-  - `01-客户端多端/web/package.json` → `version`
+  - `01-客户端多端/pc-web/package.json` → `version`
   - `03-业务服务集群/backend/package.json` → `version`
   - 页面顶栏与 `/api/health`、`/api/meta` 自动读取 `VERSION`
 - 发布测试版时在 `12-运营与迭代闭环/CHANGELOG-v0.1.md` 记录变更。

@@ -24,7 +24,7 @@ npm start                 # 读取 VERSION，默认端口 3000
 DATA_DIR=/tmp/syz npm run dev:api   # 开发监听
 ```
 
-环境变量：`PORT`（默认 3000）、`DATA_DIR`（默认 `06-存储层/runtime`）、`WEB_DIST`（默认 `01-客户端多端/web/dist`）、`APP_VERSION`（覆盖 VERSION）、`LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL`（可选）、`WEATHER_OFFLINE=1`（测试离线）。
+环境变量：`PORT`（默认 3000）、`DATA_DIR`（默认 `06-存储层/runtime`）、`WEB_DIST`（默认 `01-客户端多端/pc-web/dist`）、`APP_VERSION`（覆盖 VERSION）、`LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL`（可选）、`WEATHER_OFFLINE=1`（测试离线）。
 
 ## 边界
 

@@ -1,6 +1,6 @@
 # 01 · 客户端多端（Web MVP）
 
-当前只实现 Web 端（响应式，适配 PC 与手机浏览器），目录为 [`web/`](web/)。
+当前只实现 Web 端（响应式，适配 PC 与手机浏览器），代码位于原有命名的 [`pc-web/`](pc-web/)。旧版客户端 `app/`、`desktop/`、`shared/`、`assets/`、`scripts/` 等目录按原结构保留，其中未使用代码已删除，空目录以 `.gitkeep` 占位；`shared/design/palette.json` 与历史文档已恢复保留。
 
 ## 技术栈与结构
 
@@ -19,9 +19,9 @@
 ## 命令
 
 ```bash
-npm --prefix 01-客户端多端/web install
-npm --prefix 01-客户端多端/web run dev      # 开发 :5173，/api 代理到 :3000
-npm --prefix 01-客户端多端/web run build    # 类型检查 + 生产构建到 web/dist
+npm --prefix 01-客户端多端/pc-web install
+npm --prefix 01-客户端多端/pc-web run dev      # 开发 :5173，/api 代理到 :3000
+npm --prefix 01-客户端多端/pc-web run build    # 类型检查 + 生产构建到 pc-web/dist
 ```
 
 ## 未建设（后续）

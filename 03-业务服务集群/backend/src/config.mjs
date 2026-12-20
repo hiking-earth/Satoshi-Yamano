@@ -30,4 +30,4 @@ export const APP_NAME = '山野智途';
 
 export const PORT = Number(process.env.PORT || 3000);
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, '06-存储层', 'runtime'));
-export const WEB_DIST = path.resolve(process.env.WEB_DIST || path.join(ROOT, '01-客户端多端', 'web', 'dist'));
+export const WEB_DIST = path.resolve(process.env.WEB_DIST || path.join(ROOT, '01-客户端多端', 'pc-web', 'dist'));

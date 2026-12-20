@@ -13,8 +13,8 @@ SSH_OPTS=(-o ConnectTimeout=25 -o ServerAliveInterval=15 -o ServerAliveCountMax=
 
 cd "$REPO_ROOT"
 echo "[1/4] 安装前端依赖并构建…"
-npm --prefix "01-客户端多端/web" install --no-audit --no-fund
-npm --prefix "01-客户端多端/web" run build
+npm --prefix "01-客户端多端/pc-web" install --no-audit --no-fund
+npm --prefix "01-客户端多端/pc-web" run build
 
 echo "[2/4] 运行后端测试与类型检查…"
 npm run check

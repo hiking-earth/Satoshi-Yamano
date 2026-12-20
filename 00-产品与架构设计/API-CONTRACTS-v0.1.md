@@ -145,6 +145,6 @@
 ## 4. 契约变更流程
 
 1. 修改后端实现前先更新 `openapi-v0.1.yaml` 与本文件；
-2. 同步更新 `01-客户端多端/web/src/types.ts` 与调用方；
+2. 同步更新 `01-客户端多端/pc-web/src/types.ts` 与调用方；
 3. 更新 `03-业务服务集群/backend/test/api.test.mjs` 覆盖新字段；
 4. 破坏性变更升契约版本（v0.2）并在 `HANDOFF-v0.1.md` 记录迁移说明。

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 运行时业务数据 | `06-存储层/runtime/store.json`（本地）；容器内 `/app/data/store.json`（Docker 卷 `10-部署上架/data`） | 单文件 JSON：`{version:1, gear:[], trips:[], insole:[]}`，每条记录带 `owner`（X-Client-Id）与时间戳 |
 | 路线种子数据 | `03-业务服务集群/backend/src/seed-routes.mjs` | 11 条示例路线（代码内静态数据，随版本发布） |
-| 前端静态资源 | `01-客户端多端/web/dist`（构建生成，不入库）；镜像内 `/app/web-dist` | 由 `server.mjs` 托管 |
+| 前端静态资源 | `01-客户端多端/pc-web/dist`（构建生成，不入库）；镜像内 `/app/web-dist` | 由 `server.mjs` 托管 |
 | 备份 | 服务器 `/opt/shanyezhitu/10-部署上架/data` 目录 + GitHub 仓库 | 建议后续增加定时快照 |
 
 ## 写入与一致性

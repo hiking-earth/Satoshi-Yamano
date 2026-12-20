@@ -3,9 +3,9 @@
 # 说明：服务器只需 Docker 与源码（git clone），无需预装 Node/npm；所有依赖版本由 package-lock.json 锁定。
 FROM node:22-alpine AS web-build
 WORKDIR /build
-COPY 01-客户端多端/web/package.json 01-客户端多端/web/package-lock.json ./
+COPY 01-客户端多端/pc-web/package.json 01-客户端多端/pc-web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY 01-客户端多端/web/ ./
+COPY 01-客户端多端/pc-web/ ./
 RUN npm run build
 
 FROM node:22-alpine

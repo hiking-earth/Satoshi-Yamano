@@ -6,7 +6,7 @@
 
 - 依据《山野智途——AI 路线规划与智能足垫感知平台商业企划案》重建最小 MVP（前后端 + 文档 + 部署）。
 - 仓库按 0–12 层组织，旧版「徒步地球」代码已从 `main` 移除（仅复用色板与装备规则思路）；旧版完整代码留存于远端标签 `archive/pre-rebuild-20261220`。
-- 前端：`01-客户端多端/web`（React 19 + TS + Vite，5 个视图：规划 / 路线库 / 装备账本 / 足垫数据 / 行程报告）。
+- 前端：`01-客户端多端/pc-web`（React 19 + TS + Vite，5 个视图：规划 / 路线库 / 装备账本 / 足垫数据 / 行程报告）。
 - 后端：`03-业务服务集群/backend`（Node 22 零依赖；规划/装备/天气/足垫/账本/AI 摘要/JSON 存储）。
 - 文档：PRD、架构、边界、版本规范、API 契约（Markdown + OpenAPI 3.1）、隐私说明、各层 README（均为 v0.1；代码/文档版本规范见 `versioning-v0.1.md`）。
 - 部署：Docker Compose（app + caddy）上线香港 ECS，域名 `https://shanyezhitu.nanyuai.top`。
@@ -72,7 +72,7 @@ cd /opt && rm -rf shanyezhitu.new \
 - 装备规则：`03-业务服务集群/backend/src/gear.mjs`
 - 足垫解算：`03-业务服务集群/backend/src/insole.mjs`
 - 接口入口：`03-业务服务集群/backend/src/server.mjs`
-- 前端入口：`01-客户端多端/web/src/App.tsx`
+- 前端入口：`01-客户端多端/pc-web/src/App.tsx`
 - 契约：`02-接入与安全层/contracts/openapi-v0.1.yaml`、`00-产品与架构设计/API-CONTRACTS-v0.1.md`
 - 边界：`00-产品与架构设计/boundaries-v0.1.md`、`AGENTS.md`
 - 部署：`10-部署上架/Dockerfile`、`docker-compose.yml`、`Caddyfile`、`deploy.sh`
