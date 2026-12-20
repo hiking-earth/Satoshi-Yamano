@@ -98,7 +98,7 @@
 | POST | `/api/account/llm/test` | 需登录且已保存 custom 配置；向该 OpenAI 兼容接口发最小请求 → `{ok, model, reply, latencyMs}`；失败返回 `502 LLM_TEST_FAILED` |
 | DELETE | `/api/account/llm` | 需登录；清除自定义模型配置并恢复平台默认 → `{config, defaults, message}` |
 
-`devCode` 仅在未配置 SMTP 且 `AUTH_DEV_MODE=1` 时返回，用于本地/演示联调；线上已配置阿里云邮件推送（`SMTP_HOST=smtpdm.aliyun.com`、`SMTP_USER=verify@mail.nanyuai.top`、`AUTH_DEV_MODE=0`），不返回 `devCode` 并真实发信。自定义模型密钥仅以 Fernet 密文入库（密钥由 JWT secret 派生），接口仅返回 `sk-…末4位`。
+`devCode` 仅在未配置 SMTP 且 `AUTH_DEV_MODE=1` 时返回，用于本地/演示联调；线上已配置阿里云邮件推送（`SMTP_HOST=smtpdm.aliyun.com`、`SMTP_USER=verify@shanyezhitu.nanyuai.top`、`AUTH_DEV_MODE=0`），不返回 `devCode` 并真实发信。自定义模型密钥仅以 Fernet 密文入库（密钥由 JWT secret 派生），接口仅返回 `sk-…末4位`。
 
 ### Agent
 | 方法 | 路径 | 说明 |

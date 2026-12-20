@@ -9,8 +9,8 @@
   - vendored `client.py` 子进程仅继承最小安全环境变量（PATH/HOME/TMPDIR/代理等），再注入 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DSH_HOME`，不泄露 SMTP/JWT 等后端密钥。
   - 参数：`model=deepseek-flash`、`reasoning_effort=low`、`max_tokens=1536`、`DSH_TIMEOUT_SECONDS=45`、线程信号量并发 2；失败/超时回退规则 Agent 并在 `trace.llm_summarize` 说明原因。
 - **用户自定义 OpenAI 兼容 LLM**：账号级配置（`GET/PUT/PATCH/DELETE /api/account/llm`、`POST /api/account/llm/test`）；Fernet 加密（密钥由 JWT secret 派生）存 `user_llm_configs`，仅返回 `sk-…末4位`；`validate_base_url` 强制 HTTPS 公网并阻止 localhost/内网/元数据地址（`LLM_ALLOW_PRIVATE_BASE_URL=0`）；`openai` SDK 调用（`max_tokens=1024`、超时 30s）；自定义配置优先于平台默认，失败直接回退规则 Agent 不改用平台密钥。前端「账号与多端」页新增配置卡片（保存 / 测试连接 / 恢复默认）。
-- **真实邮箱验证码**：阿里云邮件推送 DirectMail，域名 `mail.nanyuai.top`（已验证），发信地址 `verify@mail.nanyuai.top`，SMTP `smtpdm.aliyun.com:465` SSL；`SMTP_PASSWORD` 已通过 API `ModifyMailAddress` 重置并写入服务器 `.env`；线上 `AUTH_DEV_MODE=0`、`smtpConfigured=true`、`devMode=false`，真实验证码发信。
-- **删除 yipu 发信**：使用 DNS 账号 key（`LTAI5t8K…`，具备 DirectMail 权限）删除 `mail.yipu.nanyuai.top` 域名（id 595563）、发信地址 `noreply@mail.yipu.nanyuai.top`（id 551406）以及 DNS 残留记录（`mail.yipu` MX/SPF TXT、`_dmarc.mail.yipu` TXT、`aliyun-cn-hangzhou._domainkey.mail.yipu` TXT）；保留 `mail.nanyuai.top`。
+- **真实邮箱验证码**：阿里云邮件推送 DirectMail，新建主发信域名 `shanyezhitu.nanyuai.top`（已验证 DomainStatus=0，MX/SPF/DKIM/DMARC 全通过）与发信地址 `verify@shanyezhitu.nanyuai.top`（MailAddressId 551688），SMTP `smtpdm.aliyun.com:465` SSL；`SMTP_PASSWORD` 通过 `ModifyMailAddress` 设置并写入服务器 `.env`（chmod 600）；线上 `AUTH_DEV_MODE=0`、`smtpConfigured=true`、`devMode=false`，真实验证码发信。
+- **恢复 yipu 与主发信域名替换**：因误删已完整恢复 `mail.yipu.nanyuai.top`（DomainId 595886）与发信地址 `noreply@mail.yipu.nanyuai.top`（MailAddressId 551687），重新配置 MX `mx01.dm.aliyun.com`(priority 10)、SPF、DKIM（新生成公钥，选择器 `aliyun-cn-hangzhou._domainkey.mail.yipu`）与 DMARC 记录，域名验证通过并重置可用的 SMTP 密码（记录在本地私有文件 `本地私有/aliyun-directmail-restored.txt`，不入库）；保留 `mail.nanyuai.top` 与 `verify@mail.nanyuai.top` 不动。
 - **Tauri 2 桌面端**：`01-客户端多端/desktop/`（Cargo/Tauri/图标/能力清单/README）；加载 `pc-web/dist/build/h5`；Tauri 源自动指向线上 API；本机构建 `山野智途.app`（4.73 MiB）与 `山野智途_0.0.3_aarch64.dmg`（2.5MB，CRC 校验 VALID）。
 - **微信小程序**：`manifest.json` 正式 AppID 为 `wx73248e013d48b534`（沿用旧版徒步地球），`npm run build:mp-weixin` 产物 `project.config.json` 已核对为该 AppID。
 - **部署**：Dockerfile 三阶段（web-build Node 构建 H5 → dsh-deps Node 安装 DSH CLI → Python 3.12 运行 FastAPI + `/opt/dsh` + H5）；compose 使用 `.env` 注入 SMTP 与 DeepSeek 密钥，挂载 `./data:/app/data`（含 `dsh-home`）；服务器增加 2GB swap（`/etc/fstab` 持久化）。
@@ -25,7 +25,7 @@
 | 部署目录 | `/opt/shanyezhitu`；数据 `/opt/shanyezhitu/10-部署上架/data`（SQLite、`.jwt_secret`、`dsh-home`、`dsh-workspaces`） |
 | 密钥 | `/opt/shanyezhitu/10-部署上架/.env`（chmod 600，不入库；含 `SMTP_PASSWORD`、`DEEPSEEK_API_KEY`） |
 | 域名 | `https://shanyezhitu.nanyuai.top`（云解析 A `shanyezhitu` → 47.238.214.62，Caddy 自动 HTTPS） |
-| 邮件 | `mail.nanyuai.top`、`verify@mail.nanyuai.top`、`smtpdm.aliyun.com:465`、`AUTH_DEV_MODE=0`；`mail.yipu.nanyuai.top` 已删除 |
+| 邮件 | 主发信：`shanyezhitu.nanyuai.top`（已验证）+ `verify@shanyezhitu.nanyuai.top`；恢复：`mail.yipu.nanyuai.top` + `noreply@mail.yipu.nanyuai.top`；保留：`mail.nanyuai.top` + `verify@mail.nanyuai.top`；SMTP `smtpdm.aliyun.com:465`，`AUTH_DEV_MODE=0` |
 | Agent | `DEEPSEEK_API_KEY`（.env）、`DSH_BIN=/opt/dsh/dsh`、`DSH_HOME=/app/data/dsh-home`、`DSH_MODEL=deepseek-flash`、`DSH_REASONING_EFFORT=low`、`DSH_PROFILE=sdk-minimal`、`DSH_TIMEOUT_SECONDS=45` |
 | 运行时 | Docker Compose：`app`（`10--app` 镜像约 1GB 级，含 Node+DSH+Python)+`caddy:2-alpine` |
 
@@ -48,11 +48,11 @@
 - [x] `/api/health` → `{"status":"ok","name":"山野智途","version":"v0.0.3","stage":"test"}`；首页 200，`<title>山野智途 · 3D 地球路线规划</title>`，主 JS `/assets/index-*.js` 200（约 235KB）。
 - [x] `/api/meta` → technology 含 `agent: DeepSeek Harness (DSH) Python SDK`、`desktop: Tauri 2`；`auth: {emailVerification:true, smtpConfigured:true, devMode:false}`；`agent: {engine: DeepSeek Harness Python SDK, sdkVersion: 0.3.0-rc.4, enabled:true, available:true, model: deepseek-flash, reasoningEffort: low, profile: sdk-minimal, deepseekConfigured:true, customLlm:true, sdk:[dsh-sdk, custom-openai-sdk, dashscope-sdk, openai-sdk]}`。
 - [x] 容器内 `/opt/dsh/dsh --version` → `0.3.0-rc.4`；`.env` 权限 `-rw-------`。
-- [x] 线上真实发信：`POST /api/account/verification-code`（`purpose=register`）返回 200 `{sent:true, message:"验证码已发送至邮箱"}` 且**无 `devCode`**，耗时约 13s；另通过 `smtplib` 使用 `verify@mail.nanyuai.top` 成功发送验收邮件到用户 iCloud 邮箱（`refused={}`）。
+- [x] 线上真实发信（新主发信地址）：`POST /api/account/verification-code`（`purpose=register`）返回 200 `{sent:true, message:"验证码已发送至邮箱"}` 且**无 `devCode`**；服务器容器内 `smtplib` 登录验证 `verify@shanyezhitu.nanyuai.top`（LOGIN_OK）与 `noreply@mail.yipu.nanyuai.top`（LOGIN_OK）均成功。
 - [x] 线上默认 Agent（登录账号）：`POST /api/agent/chat` 返回 200、`mode=dsh-sdk`、`model=deepseek-flash`、`elapsed≈6.5s`，trace 末项「由 dsh-sdk（deepseek-flash）生成摘要，未改变规则结论」；回复含「稳妥方案 嵩山三皇寨—少林寺穿越」并保留规则风险/缺口/天气提示。
 - [x] 线上规划：`POST /api/plan` → 3 套方案（香山 100 / 麦理浩径第二段 94 / 莫干山 91），Open-Meteo `weather.available=true`，`ai.mode=dsh-sdk`、`enabled=true`。
 - [x] 线上自定义模型：`PUT /api/account/llm`（`https://api.deepseek.com` / `deepseek-flash` / DeepSeek 测试 key）→ 200，掩码 `sk-…78f7`，响应不含明文；`POST /api/account/llm/test` → 200 `{ok:true, reply:"连接成功", latencyMs≈3438}`；`POST /api/agent/chat` → `mode=custom-openai-sdk`、`model=deepseek-flash`；`POST /api/plan` → `ai.mode=custom-openai-sdk`、`enabled=true`；`DELETE /api/account/llm` → 恢复 `default`。
-- [x] DirectMail 清理：当前域名仅剩 `mail.nanyuai.top`，发信地址仅剩 `verify@mail.nanyuai.top`；`mail.yipu` 相关 MX/SPF/DKIM/DMARC 记录已删除（`yipu` A 记录为其他服务，未改动）。
+- [x] DirectMail 终态：域名 3 个——`shanyezhitu.nanyuai.top`(595887，已验证)、`mail.yipu.nanyuai.top`(595886，已验证)、`mail.nanyuai.top`(590532，已验证)；发信地址 4 个——`verify@shanyezhitu.nanyuai.top`(551688)、`noreply@mail.yipu.nanyuai.top`(551687)、`noreply@mail.nanyuai.top`(551684)、`verify@mail.nanyuai.top`(545625)；yipu 的 MX/SPF/DKIM/DMARC 记录已全部重新添加并验证通过。
 
 ## 5. 已知限制与待办
 

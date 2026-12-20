@@ -33,4 +33,4 @@
 
 | `v0.0.2` | `v0.2` | 2026-12-21 | 技术栈重构：uni-app 多端 + 3D 地球 + FastAPI + Agent(SDK) + 邮箱验证码账号 + 多端功能分类；部署至香港 ECS |
 
-| `v0.0.3` | `v0.3` | 2026-12-21 | DSH SDK Agent + 自定义 OpenAI 兼容 LLM + 真实 SMTP 邮箱验证码（verify@mail.nanyuai.top）+ Tauri 2 桌面端 + 小程序正式 AppID |
+| `v0.0.3` | `v0.3` | 2026-12-21 | DSH SDK Agent + 自定义 OpenAI 兼容 LLM + 真实 SMTP 邮箱验证码（verify@shanyezhitu.nanyuai.top）+ Tauri 2 桌面端 + 小程序正式 AppID |

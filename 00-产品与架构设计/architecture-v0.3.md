@@ -123,6 +123,6 @@
 
 ### 8.4 发信与多端
 
-- 阿里云邮件推送 DirectMail：域名 `mail.nanyuai.top`（已验证），发信地址 `verify@mail.nanyuai.top`，SMTP `smtpdm.aliyun.com:465` SSL；`mail.yipu.nanyuai.top` 域名、发信地址及对应 DNS MX/SPF/DKIM/DMARC 记录已删除。
+- 阿里云邮件推送 DirectMail：平台主发信域名 `shanyezhitu.nanyuai.top`（已验证 DomainStatus=0，MX/SPF/DKIM/DMARC 全部验证通过），发信地址 `verify@shanyezhitu.nanyuai.top`（MailAddressId 551688），SMTP `smtpdm.aliyun.com:465` SSL。`mail.yipu.nanyuai.top`（DomainId 595886）与发信地址 `noreply@mail.yipu.nanyuai.top`（551687）已恢复，重新生成 DKIM 并补齐 MX/SPF/DKIM/DMARC；`mail.nanyuai.top` 与 `verify@mail.nanyuai.top` 保持原样。
 - 线上 `AUTH_DEV_MODE=0`，`verification-code` 不再返回 `devCode`，真实验证码通过 SMTP 发送。
 - 微信小程序正式 AppID `wx73248e013d48b534`（沿用徒步地球 ID），写入 `pc-web/src/manifest.json` 并重新构建 `dist/build/mp-weixin`。

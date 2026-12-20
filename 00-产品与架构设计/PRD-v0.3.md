@@ -75,7 +75,7 @@
 
 - **Agent 能力**：默认使用 DeepSeek Harness Python SDK 对规则工具结果生成中文摘要（禁用全部 DSH 工具），失败时自动回退规则 Agent，`trace` 记录 `llm_summarize` 模式与模型。
 - **自定义模型**：登录用户可在「账号与多端」页配置 OpenAI 兼容接口（Base URL / API Key / 模型名），加密保存、掩码显示、支持测试连接与一键恢复平台默认；自定义配置在 Agent 对话与规划摘要中优先生效。
-- **真实邮箱验证码**：线上启用阿里云邮件推送发信（`verify@mail.nanyuai.top`），关闭演示模式 `devCode`；注册/登录/重置密码均发送真实验证码邮件。
+- **真实邮箱验证码**：线上启用阿里云邮件推送发信（`verify@shanyezhitu.nanyuai.top`），关闭演示模式 `devCode`；注册/登录/重置密码均发送真实验证码邮件。
 - **桌面端交付**：Tauri 2 桌面端代码完成并构建 macOS `.app` 与 dmg；桌面端复用 uni-app H5 页面并通过线上 HTTPS API 访问服务。
 - **微信小程序**：正式 AppID 使用旧版徒步地球 `wx73248e013d48b534`，构建产物可导入微信开发者工具（配置合法域名后真机验收）。
 - **验收补充**：`A16` DSH SDK 本地/线上 Agent 返回 `mode=dsh-sdk` 且无工具调用事件；`A17` 自定义 OpenAI 兼容模型保存/加密/测试/Agent 生效并通过 SSRF 校验；`A18` 线上真实 SMTP 发信成功（无 devCode）；`A19` Tauri `.app` 与 dmg 构建成功且版本号 0.0.3；`A20` 小程序构建产物 appid 为 `wx73248e013d48b534`。

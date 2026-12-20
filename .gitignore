@@ -41,3 +41,6 @@ __pycache__/
 # DSH 本地运行时
 **/dsh-home/
 **/dsh-workspaces/
+
+# 本地私有资料（含邮件/密钥恢复记录，严禁入库）
+本地私有/

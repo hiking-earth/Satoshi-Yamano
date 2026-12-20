@@ -12,13 +12,13 @@ services:
       WEB_DIST: /app/web-dist
       PORT: "3000"
       TZ: Asia/Shanghai
-      # 账号与真实邮箱验证码（阿里云邮件推送 smtpdm，发信地址 verify@mail.nanyuai.top）
+      # 账号与真实邮箱验证码（阿里云邮件推送 smtpdm，发信域名 shanyezhitu.nanyuai.top，发信地址 verify@shanyezhitu.nanyuai.top）
       AUTH_DEV_MODE: ${AUTH_DEV_MODE:-0}
       SMTP_HOST: ${SMTP_HOST:-smtpdm.aliyun.com}
       SMTP_PORT: ${SMTP_PORT:-465}
-      SMTP_USER: ${SMTP_USER:-verify@mail.nanyuai.top}
+      SMTP_USER: ${SMTP_USER:-verify@shanyezhitu.nanyuai.top}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM: ${SMTP_FROM:-山野智途 <verify@mail.nanyuai.top>}
+      SMTP_FROM: ${SMTP_FROM:-山野智途 <verify@shanyezhitu.nanyuai.top>}
       # Agent 摘要层：DeepSeek Harness Python SDK（默认 DeepSeek key，用户可在账号页覆盖为自定义 OpenAI 兼容接口）
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-}

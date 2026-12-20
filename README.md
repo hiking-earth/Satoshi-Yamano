@@ -10,7 +10,7 @@
 - **uni-app 多端 + Tauri 2 桌面端**：Vue 3 + TypeScript + Vite + `@dcloudio/uni-ui` 一套代码；H5 已上线、微信小程序已构建（AppID `wx73248e013d48b534`，沿用徒步地球正式小程序 ID）、桌面端 `01-客户端多端/desktop/` 以 Tauri 2 包裹 H5（本机已产出 `山野智途.app` 与 dmg）。
 - **后端 FastAPI + DSH SDK Agent**：Python FastAPI + Pydantic v2 + SQLite；Agent 先由规则工具编排得到确定性结论，摘要层默认走 **DeepSeek Harness Python SDK（DSH）**（服务端禁用全部工具，只做摘要），失败自动回退规则 Agent。
 - **用户自定义 OpenAI 兼容模型**：登录后在「账号与多端」页可填写自己的 Base URL / API Key / 模型名；API Key 由 JWT 密钥派生的 Fernet 密钥加密落库、仅返回末 4 位掩码，接口地址做 HTTPS 与 SSRF 校验，支持保存与测试连接；自定义模型优先于平台默认。
-- **账号与真实邮箱验证码**：Cloudflare / CloudBase 已移除；FastAPI 提供邮箱验证码注册/登录、密码登录、重置密码、JWT 会话、多端设备管理、注销。线上已配置阿里云邮件推送（发信域名 `mail.nanyuai.top`，发信地址 `verify@mail.nanyuai.top`，`AUTH_DEV_MODE=0`），真实验证码发信。
+- **账号与真实邮箱验证码**：Cloudflare / CloudBase 已移除；FastAPI 提供邮箱验证码注册/登录、密码登录、重置密码、JWT 会话、多端设备管理、注销。线上已配置阿里云邮件推送（发信域名 `shanyezhitu.nanyuai.top`，发信地址 `verify@shanyezhitu.nanyuai.top`，`AUTH_DEV_MODE=0`），真实验证码发信。
 - **多端功能分类**：`/api/meta` 与「账号与多端」页展示 H5 / 桌面端 / App / 微信小程序 功能矩阵；前后端记录 `X-Client-Platform`。
 - **可解释规划**：稳妥 / 挑战 / 保底撤退三套方案（五维评分）、装备清单缺口与预算、出发检查单、应急卡、Open-Meteo 天气窗口降级、装备账本、足垫特征帧指标演示、行程复盘。
 
@@ -77,7 +77,7 @@ export DSH_MODEL=deepseek-flash       # 默认 deepseek-flash（reasoning_effort
 
 ## 环境变量（不入库）
 
-- **账号发信**：`SMTP_HOST=smtpdm.aliyun.com`、`SMTP_PORT=465`、`SMTP_USER=verify@mail.nanyuai.top`、`SMTP_PASSWORD=***`、`SMTP_FROM="山野智途 <verify@mail.nanyuai.top>"`、`AUTH_DEV_MODE=0`。
+- **账号发信**：`SMTP_HOST=smtpdm.aliyun.com`、`SMTP_PORT=465`、`SMTP_USER=verify@shanyezhitu.nanyuai.top`、`SMTP_PASSWORD=***`、`SMTP_FROM="山野智途 <verify@shanyezhitu.nanyuai.top>"`、`AUTH_DEV_MODE=0`。
 - **Agent 默认模型**：`DEEPSEEK_API_KEY=***`、`DEEPSEEK_BASE_URL=`（默认官方 Anthropic 兼容入口）、`DSH_BIN=/opt/dsh/dsh`、`DSH_HOME=/app/data/dsh-home`、`DSH_MODEL=deepseek-flash`、`DSH_REASONING_EFFORT=low`、`DSH_PROFILE=sdk-minimal`、`DSH_TIMEOUT_SECONDS=45`。
 - **可选兜底**：`DASHSCOPE_API_KEY`（通义千问）或 `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`（OpenAI 兼容）。
 - **用户自定义模型**：不落环境变量，登录用户在账号页配置并加密存入 SQLite；`LLM_ALLOW_PRIVATE_BASE_URL=0` 禁止内网/本机地址。

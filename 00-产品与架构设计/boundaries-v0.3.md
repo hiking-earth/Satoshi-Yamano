@@ -60,6 +60,6 @@
 - **环境变量隔离**：DSH 子进程只继承最小安全环境变量与 `DEEPSEEK_API_KEY/DSH_HOME`，不得传入 SMTP、JWT、数据库路径等后端密钥。
 - **自定义模型 SSRF 防护**：用户配置的 Base URL 仅允许公网 HTTPS；禁止 localhost、内网、链路本地与保留地址及其域名解析；生产 `LLM_ALLOW_PRIVATE_BASE_URL=0`。自定义密钥加密存储且只返回掩码；自定义接口失败时不得回退使用平台密钥，只能回退规则 Agent。
 - **提示词注入**：模型输入中的用户消息只作为需求文本，规则工具结果与安全必需项优先；LLM 不得新增路线/天气/装备必需项，不得输出医疗诊断或“绝对安全”承诺。
-- **SMTP 与密钥管理**：生产密钥仅存放在服务器 `10-部署上架/.env`（chmod 600，部署时保留），不入库；发信地址仅使用 `verify@mail.nanyuai.top`，`mail.yipu.nanyuai.top` 已移除。
+- **SMTP 与密钥管理**：生产密钥仅存放在服务器 `10-部署上架/.env`（chmod 600，部署时保留），不入库；平台验证码发信地址使用 `verify@shanyezhitu.nanyuai.top`（域名 `shanyezhitu.nanyuai.top`）；`mail.yipu.nanyuai.top` 与 `noreply@mail.yipu.nanyuai.top` 保留并已恢复 DNS，不得再删除。
 - **桌面端权限**：Tauri capabilities 仅 `core:default`，不引入 shell/fs/http 插件；桌面端通过 HTTPS 调用线上 API，CORS 仅放行 `tauri://localhost`、`http://tauri.localhost` 与线上域名。
 - **小程序**：AppID 沿用 `wx73248e013d48b534`；上线前仍需在微信公众平台配置 request 合法域名 `https://shanyezhitu.nanyuai.top` 与隐私协议。
