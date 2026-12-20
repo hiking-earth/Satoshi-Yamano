@@ -1,4 +1,4 @@
-# 接口契约 · v0.2
+# 接口契约 · v0.3
 
 > 机器可读契约：[`../02-接入与安全层/contracts/openapi-v0.3.yaml`](../02-接入与安全层/contracts/openapi-v0.3.yaml)。
 > FastAPI 运行时实时模式：`https://shanyezhitu.nanyuai.top/api/docs` 与 `/api/openapi.json`。
@@ -34,8 +34,8 @@
 ### 系统与多端
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/health` | `{status,name,version,stage,time}`；当前 `v0.0.2 / test` |
-| GET | `/api/meta` | 版本、技术栈、运动类型、装备类别、足垫协议、边界、`platforms` 多端矩阵、`auth` 状态、`agent` SDK 状态 |
+| GET | `/api/health` | `{status,name,version,stage,time}`；当前 `v0.0.3 / test` |
+| GET | `/api/meta` | 版本、技术栈、运动类型、装备类别、足垫协议、边界、`platforms` 多端矩阵、`auth` 状态、`agent` 引擎与 SDK 状态（DSH SDK / 自定义模型） |
 | GET | `/api/platforms/{platform}` | 单端功能矩阵（h5/desktop/app/mp-weixin） |
 
 ### 路线、需求与规划
@@ -92,15 +92,26 @@
 | GET | `/api/account/devices` | 需登录；`{items:[{id,platform,clientId,userAgent,createdAt,expiresAt,current}]}` |
 | DELETE | `/api/account/devices/{sessionId}` | 需登录；下线指定设备会话 |
 | POST | `/api/account/password/reset` | `{email, code, newPassword≥8}` → 重置并吊销全部会话 |
-| DELETE | `/api/account` | 需登录 + body `{password}` → 删除账号及名下装备/行程/足垫记录 |
+| DELETE | `/api/account` | 需登录 + body `{password}` → 删除账号及名下装备/行程/足垫记录及自定义 LLM 配置 |
+| GET | `/api/account/llm` | 需登录；`{config:{mode,baseUrl,model,apiKeyMasked,apiKeySet,updatedAt}, defaults:{engine,model,dsh:{engine,sdkVersion,enabled,available,model,deepseekConfigured},sampleBaseUrl,sampleModel}}` |
+| PUT / PATCH | `/api/account/llm` | 需登录；`{mode:'default'\|'custom', baseUrl?, apiKey?, model?}`；`custom` 时 `baseUrl`（HTTPS 公网）与 `model` 必填，首次启用 `apiKey` 必填，之后留空复用已存密文 → `{config, defaults, message}` |
+| POST | `/api/account/llm/test` | 需登录且已保存 custom 配置；向该 OpenAI 兼容接口发最小请求 → `{ok, model, reply, latencyMs}`；失败返回 `502 LLM_TEST_FAILED` |
+| DELETE | `/api/account/llm` | 需登录；清除自定义模型配置并恢复平台默认 → `{config, defaults, message}` |
 
-`devCode` 仅在未配置 SMTP 且 `AUTH_DEV_MODE=1` 时返回，用于本地/演示联调；生产配置 `SMTP_HOST/PORT/USER/PASSWORD/FROM` 并设 `AUTH_DEV_MODE=0`。
+`devCode` 仅在未配置 SMTP 且 `AUTH_DEV_MODE=1` 时返回，用于本地/演示联调；线上已配置阿里云邮件推送（`SMTP_HOST=smtpdm.aliyun.com`、`SMTP_USER=verify@mail.nanyuai.top`、`AUTH_DEV_MODE=0`），不返回 `devCode` 并真实发信。自定义模型密钥仅以 Fernet 密文入库（密钥由 JWT secret 派生），接口仅返回 `sk-…末4位`。
 
 ### Agent
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | POST | `/api/agent/chat` | `{message(1-500), brief?}` → `{reply, mode, model?, trace[], generatedAt, plan?}` |
 
-- `mode`：`rule-agent`（离线规则工具）｜`dashscope-sdk`（`DASHSCOPE_API_KEY`，默认 `qwen-plus`）｜`openai-sdk`（`LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL`）。
-- `trace`：`[{tool,args,summary}]`，记录意图路由与工具执行（`parse_brief/search_routes/build_plan/fetch_weather/gear_advice/build_checklist/insole_simulate/gear_ledger/llm_summarize`）。
+- `mode` 优先级：
+  1. `custom-openai-sdk`：登录用户在账号页配置的自定义 OpenAI 兼容模型（`/api/account/llm`）；失败直接回退 `rule-agent`，不改用平台密钥；
+  2. `dsh-sdk`：平台默认 **DeepSeek Harness Python SDK**（`DEEPSEEK_API_KEY`，默认模型 `deepseek-flash`，`DSH_DISABLED=0` 且 `DSH_BIN` 可用；禁用全部工具）；
+  3. `dashscope-sdk`（`DASHSCOPE_API_KEY`，默认 `qwen-plus`）；
+  4. `openai-sdk`（`LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL` 环境变量兜底）；
+  5. `rule-agent`（离线规则工具）。
+- 响应新增 `llmNote`：未生成 LLM 摘要时说明回退原因（不含密钥）。
+- `trace`：`[{tool,args,summary}]`，记录意图路由与工具执行（`parse_brief/search_routes/build_plan/fetch_weather/gear_advice/build_checklist/insole_simulate/gear_ledger/llm_summarize`）；`llm_summarize` 标注 sdk/模型或回退原因。
 - LLM 仅摘要规则工具结果，不改变结论；超时/失败自动回退 `rule-agent`。
+- `/api/plan` 响应 `ai`：`{mode, enabled, model?, summary?, note}`，携带登录态时同样优先使用自定义模型。

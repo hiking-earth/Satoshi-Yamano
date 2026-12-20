@@ -64,6 +64,7 @@ def status(settings: Settings) -> dict[str, Any]:
         "enabled": bool(settings.dsh_enabled),
         "available": available,
         "model": settings.dsh_model,
+        "reasoningEffort": settings.dsh_reasoning_effort,
         "profile": settings.dsh_profile,
         "deepseekConfigured": bool(settings.deepseek_api_key),
     }
@@ -128,7 +129,9 @@ def _run_sync(settings: Settings, prompt: str) -> str:
             "patches": (str(DSH_PATCH),) if DSH_PATCH.exists() else (),
             "provider": "deepseek-official",
             "model": settings.dsh_model,
-            "max_tokens": 512,
+            # DeepSeek V4 系列默认高推理强度，摘要任务用 low 可显著降延迟，并预留足够输出预算避免 max-tokens
+            "reasoning_effort": settings.dsh_reasoning_effort,
+            "max_tokens": 1536,
             "env": env,
             "initialize_timeout_seconds": min(40.0, settings.dsh_timeout_seconds + 10),
             "request_timeout_seconds": settings.dsh_timeout_seconds,

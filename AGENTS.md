@@ -13,14 +13,18 @@
 - 无内容的目录保留空白并用 0 字节 `.gitkeep` 占位，不得擅自重命名或移除文件夹。
 - 新文件必须归入对应层：前端在 `01-客户端多端/pc-web/src/`，后端在 `03-业务服务集群/backend/app/`，契约在 `02-接入与安全层/contracts/`，部署在 `10-部署上架/`，文档在 `00-产品与架构设计/`。
 
-## 技术栈约定（v0.0.2 起）
+## 技术栈约定（v0.0.3 起）
 
 - **前端**：uni-app + Vue 3 + TypeScript + Vite + `@dcloudio/uni-ui`；面向 H5 / 桌面端（Tauri 壳）/ 移动 App / 微信小程序同一套代码构建；禁止改回单一端框架。
 - **3D 地球**：保持以 3D 地球为核心入口，沿用旧版徒步地球视觉风格（深空背景 / `#b8f36b` 强调绿 / 玻璃面板 / NASA Blue Marble 纹理）；复用 `components/globe/ExploreGlobe.vue`，H5 锚点绘制与小程序 Canvas 兼容需同时验证。
 - **后端**：FastAPI + Pydantic v2 + SQLite；业务逻辑放在 `app/services/`，路由放在 `app/routers/`；接口字段统一 camelCase（Pydantic alias）。
-- **SDK 优先**：LLM/Agent 使用官方 SDK（`dashscope`、`openai`），HTTP 使用 `httpx`，JWT 使用 `PyJWT`，邮件使用标准库 `smtplib`；不要手写已有成熟 SDK 的协议实现。
+- **Agent / DSH SDK**：后端 Agent 摘要层默认使用 **DeepSeek Harness Python SDK**（`app/vendor/deepseek_harness` 官方源码适配副本 + npm `@deepseek-ai/dsh` 运行时，固定版本见 `dsh-package.json`）；必须保持 `dsh_patch.yml` 禁用 shell/文件/子进程工具，DSH 只做规则结果摘要，不得赋予其执行命令或访问服务器文件的能力。
+- **自定义 LLM**：用户自定义 OpenAI 兼容接口由 `openai` SDK 调用；API Key 必须用 Fernet 加密落库并仅掩码返回；`baseUrl` 必须经过 HTTPS 与内网/SSRF 校验；默认禁止 `LLM_ALLOW_PRIVATE_BASE_URL=1` 进入生产。
+- **SDK 优先**：其余 LLM 兜底使用官方 SDK（`dashscope`、`openai`），HTTP 使用 `httpx`，JWT 使用 `PyJWT`，邮件使用标准库 `smtplib`；不要手写已有成熟 SDK 的协议实现。
+- **桌面端**：`01-客户端多端/desktop/` 使用 Tauri 2 包裹 uni-app H5，不重复实现业务页面；Tauri 源下统一走线上 API（可用 `VITE_API_BASE` 覆盖），capabilities 仅保留 `core:default`。
 - **跨端兼容**：微信小程序 `wx.request` 不支持 PATCH，写接口统一使用 `PUT`（后端同时兼容 PATCH/PUT）；避免依赖 DOM 的代码，H5 专属代码用条件编译节点包裹。
-- **账号**：邮箱验证码 + 密码登录 + JWT 会话（多端设备管理）；生产必须通过环境变量配置 SMTP 并关闭 `AUTH_DEV_MODE`；不写入任何密钥。
+- **账号**：邮箱验证码 + 密码登录 + JWT 会话（多端设备管理）；生产必须通过服务器 `.env` 配置 SMTP 并关闭 `AUTH_DEV_MODE`；`.env` 与密钥禁止入库。
+- **小程序**：正式 AppID 沿用徒步地球 `wx73248e013d48b534`（`manifest.json`），不得改成其他未确认 AppID。
 
 ## 代码规范
 
@@ -32,7 +36,7 @@
 
 - 软件版本格式 `v主.预发布.测试`；第一位正式版、第二位预发布版、第三位测试版；当前所有版本为测试版 `v0.0.x`。
 - 版本号唯一来源为根目录 `VERSION`，同步更新根/前端/后端 `package.json` 的 `version`、`manifest.json` 的 `versionName`，并确保 `/api/health`、`/api/meta` 与页面顶栏一致。
-- 文档版本从 v0 开始（当前 v0.2）；重要变更同步更新 `00-产品与架构设计/` 下架构、契约、交接文档与 `12-运营与迭代闭环/CHANGELOG-v0.3.md`。
+- 文档版本从 v0 开始（当前 v0.3）；重要变更同步更新 `00-产品与架构设计/` 下架构、契约、交接文档与 `12-运营与迭代闭环/CHANGELOG-v0.3.md`。
 
 ## 安全与产品边界
 
@@ -44,5 +48,5 @@
 
 ## 交付检查
 
-- 修改后至少执行：`npm run check`（vue-tsc + FastAPI pytest）与 `npm run build:web`（必要时 `npm run build:mp-weixin`）；涉及部署时按 `10-部署上架/README.md` 更新并验证线上 `/api/health` 与 `/api/meta`。
+- 修改后至少执行：`npm run check`（vue-tsc + FastAPI pytest 25 项）与 `npm run build:web`、`npm run build:mp-weixin`（涉及桌面端时 `npm run build:desktop`）；涉及部署时按 `10-部署上架/README.md` 更新并验证线上 `/api/health` 与 `/api/meta`。
 - 每次重要交付更新 `00-产品与架构设计/HANDOFF-v0.3.md`，记录已完成、未完成与验证证据。

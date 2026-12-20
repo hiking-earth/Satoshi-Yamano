@@ -3,7 +3,7 @@
  * 职责：统一封装 uni.request（H5 / App / 小程序 / Tauri 桌面端通用），附带 X-Client-Id、X-Client-Platform
  * 与登录 Bearer Token，统一解析 FastAPI 的 { error: { code, message } } 错误格式。
  * 接口地址：H5 同源使用相对路径；Tauri 桌面端、App、微信小程序默认访问线上域名，
- * 可用 VITE_API_BASE 覆盖；请求超时 60 秒以覆盖 DSH/LLM 摘要耗时。
+ * 可用 VITE_API_BASE 覆盖；请求超时 90 秒以覆盖 DSH/LLM 推理耗时。
  */
 import { detectPlatform } from '@/config/platforms';
 import { clearSession, getToken } from '@/store/session';
@@ -56,7 +56,7 @@ export function request<T>(path: string, options: RequestOptions = {}): Promise<
       method: method as never,
       data: options.data as never,
       header,
-      timeout: 60000,
+      timeout: 90000,
       success: (response) => {
         const status = response.statusCode || 0;
         const payload = response.data as Record<string, unknown> | null;

@@ -1,4 +1,16 @@
-# 变更日志（CHANGELOG）· 文档 v0.2
+# 变更日志（CHANGELOG）· 文档 v0.3
+
+## v0.0.3（2026-12-21，测试版）
+
+### 新增与变更
+- **DSH SDK Agent**：后端摘要层改为 DeepSeek Harness Python SDK（官方源码适配副本 `app/vendor/deepseek_harness` 固定提交 `9e7a0955` + npm `@deepseek-ai/dsh@0.3.0-rc.4`）；`dsh_runtime.py` 以 `sdk-minimal` + `dsh_patch.yml` 禁用 shell/文件/子进程/终端/MCP 等全部工具，只做规则结论摘要；子进程仅继承最小安全环境变量；并发上限 2、超时 40 秒，失败回退规则 Agent。
+- **用户自定义 LLM**：新增账号级 OpenAI 兼容接口配置（`GET/PUT/PATCH/DELETE /api/account/llm`、`POST /api/account/llm/test`），Fernet 加密密钥、掩码返回、SSRF/HTTPS 校验；Agent 对话与规划摘要优先使用自定义模型；前端「账号与多端」页新增配置卡片。
+- **真实邮箱发信**：线上启用阿里云邮件推送 DirectMail（域名 `mail.nanyuai.top`、发信地址 `verify@mail.nanyuai.top`、`smtpdm.aliyun.com:465`），设置 `AUTH_DEV_MODE=0`，真实验证码发信；删除 `mail.yipu.nanyuai.top` 域名、发信地址及残留 MX/SPF/DKIM/DMARC DNS 记录。
+- **Tauri 2 桌面端**：新增 `01-客户端多端/desktop/`（Cargo/Tauri 配置/自动图标/能力清单），加载 uni-app H5 构建产物，Tauri 源自动指向线上 API；本机构建 `山野智途.app`（4.7MB）与 `山野智途_0.0.3_aarch64.dmg`（2.5MB，hdiutil 校验通过）。
+- **微信小程序 AppID**：`manifest.json` 填入沿用徒步地球的正式 AppID `wx73248e013d48b534`，重新构建 `mp-weixin` 产物。
+- **部署**：Dockerfile 改为三阶段（Node 构建 H5 → Node 安装 DSH CLI → Python 3.12 运行时）；compose 支持 `.env` 注入 SMTP 与 DeepSeek 密钥，保留 `data/` 与 `.env`；服务器增加 2GB swap。
+- **测试**：pytest 由 22 项增至 25 项（新增自定义 LLM 加密/掩码/测试连接/Agent 生效/SSRF 校验/注销清理）；vue-tsc 0 错误；H5、微信小程序、Tauri 构建通过。
+- **文档**：全部升级为 v0.3 / v0.0.3，补充架构、边界、隐私、契约（Markdown + OpenAPI v0.3）、多端矩阵与 HANDOFF 线上证据。
 
 ## v0.0.2（2026-12-21，测试版）
 

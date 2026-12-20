@@ -69,8 +69,9 @@ class Settings:
     dsh_bin: str = ""
     dsh_home: str = ""
     dsh_model: str = "deepseek-flash"
+    dsh_reasoning_effort: str = "low"
     dsh_profile: str = "sdk-minimal"
-    dsh_timeout_seconds: float = 40.0
+    dsh_timeout_seconds: float = 45.0
     llm_allow_private_base_url: bool = False
     weather_offline: bool = False
 
@@ -131,8 +132,9 @@ class Settings:
             dsh_bin=os.getenv("DSH_BIN", "").strip() or (shutil.which("dsh") or ""),
             dsh_home=os.getenv("DSH_HOME", "").strip(),
             dsh_model=os.getenv("DSH_MODEL", "deepseek-flash").strip() or "deepseek-flash",
+            dsh_reasoning_effort=os.getenv("DSH_REASONING_EFFORT", "low").strip() or "low",
             dsh_profile=os.getenv("DSH_PROFILE", "sdk-minimal").strip() or "sdk-minimal",
-            dsh_timeout_seconds=float(os.getenv("DSH_TIMEOUT_SECONDS", "40")),
+            dsh_timeout_seconds=float(os.getenv("DSH_TIMEOUT_SECONDS", "45")),
             llm_allow_private_base_url=_bool_env("LLM_ALLOW_PRIVATE_BASE_URL", False),
             weather_offline=_bool_env("WEATHER_OFFLINE", False),
         )

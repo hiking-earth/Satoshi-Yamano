@@ -1,31 +1,37 @@
 openapi: 3.1.0
 info:
   title: 山野智途 MVP API
-  version: 0.2.0
-  description: |
-    山野智途（软件 v0.0.2，测试版）FastAPI 接口契约 v0.2。
+  version: 0.3.0
+  description: '山野智途（软件 v0.0.3，测试版）FastAPI 接口契约 v0.3。
+
     - 字段统一 camelCase；请求头 X-Client-Platform / X-Client-Id / Authorization Bearer。
+
     - 更新接口同时支持 PUT 与 PATCH（前端使用 PUT 以兼容微信小程序）。
+
     - 错误：{ "error": { "code": "...", "message": "...", "retryAfter": 0 } }
+
     - 运行时实时契约：/api/docs 与 /api/openapi.json（FastAPI 自动生成）。
+
+    '
 servers:
-  - url: https://shanyezhitu.nanyuai.top
-    description: 生产（阿里云香港 ECS + Caddy HTTPS）
-  - url: http://127.0.0.1:8000
-    description: 本地开发
+- url: https://shanyezhitu.nanyuai.top
+  description: 生产（阿里云香港 ECS + Caddy HTTPS）
+- url: http://127.0.0.1:8000
+  description: 本地开发
 tags:
-  - name: system
-  - name: routes
-  - name: weather
-  - name: gear
-  - name: trips
-  - name: insole
-  - name: account
-  - name: agent
+- name: system
+- name: routes
+- name: weather
+- name: gear
+- name: trips
+- name: insole
+- name: account
+- name: agent
 paths:
   /api/health:
     get:
-      tags: [system]
+      tags:
+      - system
       summary: 健康检查
       responses:
         '200':
@@ -35,30 +41,51 @@ paths:
               schema:
                 type: object
                 properties:
-                  status: { type: string, const: ok }
-                  name: { type: string }
-                  version: { type: string, example: v0.0.2 }
-                  stage: { type: string, enum: [test, prerelease, official] }
-                  time: { type: string, format: date-time }
+                  status:
+                    type: string
+                    const: ok
+                  name:
+                    type: string
+                  version:
+                    type: string
+                    example: v0.0.2
+                  stage:
+                    type: string
+                    enum:
+                    - test
+                    - prerelease
+                    - official
+                  time:
+                    type: string
+                    format: date-time
   /api/meta:
     get:
-      tags: [system]
+      tags:
+      - system
       summary: 平台元信息（版本/技术栈/多端矩阵/账号与 Agent 配置状态）
       responses:
         '200':
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Meta' }
+              schema:
+                $ref: '#/components/schemas/Meta'
   /api/platforms/{platform}:
     get:
-      tags: [system]
+      tags:
+      - system
       summary: 单端功能矩阵
       parameters:
-        - in: path
-          name: platform
-          required: true
-          schema: { type: string, enum: [h5, desktop, app, mp-weixin] }
+      - in: path
+        name: platform
+        required: true
+        schema:
+          type: string
+          enum:
+          - h5
+          - desktop
+          - app
+          - mp-weixin
       responses:
         '200':
           description: OK
@@ -67,12 +94,18 @@ paths:
               schema:
                 type: object
                 properties:
-                  platform: { $ref: '#/components/schemas/PlatformInfo' }
-                  all: { type: array, items: { type: string } }
-        '404': { $ref: '#/components/responses/NotFound' }
+                  platform:
+                    $ref: '#/components/schemas/PlatformInfo'
+                  all:
+                    type: array
+                    items:
+                      type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/routes:
     get:
-      tags: [routes]
+      tags:
+      - routes
       summary: 路线列表摘要
       responses:
         '200':
@@ -82,13 +115,19 @@ paths:
               schema:
                 type: object
                 properties:
-                  version: { type: string }
-                  routes: { type: array, items: { $ref: '#/components/schemas/Route' } }
+                  version:
+                    type: string
+                  routes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Route'
   /api/routes/{id}:
     get:
-      tags: [routes]
+      tags:
+      - routes
       summary: 路线详情
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters:
+      - $ref: '#/components/parameters/Id'
       responses:
         '200':
           description: OK
@@ -97,11 +136,14 @@ paths:
               schema:
                 type: object
                 properties:
-                  route: { $ref: '#/components/schemas/Route' }
-        '404': { $ref: '#/components/responses/NotFound' }
+                  route:
+                    $ref: '#/components/schemas/Route'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/brief/parse:
     post:
-      tags: [routes]
+      tags:
+      - routes
       summary: 自然语言解析为需求草稿
       requestBody:
         required: true
@@ -110,7 +152,9 @@ paths:
             schema:
               type: object
               properties:
-                text: { type: string, maxLength: 300 }
+                text:
+                  type: string
+                  maxLength: 300
       responses:
         '200':
           description: OK
@@ -119,43 +163,70 @@ paths:
               schema:
                 type: object
                 properties:
-                  brief: { $ref: '#/components/schemas/PlanBrief' }
-                  hints: { type: array, items: { type: string } }
-                  followUps: { type: array, items: { $ref: '#/components/schemas/FollowUp' } }
+                  brief:
+                    $ref: '#/components/schemas/PlanBrief'
+                  hints:
+                    type: array
+                    items:
+                      type: string
+                  followUps:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FollowUp'
   /api/plan:
     post:
-      tags: [routes]
+      tags:
+      - routes
       summary: 生成三套可解释方案（规则引擎 + 可选 LLM 摘要）
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/BriefInput' }
+            schema:
+              $ref: '#/components/schemas/BriefInput'
       responses:
         '200':
           description: 规划结果
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PlanResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+              schema:
+                $ref: '#/components/schemas/PlanResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/weather:
     get:
-      tags: [weather]
+      tags:
+      - weather
       summary: Open-Meteo 天气窗口（失败返回 available=false）
       parameters:
-        - { in: query, name: lat, required: true, schema: { type: number } }
-        - { in: query, name: lon, required: true, schema: { type: number } }
-        - { in: query, name: date, schema: { type: string, format: date } }
+      - in: query
+        name: lat
+        required: true
+        schema:
+          type: number
+      - in: query
+        name: lon
+        required: true
+        schema:
+          type: number
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
       responses:
         '200':
           description: 天气窗口
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/WeatherWindow' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+              schema:
+                $ref: '#/components/schemas/WeatherWindow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/gear:
     get:
-      tags: [gear]
+      tags:
+      - gear
       summary: 装备账本列表与汇总
       responses:
         '200':
@@ -165,21 +236,29 @@ paths:
               schema:
                 type: object
                 properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/GearRecord' } }
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GearRecord'
                   summary:
                     type: object
                     properties:
-                      count: { type: integer }
-                      totalCost: { type: number }
-                      attention: { type: integer }
+                      count:
+                        type: integer
+                      totalCost:
+                        type: number
+                      attention:
+                        type: integer
     post:
-      tags: [gear]
+      tags:
+      - gear
       summary: 登记装备
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/GearInput' }
+            schema:
+              $ref: '#/components/schemas/GearInput'
       responses:
         '201':
           description: Created
@@ -188,18 +267,23 @@ paths:
               schema:
                 type: object
                 properties:
-                  item: { $ref: '#/components/schemas/GearRecord' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+                  item:
+                    $ref: '#/components/schemas/GearRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/gear/{id}:
     put:
-      tags: [gear]
+      tags:
+      - gear
       summary: 更新装备（同时支持 PATCH）
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters:
+      - $ref: '#/components/parameters/Id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/GearInput' }
+            schema:
+              $ref: '#/components/schemas/GearInput'
       responses:
         '200':
           description: OK
@@ -208,23 +292,31 @@ paths:
               schema:
                 type: object
                 properties:
-                  item: { $ref: '#/components/schemas/GearRecord' }
-        '404': { $ref: '#/components/responses/NotFound' }
+                  item:
+                    $ref: '#/components/schemas/GearRecord'
+        '404':
+          $ref: '#/components/responses/NotFound'
     patch:
-      tags: [gear]
+      tags:
+      - gear
       summary: 更新装备（PATCH 别名，兼容旧调用）
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters:
+      - $ref: '#/components/parameters/Id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/GearInput' }
+            schema:
+              $ref: '#/components/schemas/GearInput'
       responses:
-        '200': { description: OK }
+        '200':
+          description: OK
     delete:
-      tags: [gear]
+      tags:
+      - gear
       summary: 删除装备
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters:
+      - $ref: '#/components/parameters/Id'
       responses:
         '200':
           description: OK
@@ -232,11 +324,15 @@ paths:
             application/json:
               schema:
                 type: object
-                properties: { ok: { type: boolean } }
-        '404': { $ref: '#/components/responses/NotFound' }
+                properties:
+                  ok:
+                    type: boolean
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/trips:
     get:
-      tags: [trips]
+      tags:
+      - trips
       summary: 行程列表（附复盘 report）
       responses:
         '200':
@@ -246,15 +342,20 @@ paths:
               schema:
                 type: object
                 properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/Trip' } }
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trip'
     post:
-      tags: [trips]
+      tags:
+      - trips
       summary: 保存行程
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/TripInput' }
+            schema:
+              $ref: '#/components/schemas/TripInput'
       responses:
         '201':
           description: Created
@@ -263,12 +364,15 @@ paths:
               schema:
                 type: object
                 properties:
-                  trip: { $ref: '#/components/schemas/Trip' }
+                  trip:
+                    $ref: '#/components/schemas/Trip'
   /api/trips/{id}:
     get:
-      tags: [trips]
+      tags:
+      - trips
       summary: 行程详情
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters:
+      - $ref: '#/components/parameters/Id'
       responses:
         '200':
           description: OK
@@ -277,17 +381,22 @@ paths:
               schema:
                 type: object
                 properties:
-                  trip: { $ref: '#/components/schemas/Trip' }
-        '404': { $ref: '#/components/responses/NotFound' }
+                  trip:
+                    $ref: '#/components/schemas/Trip'
+        '404':
+          $ref: '#/components/responses/NotFound'
     put:
-      tags: [trips]
+      tags:
+      - trips
       summary: 更新行程（同时支持 PATCH）
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters:
+      - $ref: '#/components/parameters/Id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/TripPatch' }
+            schema:
+              $ref: '#/components/schemas/TripPatch'
       responses:
         '200':
           description: OK
@@ -296,24 +405,34 @@ paths:
               schema:
                 type: object
                 properties:
-                  trip: { $ref: '#/components/schemas/Trip' }
-        '404': { $ref: '#/components/responses/NotFound' }
+                  trip:
+                    $ref: '#/components/schemas/Trip'
+        '404':
+          $ref: '#/components/responses/NotFound'
     patch:
-      tags: [trips]
+      tags:
+      - trips
       summary: 更新行程（PATCH 别名）
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters:
+      - $ref: '#/components/parameters/Id'
       responses:
-        '200': { description: OK }
+        '200':
+          description: OK
     delete:
-      tags: [trips]
+      tags:
+      - trips
       summary: 删除行程
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters:
+      - $ref: '#/components/parameters/Id'
       responses:
-        '200': { description: OK }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: OK
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/insole/sessions:
     get:
-      tags: [insole]
+      tags:
+      - insole
       summary: 足垫会话列表
       responses:
         '200':
@@ -323,9 +442,13 @@ paths:
               schema:
                 type: object
                 properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/InsoleSession' } }
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InsoleSession'
     post:
-      tags: [insole]
+      tags:
+      - insole
       summary: 提交特征帧（insole-feature-frame-v1）并解算
       requestBody:
         required: true
@@ -333,15 +456,22 @@ paths:
           application/json:
             schema:
               type: object
-              required: [frames]
+              required:
+              - frames
               properties:
-                name: { type: string }
-                activity: { type: string, enum: [walk, run] }
+                name:
+                  type: string
+                activity:
+                  type: string
+                  enum:
+                  - walk
+                  - run
                 frames:
                   type: array
                   minItems: 1
                   maxItems: 7200
-                  items: { $ref: '#/components/schemas/InsoleFrame' }
+                  items:
+                    $ref: '#/components/schemas/InsoleFrame'
       responses:
         '201':
           description: Created
@@ -350,11 +480,14 @@ paths:
               schema:
                 type: object
                 properties:
-                  session: { $ref: '#/components/schemas/InsoleSession' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+                  session:
+                    $ref: '#/components/schemas/InsoleSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/insole/simulate:
     post:
-      tags: [insole]
+      tags:
+      - insole
       summary: 确定性模拟足垫会话
       requestBody:
         required: false
@@ -363,9 +496,20 @@ paths:
             schema:
               type: object
               properties:
-                activity: { type: string, enum: [walk, run], default: walk }
-                durationSec: { type: integer, default: 600, minimum: 30, maximum: 1800 }
-                seed: { type: integer, default: 20261220 }
+                activity:
+                  type: string
+                  enum:
+                  - walk
+                  - run
+                  default: walk
+                durationSec:
+                  type: integer
+                  default: 600
+                  minimum: 30
+                  maximum: 1800
+                seed:
+                  type: integer
+                  default: 20261220
       responses:
         '201':
           description: Created
@@ -374,18 +518,24 @@ paths:
               schema:
                 type: object
                 properties:
-                  session: { $ref: '#/components/schemas/InsoleSession' }
+                  session:
+                    $ref: '#/components/schemas/InsoleSession'
   /api/insole/sessions/{id}:
     get:
-      tags: [insole]
+      tags:
+      - insole
       summary: 足垫会话详情
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters:
+      - $ref: '#/components/parameters/Id'
       responses:
-        '200': { description: OK }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '200':
+          description: OK
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/account/verification-code:
     post:
-      tags: [account]
+      tags:
+      - account
       summary: 发送邮箱验证码（60s 冷却、10 分钟有效、最多 5 次尝试）
       requestBody:
         required: true
@@ -393,10 +543,19 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, purpose]
+              required:
+              - email
+              - purpose
               properties:
-                email: { type: string, format: email }
-                purpose: { type: string, enum: [register, login, reset] }
+                email:
+                  type: string
+                  format: email
+                purpose:
+                  type: string
+                  enum:
+                  - register
+                  - login
+                  - reset
       responses:
         '200':
           description: 已生成验证码；无 SMTP 且演示模式时含 devCode
@@ -405,26 +564,36 @@ paths:
               schema:
                 type: object
                 properties:
-                  sent: { type: boolean }
-                  purpose: { type: string }
-                  expiresIn: { type: integer }
-                  resendAfter: { type: integer }
-                  message: { type: string }
-                  devCode: { type: string }
-        '400': { $ref: '#/components/responses/BadRequest' }
+                  sent:
+                    type: boolean
+                  purpose:
+                    type: string
+                  expiresIn:
+                    type: integer
+                  resendAfter:
+                    type: integer
+                  message:
+                    type: string
+                  devCode:
+                    type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '409':
           description: 邮箱已注册
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Error' }
+              schema:
+                $ref: '#/components/schemas/Error'
         '429':
           description: 发送过于频繁
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Error' }
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/account/register:
     post:
-      tags: [account]
+      tags:
+      - account
       summary: 邮箱验证码注册并登录
       requestBody:
         required: true
@@ -432,23 +601,40 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, code, password]
+              required:
+              - email
+              - code
+              - password
               properties:
-                email: { type: string, format: email }
-                code: { type: string, minLength: 4, maxLength: 8 }
-                password: { type: string, minLength: 8, maxLength: 128 }
-                nickname: { type: string, maxLength: 30 }
+                email:
+                  type: string
+                  format: email
+                code:
+                  type: string
+                  minLength: 4
+                  maxLength: 8
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                nickname:
+                  type: string
+                  maxLength: 30
       responses:
         '201':
           description: Created
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AuthResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '409': { $ref: '#/components/responses/Error' }
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Error'
   /api/account/login:
     post:
-      tags: [account]
+      tags:
+      - account
       summary: 密码或邮箱验证码登录
       requestBody:
         required: true
@@ -456,28 +642,39 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email]
+              required:
+              - email
               properties:
-                email: { type: string, format: email }
-                password: { type: string }
-                code: { type: string }
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                code:
+                  type: string
       responses:
         '200':
           description: OK
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AuthResponse' }
-        '401': { $ref: '#/components/responses/Error' }
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Error'
   /api/account/logout:
     post:
-      tags: [account]
+      tags:
+      - account
       summary: 退出当前会话
       responses:
-        '200': { description: OK }
-        '401': { $ref: '#/components/responses/Error' }
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Error'
   /api/account/me:
     get:
-      tags: [account]
+      tags:
+      - account
       summary: 当前用户与会话
       responses:
         '200':
@@ -487,13 +684,19 @@ paths:
               schema:
                 type: object
                 properties:
-                  user: { $ref: '#/components/schemas/User' }
-                  session: { $ref: '#/components/schemas/Session' }
-                  platforms: { $ref: '#/components/schemas/PlatformMap' }
-                  auth: { type: object }
-        '401': { $ref: '#/components/responses/Error' }
+                  user:
+                    $ref: '#/components/schemas/User'
+                  session:
+                    $ref: '#/components/schemas/Session'
+                  platforms:
+                    $ref: '#/components/schemas/PlatformMap'
+                  auth:
+                    type: object
+        '401':
+          $ref: '#/components/responses/Error'
     put:
-      tags: [account]
+      tags:
+      - account
       summary: 修改昵称（同时支持 PATCH）
       requestBody:
         required: true
@@ -501,18 +704,27 @@ paths:
           application/json:
             schema:
               type: object
-              required: [nickname]
-              properties: { nickname: { type: string, minLength: 1, maxLength: 30 } }
+              required:
+              - nickname
+              properties:
+                nickname:
+                  type: string
+                  minLength: 1
+                  maxLength: 30
       responses:
-        '200': { description: OK }
+        '200':
+          description: OK
     patch:
-      tags: [account]
+      tags:
+      - account
       summary: 修改昵称（PATCH 别名）
       responses:
-        '200': { description: OK }
+        '200':
+          description: OK
   /api/account/devices:
     get:
-      tags: [account]
+      tags:
+      - account
       summary: 多端登录设备列表
       responses:
         '200':
@@ -522,21 +734,32 @@ paths:
               schema:
                 type: object
                 properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/Session' } }
-        '401': { $ref: '#/components/responses/Error' }
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Error'
   /api/account/devices/{sessionId}:
     delete:
-      tags: [account]
+      tags:
+      - account
       summary: 下线指定设备会话
       parameters:
-        - { in: path, name: sessionId, required: true, schema: { type: string } }
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
       responses:
         '200':
           description: OK
-        '404': { $ref: '#/components/responses/NotFound' }
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/account/password/reset:
     post:
-      tags: [account]
+      tags:
+      - account
       summary: 验证码重置密码（吊销全部会话）
       requestBody:
         required: true
@@ -544,17 +767,29 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, code, newPassword]
+              required:
+              - email
+              - code
+              - newPassword
               properties:
-                email: { type: string, format: email }
-                code: { type: string }
-                newPassword: { type: string, minLength: 8, maxLength: 128 }
+                email:
+                  type: string
+                  format: email
+                code:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
       responses:
-        '200': { description: OK }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '200':
+          description: OK
+        '400':
+          $ref: '#/components/responses/BadRequest'
   /api/account:
     delete:
-      tags: [account]
+      tags:
+      - account
       summary: 注销账号并删除名下数据（需 body 密码）
       requestBody:
         required: true
@@ -562,25 +797,37 @@ paths:
           application/json:
             schema:
               type: object
-              required: [password]
-              properties: { password: { type: string, minLength: 8 } }
+              required:
+              - password
+              properties:
+                password:
+                  type: string
+                  minLength: 8
       responses:
-        '200': { description: OK }
-        '401': { $ref: '#/components/responses/Error' }
+        '200':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Error'
   /api/agent/chat:
     post:
-      tags: [agent]
-      summary: Agent 对话（规则工具编排 + 可选 DashScope/OpenAI SDK 摘要）
+      tags:
+      - agent
+      summary: Agent 对话（自定义 OpenAI 模型 > DSH SDK > 规则；工具禁用，只做摘要）
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [message]
+              required:
+              - message
               properties:
-                message: { type: string, minLength: 1, maxLength: 500 }
-                brief: { $ref: '#/components/schemas/BriefInput' }
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                brief:
+                  $ref: '#/components/schemas/BriefInput'
       responses:
         '200':
           description: Agent 回复与工具轨迹
@@ -589,281 +836,719 @@ paths:
               schema:
                 type: object
                 properties:
-                  reply: { type: string }
-                  mode: { type: string, enum: [rule-agent, dashscope-sdk, openai-sdk] }
-                  model: { type: string }
-                  trace: { type: array, items: { $ref: '#/components/schemas/AgentTrace' } }
-                  generatedAt: { type: string }
-                  plan: { $ref: '#/components/schemas/PlanResponse' }
+                  reply:
+                    type: string
+                  mode:
+                    type: string
+                    enum:
+                    - custom-openai-sdk
+                    - dsh-sdk
+                    - dashscope-sdk
+                    - openai-sdk
+                    - rule-agent
+                  model:
+                    type: string
+                  trace:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AgentTrace'
+                  generatedAt:
+                    type: string
+                  plan:
+                    $ref: '#/components/schemas/PlanResponse'
+                  llmNote:
+                    type: string
+  /api/account/llm:
+    get:
+      tags:
+      - account
+      summary: 读取当前用户 LLM 配置与默认模型状态
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+    put:
+      tags: &id001
+      - account
+      summary: 保存 LLM 配置（custom 需公网 HTTPS baseUrl、model；apiKey 首次必填）
+      requestBody: &id002
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LLMConfigInput'
+      responses: &id003
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Error'
+    patch:
+      tags: *id001
+      summary: 保存 LLM 配置（PATCH 别名）
+      requestBody: *id002
+      responses: *id003
+    delete:
+      tags:
+      - account
+      summary: 清除自定义 LLM 配置并恢复平台默认
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMConfigResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+  /api/account/llm/test:
+    post:
+      tags:
+      - account
+      summary: 测试已保存的自定义 OpenAI 兼容模型连通性
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LLMTestResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Error'
+        '502':
+          description: 模型接口调用失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   parameters:
     Id:
       in: path
       name: id
       required: true
-      schema: { type: string }
+      schema:
+        type: string
   responses:
     BadRequest:
       description: 参数无效
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
+          schema:
+            $ref: '#/components/schemas/Error'
     NotFound:
       description: 资源不存在
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
+          schema:
+            $ref: '#/components/schemas/Error'
     Error:
       description: 错误
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Error' }
+          schema:
+            $ref: '#/components/schemas/Error'
   schemas:
     Error:
       type: object
-      required: [error]
+      required:
+      - error
       properties:
         error:
           type: object
-          required: [code, message]
+          required:
+          - code
+          - message
           properties:
-            code: { type: string }
-            message: { type: string }
-            retryAfter: { type: integer }
+            code:
+              type: string
+            message:
+              type: string
+            retryAfter:
+              type: integer
     PlatformInfo:
       type: object
       properties:
-        key: { type: string }
-        label: { type: string }
-        globe: { type: string }
-        status: { type: string }
-        features: { type: array, items: { type: string } }
-        notes: { type: string }
+        key:
+          type: string
+        label:
+          type: string
+        globe:
+          type: string
+        status:
+          type: string
+        features:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
     PlatformMap:
       type: object
-      additionalProperties: { $ref: '#/components/schemas/PlatformInfo' }
+      additionalProperties:
+        $ref: '#/components/schemas/PlatformInfo'
     Meta:
       type: object
       properties:
-        name: { type: string }
-        version: { type: string }
-        stage: { type: string }
-        versionScheme: { type: string }
-        technology: { type: object }
-        activities: { type: array, items: { type: string } }
-        gearCategories: { type: array, items: { type: string } }
-        insoleProtocol: { type: string }
-        insoleDisclaimer: { type: string }
-        boundaries: { type: array, items: { type: string } }
-        routeCount: { type: integer }
-        platforms: { $ref: '#/components/schemas/PlatformMap' }
-        auth: { type: object }
-        agent: { type: object }
+        name:
+          type: string
+        version:
+          type: string
+        stage:
+          type: string
+        versionScheme:
+          type: string
+        technology:
+          type: object
+        activities:
+          type: array
+          items:
+            type: string
+        gearCategories:
+          type: array
+          items:
+            type: string
+        insoleProtocol:
+          type: string
+        insoleDisclaimer:
+          type: string
+        boundaries:
+          type: array
+          items:
+            type: string
+        routeCount:
+          type: integer
+        platforms:
+          $ref: '#/components/schemas/PlatformMap'
+        auth:
+          type: object
+        agent:
+          type: object
     Route:
       type: object
-      required: [id, name, type, region]
+      required:
+      - id
+      - name
+      - type
+      - region
       properties:
-        id: { type: string }
-        name: { type: string }
-        type: { type: string }
-        region: { type: string }
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        region:
+          type: string
         center:
           type: object
-          properties: { lat: { type: number }, lon: { type: number } }
-        distanceKm: { type: number }
-        ascentM: { type: number }
-        durationHours: { type: number }
-        difficulty: { type: string }
-        riskLevel: { type: string }
-        packStyle: { type: string }
-        bestSeasons: { type: array, items: { type: string } }
-        signal: { type: string }
-        permit: { type: string }
-        supplies: { type: array, items: { type: string } }
-        exits: { type: array, items: { type: string } }
-        rescue: { type: object }
-        riskPoints: { type: array, items: { type: string } }
-        highlights: { type: array, items: { type: string } }
-        elevationProfile: { type: array, items: { type: object } }
-        track: { type: array, items: { type: object } }
-        gearNeeds: { type: array, items: { type: string } }
-        source: { type: object }
-        updatedAt: { type: string }
-        confidence: { type: string }
-        uncertainty: { type: array, items: { type: string } }
-        summary: { type: string }
+          properties:
+            lat:
+              type: number
+            lon:
+              type: number
+        distanceKm:
+          type: number
+        ascentM:
+          type: number
+        durationHours:
+          type: number
+        difficulty:
+          type: string
+        riskLevel:
+          type: string
+        packStyle:
+          type: string
+        bestSeasons:
+          type: array
+          items:
+            type: string
+        signal:
+          type: string
+        permit:
+          type: string
+        supplies:
+          type: array
+          items:
+            type: string
+        exits:
+          type: array
+          items:
+            type: string
+        rescue:
+          type: object
+        riskPoints:
+          type: array
+          items:
+            type: string
+        highlights:
+          type: array
+          items:
+            type: string
+        elevationProfile:
+          type: array
+          items:
+            type: object
+        track:
+          type: array
+          items:
+            type: object
+        gearNeeds:
+          type: array
+          items:
+            type: string
+        source:
+          type: object
+        updatedAt:
+          type: string
+        confidence:
+          type: string
+        uncertainty:
+          type: array
+          items:
+            type: string
+        summary:
+          type: string
     BriefInput:
       type: object
       properties:
-        query: { type: string, maxLength: 300 }
-        activity: { type: string }
-        hours: { type: number }
-        fitness: { type: string }
-        date: { type: string }
-        party: { type: string }
-        budget: { type: number }
-        riskTolerance: { type: string, enum: [保守, 均衡, 进取] }
-        ownedGear: { type: array, items: { type: string } }
-        emergencyContact: { type: string }
+        query:
+          type: string
+          maxLength: 300
+        activity:
+          type: string
+        hours:
+          type: number
+        fitness:
+          type: string
+        date:
+          type: string
+        party:
+          type: string
+        budget:
+          type: number
+        riskTolerance:
+          type: string
+          enum:
+          - 保守
+          - 均衡
+          - 进取
+        ownedGear:
+          type: array
+          items:
+            type: string
+        emergencyContact:
+          type: string
     PlanBrief:
       allOf:
-        - $ref: '#/components/schemas/BriefInput'
-        - type: object
-          properties:
-            parsedHints: { type: array, items: { type: string } }
-            placeHints: { type: array, items: { type: string } }
+      - $ref: '#/components/schemas/BriefInput'
+      - type: object
+        properties:
+          parsedHints:
+            type: array
+            items:
+              type: string
+          placeHints:
+            type: array
+            items:
+              type: string
     FollowUp:
       type: object
       properties:
-        field: { type: string }
-        question: { type: string }
-        options: { type: array, items: { type: string } }
+        field:
+          type: string
+        question:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
     PlanResponse:
       type: object
       properties:
-        version: { type: string }
-        brief: { $ref: '#/components/schemas/PlanBrief' }
-        conditions: { type: array, items: { type: object } }
-        followUps: { type: array, items: { $ref: '#/components/schemas/FollowUp' } }
-        preliminary: { type: boolean }
-        note: { type: string }
-        options: { type: array, items: { type: object } }
-        summary: { type: object }
-        boundaries: { type: array, items: { type: string } }
-        generatedAt: { type: string }
-        weather: { $ref: '#/components/schemas/WeatherWindow' }
-        ai: { type: object }
+        version:
+          type: string
+        brief:
+          $ref: '#/components/schemas/PlanBrief'
+        conditions:
+          type: array
+          items:
+            type: object
+        followUps:
+          type: array
+          items:
+            $ref: '#/components/schemas/FollowUp'
+        preliminary:
+          type: boolean
+        note:
+          type: string
+        options:
+          type: array
+          items:
+            type: object
+        summary:
+          type: object
+        boundaries:
+          type: array
+          items:
+            type: string
+        generatedAt:
+          type: string
+        weather:
+          $ref: '#/components/schemas/WeatherWindow'
+        ai:
+          type: object
     WeatherWindow:
       type: object
-      required: [available, source]
+      required:
+      - available
+      - source
       properties:
-        available: { type: boolean }
-        source: { type: string }
-        fetchedAt: { type: string }
-        reason: { type: string }
-        uncertainty: { type: string }
-        targetDate: { type: [string, 'null'] }
-        target: { type: [object, 'null'] }
-        window: { type: array, items: { type: object } }
-        warnings: { type: array, items: { type: string } }
-        note: { type: string }
+        available:
+          type: boolean
+        source:
+          type: string
+        fetchedAt:
+          type: string
+        reason:
+          type: string
+        uncertainty:
+          type: string
+        targetDate:
+          type:
+          - string
+          - 'null'
+        target:
+          type:
+          - object
+          - 'null'
+        window:
+          type: array
+          items:
+            type: object
+        warnings:
+          type: array
+          items:
+            type: string
+        note:
+          type: string
     GearInput:
       type: object
       properties:
-        name: { type: string, maxLength: 80 }
-        category: { type: string }
-        brand: { type: string }
-        size: { type: string }
-        purchaseDate: { type: string }
-        purchasePrice: { type: number }
-        uses: { type: number }
-        distanceKm: { type: number }
-        washCount: { type: number }
-        notes: { type: string }
+        name:
+          type: string
+          maxLength: 80
+        category:
+          type: string
+        brand:
+          type: string
+        size:
+          type: string
+        purchaseDate:
+          type: string
+        purchasePrice:
+          type: number
+        uses:
+          type: number
+        distanceKm:
+          type: number
+        washCount:
+          type: number
+        notes:
+          type: string
     GearRecord:
       type: object
       properties:
-        id: { type: string }
-        name: { type: string }
-        category: { type: string }
-        purchasePrice: { type: number }
-        uses: { type: number }
-        distanceKm: { type: number }
-        washCount: { type: number }
-        metrics: { type: object }
-        health: { type: object }
-        createdAt: { type: string }
-        updatedAt: { type: string }
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        purchasePrice:
+          type: number
+        uses:
+          type: number
+        distanceKm:
+          type: number
+        washCount:
+          type: number
+        metrics:
+          type: object
+        health:
+          type: object
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
     TripInput:
       type: object
-      required: [title]
+      required:
+      - title
       properties:
-        title: { type: string, maxLength: 100 }
-        routeId: { type: string }
-        routeName: { type: string }
-        date: { type: string }
-        role: { type: string }
-        status: { type: string, enum: [planned, completed] }
-        plan: { type: object }
-        actual: { type: object }
-        gearUsed: { type: array, items: { type: string } }
-        feedback: { type: object }
+        title:
+          type: string
+          maxLength: 100
+        routeId:
+          type: string
+        routeName:
+          type: string
+        date:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+          enum:
+          - planned
+          - completed
+        plan:
+          type: object
+        actual:
+          type: object
+        gearUsed:
+          type: array
+          items:
+            type: string
+        feedback:
+          type: object
     TripPatch:
       type: object
       properties:
-        title: { type: string }
-        status: { type: string, enum: [planned, completed] }
-        actual: { type: object }
-        feedback: { type: object }
-        gearUsed: { type: array, items: { type: string } }
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - planned
+          - completed
+        actual:
+          type: object
+        feedback:
+          type: object
+        gearUsed:
+          type: array
+          items:
+            type: string
     Trip:
       type: object
       properties:
-        id: { type: string }
-        title: { type: string }
-        routeName: { type: string }
-        date: { type: string }
-        status: { type: string }
-        plan: { type: object }
-        actual: { type: object }
-        gearUsed: { type: array, items: { type: string } }
-        feedback: { type: object }
-        report: { type: object }
-        createdAt: { type: string }
-        updatedAt: { type: string }
+        id:
+          type: string
+        title:
+          type: string
+        routeName:
+          type: string
+        date:
+          type: string
+        status:
+          type: string
+        plan:
+          type: object
+        actual:
+          type: object
+        gearUsed:
+          type: array
+          items:
+            type: string
+        feedback:
+          type: object
+        report:
+          type: object
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
     InsoleFrame:
       type: object
-      required: [pressure]
+      required:
+      - pressure
       properties:
-        seq: { type: integer }
-        ts: { type: integer }
-        activity: { type: string }
-        steps: { type: number }
+        seq:
+          type: integer
+        ts:
+          type: integer
+        activity:
+          type: string
+        steps:
+          type: number
         pressure:
           type: object
           properties:
-            left: { type: array, items: { type: number }, minItems: 4, maxItems: 4 }
-            right: { type: array, items: { type: number }, minItems: 4, maxItems: 4 }
-        impactG: { type: number }
-        contactMs: { type: number }
+            left:
+              type: array
+              items:
+                type: number
+              minItems: 4
+              maxItems: 4
+            right:
+              type: array
+              items:
+                type: number
+              minItems: 4
+              maxItems: 4
+        impactG:
+          type: number
+        contactMs:
+          type: number
     InsoleSession:
       type: object
       properties:
-        id: { type: string }
-        name: { type: string }
-        activity: { type: string }
-        source: { type: string }
-        metrics: { type: object }
-        createdAt: { type: string }
+        id:
+          type: string
+        name:
+          type: string
+        activity:
+          type: string
+        source:
+          type: string
+        metrics:
+          type: object
+        createdAt:
+          type: string
     User:
       type: object
       properties:
-        id: { type: string }
-        email: { type: string }
-        nickname: { type: string }
-        emailVerified: { type: boolean }
-        createdAt: { type: string }
+        id:
+          type: string
+        email:
+          type: string
+        nickname:
+          type: string
+        emailVerified:
+          type: boolean
+        createdAt:
+          type: string
     Session:
       type: object
       properties:
-        id: { type: string }
-        platform: { type: string }
-        clientId: { type: string }
-        userAgent: { type: string }
-        createdAt: { type: integer }
-        expiresAt: { type: integer }
-        current: { type: boolean }
+        id:
+          type: string
+        platform:
+          type: string
+        clientId:
+          type: string
+        userAgent:
+          type: string
+        createdAt:
+          type: integer
+        expiresAt:
+          type: integer
+        current:
+          type: boolean
     AuthResponse:
       type: object
       properties:
-        token: { type: string }
-        expiresAt: { type: integer }
-        user: { $ref: '#/components/schemas/User' }
-        session: { $ref: '#/components/schemas/Session' }
-        platforms: { $ref: '#/components/schemas/PlatformMap' }
+        token:
+          type: string
+        expiresAt:
+          type: integer
+        user:
+          $ref: '#/components/schemas/User'
+        session:
+          $ref: '#/components/schemas/Session'
+        platforms:
+          $ref: '#/components/schemas/PlatformMap'
     AgentTrace:
       type: object
       properties:
-        tool: { type: string }
-        args: { type: object }
-        summary: { type: string }
+        tool:
+          type: string
+        args:
+          type: object
+        summary:
+          type: string
+    LLMConfigInput:
+      type: object
+      required:
+      - mode
+      properties:
+        mode:
+          type: string
+          enum:
+          - default
+          - custom
+        baseUrl:
+          type: string
+          maxLength: 300
+        apiKey:
+          type: string
+          maxLength: 256
+        model:
+          type: string
+          maxLength: 80
+    LLMConfigView:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+          - default
+          - custom
+        baseUrl:
+          type: string
+        model:
+          type: string
+        apiKeyMasked:
+          type: string
+          example: sk-…5678
+        apiKeySet:
+          type: boolean
+        updatedAt:
+          type: string
+    LLMConfigResponse:
+      type: object
+      properties:
+        config:
+          $ref: '#/components/schemas/LLMConfigView'
+        defaults:
+          type: object
+          properties:
+            engine:
+              type: string
+            model:
+              type: string
+            dsh:
+              type: object
+              properties:
+                engine:
+                  type: string
+                sdkVersion:
+                  type: string
+                enabled:
+                  type: boolean
+                available:
+                  type: boolean
+                model:
+                  type: string
+                deepseekConfigured:
+                  type: boolean
+            sampleBaseUrl:
+              type: string
+            sampleModel:
+              type: string
+        message:
+          type: string
+    LLMTestResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        model:
+          type: string
+        reply:
+          type: string
+        latencyMs:
+          type: integer

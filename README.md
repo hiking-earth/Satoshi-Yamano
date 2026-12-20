@@ -1,16 +1,17 @@
 # 山野智途 · AI 路线规划与智能足垫感知平台（MVP）
 
-> 版本：**v0.0.2**（测试版，`v主.预发布.测试` 规则）｜文档版本：v0.2
+> 版本：**v0.0.3**（测试版，`v主.预发布.测试` 规则）｜文档版本：v0.3
 > 在线体验：<https://shanyezhitu.nanyuai.top>（阿里云香港 ECS + Docker Compose + Caddy 自动 HTTPS）
 > 唯一仓库：<https://github.com/hiking-earth/Satoshi-Yamano>（唯一 `main` 分支）
 
-山野智途面向徒步、越野跑、骑行、滑雪、自驾、攀岩与水上七类户外运动，把「去哪条线、带什么、什么时候该调整」变成可解释、可核对的决策。本版本按商业企划案完成 **v0.0.2 技术重构**：
+山野智途面向徒步、越野跑、骑行、滑雪、自驾、攀岩与水上七类户外运动，把「去哪条线、带什么、什么时候该调整」变成可解释、可核对的决策。当前 **v0.0.3** 在 v0.0.2 多端重构基础上完成：
 
 - **3D 地球为核心（沿用徒步地球风格）**：复用旧版 `ExploreGlobe.vue` 与 NASA Blue Marble 纹理解算器，深空背景 + 可拖拽/缩放 3D 地球 + 路线锚点；H5 / App / 微信小程序同一套 Canvas 实现（小程序自动降采样）。
-- **前端 uni-app 多端**：Vue 3 + TypeScript + Vite + `@dcloudio/uni-ui` 组件库；一份代码构建 H5、桌面端（Tauri 包裹 H5，规划中）、移动 App（app-plus）与微信小程序。
-- **后端 FastAPI + Agent**：Python FastAPI + Pydantic v2 + SQLite；Agent 单一智能体按意图调度规则工具，并可选接入 **DashScope SDK / OpenAI SDK** 做自然语言摘要（失败自动回退规则结论）。
-- **账号与邮箱验证码迁移到阿里云服务器**：Cloudflare / CloudBase 不再使用；FastAPI 提供邮箱验证码注册/登录、密码登录、重置密码、JWT 会话、多端设备管理、资料修改与注销（SMTP 可配置，未配置时演示模式返回 devCode）。
-- **多端功能分类**：`/api/meta` 与「账号与多端」页展示 H5 / 桌面端 / App / 微信小程序 的功能矩阵；前后端记录 `X-Client-Platform`。
+- **uni-app 多端 + Tauri 2 桌面端**：Vue 3 + TypeScript + Vite + `@dcloudio/uni-ui` 一套代码；H5 已上线、微信小程序已构建（AppID `wx73248e013d48b534`，沿用徒步地球正式小程序 ID）、桌面端 `01-客户端多端/desktop/` 以 Tauri 2 包裹 H5（本机已产出 `山野智途.app` 与 dmg）。
+- **后端 FastAPI + DSH SDK Agent**：Python FastAPI + Pydantic v2 + SQLite；Agent 先由规则工具编排得到确定性结论，摘要层默认走 **DeepSeek Harness Python SDK（DSH）**（服务端禁用全部工具，只做摘要），失败自动回退规则 Agent。
+- **用户自定义 OpenAI 兼容模型**：登录后在「账号与多端」页可填写自己的 Base URL / API Key / 模型名；API Key 由 JWT 密钥派生的 Fernet 密钥加密落库、仅返回末 4 位掩码，接口地址做 HTTPS 与 SSRF 校验，支持保存与测试连接；自定义模型优先于平台默认。
+- **账号与真实邮箱验证码**：Cloudflare / CloudBase 已移除；FastAPI 提供邮箱验证码注册/登录、密码登录、重置密码、JWT 会话、多端设备管理、注销。线上已配置阿里云邮件推送（发信域名 `mail.nanyuai.top`，发信地址 `verify@mail.nanyuai.top`，`AUTH_DEV_MODE=0`），真实验证码发信。
+- **多端功能分类**：`/api/meta` 与「账号与多端」页展示 H5 / 桌面端 / App / 微信小程序 功能矩阵；前后端记录 `X-Client-Platform`。
 - **可解释规划**：稳妥 / 挑战 / 保底撤退三套方案（五维评分）、装备清单缺口与预算、出发检查单、应急卡、Open-Meteo 天气窗口降级、装备账本、足垫特征帧指标演示、行程复盘。
 
 ## 技术栈
@@ -18,14 +19,15 @@
 | 层 | 选型 |
 | --- | --- |
 | 前端 | uni-app（3.0.0-5020620260917001）+ Vue 3.4 + TypeScript + Vite 5.2 + uni-ui；Canvas 2D 逆正交投影 3D 地球 |
-| 后端 | FastAPI 0.115 + Pydantic 2 + SQLite（标准库 sqlite3）+ httpx + PyJWT + smtplib |
-| Agent / SDK | 规则 Agent（离线可用）+ `dashscope` SDK（通义千问）+ `openai` SDK（OpenAI 兼容） |
+| 桌面端 | Tauri 2（Rust 壳 + 系统 WebView）加载 uni-app H5 构建产物；capabilities 仅 `core:default` |
+| 后端 | FastAPI 0.115 + Pydantic 2 + SQLite（标准库 sqlite3）+ httpx + PyJWT + `cryptography` + smtplib |
+| Agent / SDK | **DeepSeek Harness（DSH）Python SDK**（vendored 官方源码适配副本 `app/vendor/deepseek_harness`，运行时 `@deepseek-ai/dsh@0.3.0-rc.4`，`sdk-minimal` + 禁用工具补丁）+ 用户自定义 OpenAI 兼容接口（`openai` SDK）+ DashScope/OpenAI 环境变量兜底 + 规则 Agent |
 | 数据源 | Open-Meteo 公开天气接口；11 条示例路线档案（须按官方公告复核） |
-| 部署 | Docker 多阶段构建（Node 构建 H5 → Python 运行 FastAPI）+ Caddy 自动 HTTPS，香港 ECS `/opt/shanyezhitu` |
+| 部署 | Docker 多阶段（Node 构建 H5 → Node 安装 DSH CLI → Python 3.12 运行 FastAPI + 托管 H5）+ Caddy 自动 HTTPS，香港 ECS `/opt/shanyezhitu` |
 
 ## 快速开始
 
-环境：Node.js ≥ 22.13，Python ≥ 3.12（见 `.nvmrc`）。
+环境：Node.js ≥ 22.13，Python ≥ 3.12，Rust ≥ 1.77（仅桌面端构建）。详见 `.nvmrc`。
 
 ```bash
 # 后端（FastAPI）
@@ -37,54 +39,53 @@ npm run dev:api            # http://127.0.0.1:8000 （/api/docs 可看 OpenAPI�
 npm --prefix 01-客户端多端/pc-web install
 npm run dev:web            # http://localhost:5173
 
-# 构建与检查
-npm run check              # vue-tsc 类型检查 + 后端 pytest（22 项）
+# 检查与构建
+npm run check              # vue-tsc 类型检查 + 后端 pytest（25 项）
 npm run build:web          # H5 → 01-客户端多端/pc-web/dist/build/h5
-npm run build:mp-weixin    # 微信小程序 → dist/build/mp-weixin
+npm run build:mp-weixin    # 微信小程序 → dist/build/mp-weixin（AppID wx73248e013d48b534）
+npm run build:desktop      # Tauri 2：构建 H5 → 编译 .app / .dmg（macOS）
 ```
 
-生产运行（同源托管 H5 + API）：
+本地启用 DSH SDK（可选；不配置时 Agent 走规则结论）：
 
 ```bash
-cd 03-业务服务集群/backend
-WEB_DIST=../../01-客户端多端/pc-web/dist/build/h5 uvicorn app.main:app --host 0.0.0.0 --port 3000
+export DEEPSEEK_API_KEY=sk-xxx        # DeepSeek 官方 key
+export DSH_BIN=/path/to/dsh           # 可选：dsh 可执行文件；项目内 npm install @deepseek-ai/dsh 后包装脚本
+export DSH_MODEL=deepseek-flash       # 默认 deepseek-flash
 ```
+
+生产运行（同源托管 H5 + API）：见 [`10-部署上架/README.md`](10-部署上架/README.md)，敏感值写入服务器 `10-部署上架/.env`（不入库）。
 
 ## 目录结构（0–12 层，保留全部历史命名目录）
 
 ```text
-00-产品与架构设计/       PRD、架构(v0.2)、边界、版本规范、接口契约、多端矩阵、交接文档、历史 docs/handover
-01-客户端多端/pc-web/    uni-app 多端前端（Vue3/TS/Vite/uni-ui + 3D 地球）；其余旧目录保留（空目录 .gitkeep）
+00-产品与架构设计/       PRD、架构、边界、版本规范、接口契约、多端矩阵、交接文档、历史 docs/handover
+01-客户端多端/pc-web/    uni-app 多端前端（Vue3/TS/Vite/uni-ui + 3D 地球）
+01-客户端多端/desktop/   Tauri 2 桌面端（src-tauri Rust 壳 + 图标，复用 ../pc-web H5 产物）
 02-接入与安全层/         contracts/openapi-v0.3.yaml；安全头与接入由 FastAPI 中间件实现
-03-业务服务集群/backend/ FastAPI 应用：routers / services / data / tests
-04-AI能力层/             Agent 编排与 SDK 适配说明
+03-业务服务集群/backend/ FastAPI 应用：routers / services / data / tests / vendor(DSH SDK) / dsh_patch.yml
+04-AI能力层/             Agent 编排、DSH SDK 适配、自定义 OpenAI 模型说明
 05-中间件层/             无自建中间件（Caddy + 单进程 FastAPI）
-06-存储层/               SQLite（DATA_DIR/shanyezhitu.db）与 Docker 数据卷
-07-安全与合规/           隐私说明、邮箱/账号数据边界、安全声明
-08-测试与质量/           pytest 22 项 + vue-tsc + H5/小程序双端构建
+06-存储层/               SQLite（DATA_DIR/shanyezhitu.db，含 user_llm_configs 加密表）与 Docker 数据卷
+07-安全与合规/           隐私说明、LLM 密钥加密、邮箱/账号数据边界、安全声明
+08-测试与质量/           pytest 25 项 + vue-tsc + H5/小程序双端构建 + Tauri 构建
 09-工程化与CI-CD/        CI 工作流说明与工程约定
-10-部署上架/             Dockerfile（多阶段）、docker-compose.yml、Caddyfile、deploy.sh
-11-可观测与运维/         /api/health、/api/docs、日志与运维手册
-12-运营与迭代闭环/       CHANGELOG(v0.2)、后续迭代计划
+10-部署上架/             Dockerfile（三阶段含 DSH）、docker-compose.yml、.env.example、Caddyfile、deploy.sh
+11-可观测与运维/         /api/health、/api/meta、/api/docs、日志与运维手册
+12-运营与迭代闭环/       CHANGELOG(v0.3)、后续迭代计划
 ```
 
-## 邮箱验证与账号（环境变量）
+## 环境变量（不入库）
 
-未配置 SMTP 时默认演示模式（`AUTH_DEV_MODE=1`）：`POST /api/account/verification-code` 返回 `devCode` 供联调；生产请配置并设置 `AUTH_DEV_MODE=0`：
-
-```bash
-SMTP_HOST=smtpdm.aliyun.com SMTP_PORT=465 SMTP_USER=noreply@your-domain SMTP_PASSWORD=*** \
-SMTP_FROM="山野智途 <noreply@your-domain>" AUTH_DEV_MODE=0 \
-DASHSCOPE_API_KEY=***          # 可选：启用通义千问 SDK 摘要
-# 或 LLM_API_KEY / LLM_BASE_URL / LLM_MODEL（OpenAI 兼容 SDK）
-```
-
-密钥只通过环境变量或本机注入，禁止写入仓库；详见 [`10-部署上架/README.md`](10-部署上架/README.md) 与 [`00-产品与架构设计/HANDOFF-v0.3.md`](00-产品与架构设计/HANDOFF-v0.3.md)。
+- **账号发信**：`SMTP_HOST=smtpdm.aliyun.com`、`SMTP_PORT=465`、`SMTP_USER=verify@mail.nanyuai.top`、`SMTP_PASSWORD=***`、`SMTP_FROM="山野智途 <verify@mail.nanyuai.top>"`、`AUTH_DEV_MODE=0`。
+- **Agent 默认模型**：`DEEPSEEK_API_KEY=***`、`DEEPSEEK_BASE_URL=`（默认官方 Anthropic 兼容入口）、`DSH_BIN=/opt/dsh/dsh`、`DSH_HOME=/app/data/dsh-home`、`DSH_MODEL=deepseek-flash`、`DSH_PROFILE=sdk-minimal`、`DSH_TIMEOUT_SECONDS=40`。
+- **可选兜底**：`DASHSCOPE_API_KEY`（通义千问）或 `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`（OpenAI 兼容）。
+- **用户自定义模型**：不落环境变量，登录用户在账号页配置并加密存入 SQLite；`LLM_ALLOW_PRIVATE_BASE_URL=0` 禁止内网/本机地址。
 
 ## 复用与精简
 
 - **复用（旧版徒步地球）**：`ExploreGlobe.vue`、`earth-texture-renderer.ts`、`globe-projection.ts`、`globe-input.ts`、`earth-texture.json`、`globe-control.ts`、`shared/design/palette.{json,css}`、历史文档与安全说明。
-- **删除（未使用代码）**：旧 React/Vinext 网站、Cloudflare Worker、uni-app 旧多端业务页、Tauri 桌面实现、旧 `routes.ts`/gear.ts 等已由新版替代；**0–12 层及原命名子目录全部保留**，无内容目录留空并用 `.gitkeep` 占位。
+- **删除（未使用代码）**：旧 React/Vinext 网站、Cloudflare Worker、uni-app 旧多端业务页、旧 `routes.ts`/gear.ts 等；**0–12 层及原命名子目录全部保留**，无内容目录留空并用 `.gitkeep` 占位。
 - **存档**：旧版完整代码在仓库标签 `archive/pre-rebuild-20261220`。
 
 ## 边界声明

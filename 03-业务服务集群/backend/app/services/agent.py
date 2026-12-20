@@ -152,7 +152,7 @@ async def _run_tools(store: Store, settings: Settings, owner: str, message: str,
     return await _plan_tools(store, settings, owner, message, brief_override)
 
 
-async def _call_openai_compatible(base_url: str, api_key: str, model: str, prompt: str, timeout: float = 15.0) -> str:
+async def _call_openai_compatible(base_url: str, api_key: str, model: str, prompt: str, timeout: float = 30.0) -> str:
     """通过 OpenAI 官方 SDK 调用任意 OpenAI Chat Completions 兼容接口（用户自定义模型）。"""
     from openai import OpenAI  # type: ignore
 
@@ -161,7 +161,8 @@ async def _call_openai_compatible(base_url: str, api_key: str, model: str, promp
         response = client.chat.completions.create(
             model=model,
             temperature=0.2,
-            max_tokens=260,
+            # DeepSeek 等推理模型会先消耗 reasoning_tokens，预算过小会导致最终 content 为空，故预留 1024
+            max_tokens=1024,
             messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
         )
         content = response.choices[0].message.content if response.choices else ""
@@ -194,7 +195,7 @@ async def _llm_synthesize(
             text = await _call_openai_compatible(user_llm["base_url"], user_llm["api_key"], user_llm["model"], prompt)
             return text, "custom-openai-sdk", user_llm["model"]
         except Exception as error:  # noqa: BLE001 用户接口失败仅记录类型，不回显密钥
-            return None, None, f"自定义 LLM 调用失败（{type(error).__name__}），已回退规则 Agent"
+            return None, None, f"自定义 LLM 调用失败（{type(error).__name__}）"
     # 2) 平台默认：DeepSeek Harness Python SDK（禁用工具，只做摘要）
     errors: list[str] = []
     if settings.deepseek_api_key and dsh_runtime.is_available(settings):
@@ -239,7 +240,7 @@ async def _llm_synthesize(
     # 4) 环境变量 OpenAI 兼容网关兜底
     if settings.llm_api_key:
         try:
-            text = await _call_openai_compatible(settings.llm_base_url, settings.llm_api_key, settings.llm_model, prompt, timeout=9.0)
+            text = await _call_openai_compatible(settings.llm_base_url, settings.llm_api_key, settings.llm_model, prompt, timeout=20.0)
             return text, "openai-sdk", settings.llm_model
         except Exception as error:  # noqa: BLE001
             errors.append(f"OpenAI SDK 调用失败：{type(error).__name__}")
@@ -304,6 +305,6 @@ async def test_custom_llm(settings: Settings, cfg: dict[str, Any]) -> dict[str, 
         cfg["api_key"],
         cfg["model"],
         "这是一次连通性测试，请只回复：连接成功",
-        timeout=12.0,
+        timeout=30.0,
     )
     return {"ok": True, "model": cfg["model"], "reply": text[:80], "latencyMs": int((time.monotonic() - started) * 1000)}

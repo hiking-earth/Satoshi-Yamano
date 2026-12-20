@@ -1,6 +1,6 @@
-# 山野智途总体架构 · v0.2
+# 山野智途总体架构 · v0.3
 
-> 对应软件版本：v0.0.2（测试版）。本版按商业企划案后期与智能足垫硬件融合的方向重构：
+> 对应软件版本：v0.0.3（测试版）。本版按商业企划案后期与智能足垫硬件融合的方向重构：
 > 前端改为 uni-app 多端（以 3D 地球为核心，沿用徒步地球视觉与技术实现），后端改为 FastAPI + Agent，
 > Cloudflare / CloudBase 不再使用，账号与邮箱验证码一并迁移到阿里云香港服务器。
 
@@ -87,3 +87,42 @@
 2. 多端完善：微信小程序 BLE/登录完善、Tauri 桌面端离线缓存、App 打包与推送。
 3. 知识增强：路线/装备 RAG（DashScope Embedding + 引用溯源）、评测集与 badcase 闭环。
 4. 规模与合规：PostgreSQL 迁移、对象存储、SMTP 独立域名配置、备案与隐私政策定稿。
+
+## 8. v0.3 增补（软件 v0.0.3）
+
+### 8.1 Agent 摘要层：DeepSeek Harness（DSH）Python SDK
+
+```text
+用户消息 → 规则意图路由 → 规则工具链（parse_brief/search_routes/build_plan/weather/gear/checklist/insole/ledger）
+        → 确定性草稿（规则引擎，安全与必需项权威）
+        → LLM 摘要层（按优先级）：
+           ① 用户自定义 OpenAI 兼容接口（账号页配置；openai SDK；失败直接回退规则，不改用平台密钥）
+           ② DSH Python SDK（app/vendor/deepseek_harness + npm @deepseek-ai/dsh@0.3.0-rc.4；DeepSeek key）
+           ③ DashScope SDK / OpenAI 环境变量兜底
+           ④ 规则 Agent（rule-agent，默认离线可用）
+        → reply + mode + trace + plan?
+```
+
+- **适配层**：`backend/app/services/dsh_runtime.py` 使用独立 `DSH_HOME`（`DATA_DIR/dsh-home`）与临时空工作区，启动 `dsh --profile sdk-minimal --patch app/dsh_patch.yml`；`dsh_patch.yml` 禁用 `persistent-bash / persistent-pwsh / tool-fs / terminal-* / subprocess / pty / jobs / mcp-resources`，DSH 只接收拼好的规则摘要提示词，无工具调用能力。
+- **密钥隔离**：vendored `deepseek_harness/client.py` 改为只继承 PATH/HOME/TMPDIR/代理等最小环境变量，再注入 `DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DSH_HOME`，不向 DSH 子进程传递 SMTP/JWT 等后端密钥；DSH 子进程仍使用 Node 22 运行（`@deepseek-ai/dsh` 需 Node 22/24）。
+- **并发与超时**：后端线程信号量并发上限 2，异步 `wait_for` 超时 `DSH_TIMEOUT_SECONDS=40`；前端 `uni.request` 超时 60 秒；失败/超时在 `trace.llm_summarize` 标注并回退规则 Agent。
+- **运行时体积**：Docker 构建阶段 `npm install @deepseek-ai/dsh@0.3.0-rc.4` 约 930MB，镜像包含 Node 二进制 + `/opt/dsh`；服务器配置 2GB swap 保障构建。
+
+### 8.2 用户自定义 OpenAI 兼容模型
+
+- 表 `user_llm_configs(user_id, mode, base_url, model, api_key_enc, api_key_last4, updated_at)`；`api_key_enc` 为 Fernet 密文（密钥由 JWT secret 派生），接口只回传 `sk-…末4位`。
+- `validate_base_url`：仅 HTTPS（`LLM_ALLOW_PRIVATE_BASE_URL=1` 仅测试允许本机 HTTP）；拒绝 localhost/内网/链路本地/保留 IP 与解析到非公网 IP 的域名，防 SSRF。
+- 自定义配置优先于平台默认；`PUT /api/account/llm` 保存（省略 apiKey 时复用已存密文）、`POST /api/account/llm/test` 测试连接、`DELETE /api/account/llm` 恢复默认。
+- 模型摘要仍只能改写规则结论的表达，不得新增事实；`/api/plan` 的 `ai.mode` 同步反映 `custom-openai-sdk / dsh-sdk / rule-engine`。
+
+### 8.3 桌面端（Tauri 2）
+
+- `01-客户端多端/desktop/src-tauri/`：`tauri.conf.json` 前端产物指向 `../../pc-web/dist/build/h5`；窗口 1280×860（最小 980×640）；identifier `top.nanyuai.shanyezhitu`；capabilities 仅 `core:default`。
+- 桌面端加载 `tauri://localhost` 或 `http://tauri.localhost` 时，`pc-web/src/api/http.ts` 自动把 API 基址切到 `https://shanyezhitu.nanyuai.top`；后端 CORS 已允许两个 Tauri 源。可用 `VITE_API_BASE` 覆盖。
+- 本机 macOS arm64 构建产物：`山野智途.app`（4.7MB）与 `山野智途_0.0.3_aarch64.dmg`（2.5MB，CRC 校验通过）；Tauri 自带 dmg 脚本受本机 grep 兼容问题影响，dmg 用 `hdiutil create` 生成并验证。
+
+### 8.4 发信与多端
+
+- 阿里云邮件推送 DirectMail：域名 `mail.nanyuai.top`（已验证），发信地址 `verify@mail.nanyuai.top`，SMTP `smtpdm.aliyun.com:465` SSL；`mail.yipu.nanyuai.top` 域名、发信地址及对应 DNS MX/SPF/DKIM/DMARC 记录已删除。
+- 线上 `AUTH_DEV_MODE=0`，`verification-code` 不再返回 `devCode`，真实验证码通过 SMTP 发送。
+- 微信小程序正式 AppID `wx73248e013d48b534`（沿用徒步地球 ID），写入 `pc-web/src/manifest.json` 并重新构建 `dist/build/mp-weixin`。

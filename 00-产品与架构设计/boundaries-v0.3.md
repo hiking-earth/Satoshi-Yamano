@@ -1,4 +1,4 @@
-# 限制边界与合规声明 · v0.2
+# 限制边界与合规声明 · v0.3
 
 ## 1. 仓库与协作边界（AI 必须遵守）
 
@@ -53,3 +53,13 @@
 - **LLM/Agent**：只允许使用官方 SDK；密钥只存环境变量；LLM 仅做规则结论摘要，不编造路线/天气、不给出医疗诊断；调用失败必须回退规则 Agent 并注明。
 - **3D 地球与天气**：3D 地球为路线选择示意，不是导航地图；NASA 纹理注明历史合成；天气来自 Open-Meteo，模型预报存在不确定性，以官方预警为准。
 - **手机端/BLE**：智能足垫当前为特征帧协议与模拟数据；真实 BLE 接入前不得宣传为已连接硬件或医疗设备。
+
+## 8. v0.3 新增边界（DSH SDK、自定义 LLM、桌面端）
+
+- **DSH 工具禁用**：DSH 运行时固定使用 `app/dsh_patch.yml` 禁用 shell、文件、子进程、终端、jobs 与 MCP 资源工具；不得为“方便调试”在线上开启工具。DSH 视为不可信模型调用方，工作区为临时空目录并在调用后删除。
+- **环境变量隔离**：DSH 子进程只继承最小安全环境变量与 `DEEPSEEK_API_KEY/DSH_HOME`，不得传入 SMTP、JWT、数据库路径等后端密钥。
+- **自定义模型 SSRF 防护**：用户配置的 Base URL 仅允许公网 HTTPS；禁止 localhost、内网、链路本地与保留地址及其域名解析；生产 `LLM_ALLOW_PRIVATE_BASE_URL=0`。自定义密钥加密存储且只返回掩码；自定义接口失败时不得回退使用平台密钥，只能回退规则 Agent。
+- **提示词注入**：模型输入中的用户消息只作为需求文本，规则工具结果与安全必需项优先；LLM 不得新增路线/天气/装备必需项，不得输出医疗诊断或“绝对安全”承诺。
+- **SMTP 与密钥管理**：生产密钥仅存放在服务器 `10-部署上架/.env`（chmod 600，部署时保留），不入库；发信地址仅使用 `verify@mail.nanyuai.top`，`mail.yipu.nanyuai.top` 已移除。
+- **桌面端权限**：Tauri capabilities 仅 `core:default`，不引入 shell/fs/http 插件；桌面端通过 HTTPS 调用线上 API，CORS 仅放行 `tauri://localhost`、`http://tauri.localhost` 与线上域名。
+- **小程序**：AppID 沿用 `wx73248e013d48b534`；上线前仍需在微信公众平台配置 request 合法域名 `https://shanyezhitu.nanyuai.top` 与隐私协议。

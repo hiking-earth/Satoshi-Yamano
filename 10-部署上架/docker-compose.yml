@@ -25,8 +25,9 @@ services:
       DSH_BIN: /opt/dsh/dsh
       DSH_HOME: /app/data/dsh-home
       DSH_MODEL: ${DSH_MODEL:-deepseek-flash}
+      DSH_REASONING_EFFORT: ${DSH_REASONING_EFFORT:-low}
       DSH_PROFILE: sdk-minimal
-      DSH_TIMEOUT_SECONDS: "40"
+      DSH_TIMEOUT_SECONDS: "45"
       DSH_DISABLED: "0"
       LLM_ALLOW_PRIVATE_BASE_URL: "0"
       # 其余可选 SDK 兜底（不配置则仅用 DSH + 规则 Agent）

@@ -6,13 +6,16 @@
 
 | 路径 | 职责 |
 | --- | --- |
-| `app/main.py` | 应用装配：安全头/CORS/异常格式/路由注册/H5 静态托管（`/api/docs`） |
-| `app/config.py` | 环境变量配置：版本、DATA_DIR、WEB_DIST、JWT、SMTP、DashScope/OpenAI、CORS、天气离线 |
-| `app/schemas.py` | Pydantic 请求模型（camelCase 别名） |
-| `app/routers/` | `system`（health/meta/platforms）、`routes`（路线/解析/规划）、`weather`、`gear`、`trips`、`insole`、`account`、`agent` |
-| `app/services/` | `planner` 五维评分、`gear` 清单缺口、`insole` 特征帧与 BI、`ledger` 账本/复盘、`weather` Open-Meteo、`auth` 验证码/JWT/设备、`mailer` SMTP、`agent` 工具编排+SDK、`store` SQLite、`platforms` 多端矩阵 |
+| `app/main.py` | 安全头/CORS/异常格式/路由注册/H5 静态托管（`/api/docs`） |
+| `app/config.py` | 环境变量：版本、DATA_DIR、WEB_DIST、JWT、SMTP、DeepSeek/DSH、DashScope/OpenAI、CORS、天气离线 |
+| `app/schemas.py` | Pydantic 请求模型（camelCase 别名），含 `LLMConfigInput` |
+| `app/routers/` | `system`（health/meta/platforms）、`routes`（列表/解析/规划）、`weather`、`gear`、`trips`、`insole`、`account`（含 `/llm` 配置）、`agent` |
+| `app/services/` | `planner`、`gear`、`insole`、`ledger`、`weather`、`auth`、`mailer`、`agent`、`dsh_runtime`（DSH SDK 适配）、`llm_config`（用户模型加密/校验）、`store`、`platforms` |
+| `app/vendor/deepseek_harness/` | DeepSeek Harness Python SDK 官方源码适配副本（固定提交 `9e7a0955`，MIT；子进程最小环境变量） |
+| `app/dsh_patch.yml` | DSH 运行时禁用工具安全补丁 |
 | `app/data/seed_routes.json` | 11 条示例路线（七类运动） |
-| `tests/` | pytest 22 项：规划、指标、账号邮箱验证、接口与 Agent |
+| `dsh-package.json` | DSH CLI npm 依赖锁定 `@deepseek-ai/dsh@0.3.0-rc.4`（Docker 构建用） |
+| `tests/` | pytest 25 项：规划、指标、账号验证码/Cookie 会话、接口与 Agent、用户自定义 LLM 加密/SSRF/测试连接/生效 |
 
 ## 运行与测试
 
@@ -20,7 +23,7 @@
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r 03-业务服务集群/backend/requirements.txt
 npm run dev:api     # uvicorn :8000
-npm run test        # pytest -q
+npm run test        # pytest -q（25 passed）
 ```
 
-环境变量：`DATA_DIR`（默认 `06-存储层/runtime`，SQLite `shanyezhitu.db`）、`WEB_DIST`、`PORT`、`APP_VERSION`、`JWT_SECRET`、`AUTH_DEV_MODE`、`SMTP_*`、`DASHSCOPE_API_KEY`、`LLM_API_KEY/LLM_BASE_URL/LLM_MODEL`、`WEATHER_OFFLINE=1`（测试）、`CORS_ORIGINS`。
+关键环境变量：`DATA_DIR`、`WEB_DIST`、`PORT`、`JWT_SECRET`、`AUTH_DEV_MODE`、`SMTP_*`、`DEEPSEEK_API_KEY`、`DEEPSEEK_BASE_URL`、`DSH_BIN`、`DSH_HOME`、`DSH_MODEL`、`DSH_PROFILE`、`DSH_TIMEOUT_SECONDS`、`DSH_DISABLED`、`LLM_ALLOW_PRIVATE_BASE_URL`、`DASHSCOPE_*`、`LLM_*`、`WEATHER_OFFLINE=1`（测试）、`CORS_ORIGINS`。
