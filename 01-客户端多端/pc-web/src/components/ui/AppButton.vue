@@ -2,8 +2,9 @@
   职责：wd-button 薄封装（L05，同角色按钮全站一套）：primary 绿实心 / ghost 幽灵 / danger 危险 / text 文字；
   三档 lg 44 / md 36 / sm 32（圆角 12/10/10 走 themeVars）；loading 宽度锁定（渲染前测宽设 min-width）
   + 事件守卫单飞（disabled/loading 期间重复触发直接忽略，不只是禁用外观，I01/N51）。
+  icon 使用本地 uni-icons 字体（离线随包，不请求外链字体），loading 时隐藏图标并锁定宽度。
   变体配色集中在 styles/index.css（.app-btn-ghost/.app-btn-danger），页面不写覆盖。
-  用法：<AppButton variant="primary" size="lg" :loading="busy" loading-text="生成中…" @click="generate">生成方案</AppButton> -->
+  用法：<AppButton variant="primary" size="lg" icon="paperplane" :loading="busy" loading-text="生成中…" @click="generate">生成方案</AppButton> -->
 <template>
   <view class="app-btn-wrap" :class="{ block }" :style="wrapStyle">
     <wd-button
@@ -14,18 +15,26 @@
       :block="block"
       :loading="loading"
       :disabled="disabled || loading"
-      :icon="icon"
       :custom-class="variantClass"
       @click="onClick"
     >
-      <text v-if="loading && loadingText">{{ loadingText }}</text>
-      <slot v-else />
+      <template v-if="loading && loadingText">
+        <text>{{ loadingText }}</text>
+      </template>
+      <template v-else>
+        <!-- #ifndef APP-NVUE -->
+        <UniIcons v-if="icon && !loading" :type="icon" :size="iconSize" :color="iconColor" class="app-btn-icon" />
+        <!-- #endif -->
+        <slot />
+      </template>
     </wd-button>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, onMounted, ref, watch } from 'vue';
+// @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
+import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 
 const props = withDefaults(defineProps<{
   variant?: 'primary' | 'ghost' | 'danger' | 'text';
@@ -33,7 +42,7 @@ const props = withDefaults(defineProps<{
   loading?: boolean;
   disabled?: boolean;
   block?: boolean;
-  /** wd-icon 图标名（可选） */
+  /** 本地 uni-icons 图标名（可选，如 paperplane / trash / checkmarkempty） */
   icon?: string;
   /** loading 时替换文案，如「生成中…」「保存中…」 */
   loadingText?: string;
@@ -60,6 +69,13 @@ const variantClass = computed(() => {
   if (props.variant === 'ghost') return 'app-btn-ghost';
   if (props.variant === 'danger') return 'app-btn-danger';
   return '';
+});
+const iconSize = computed(() => (props.size === 'sm' ? 13 : props.size === 'lg' ? 16 : 14));
+const iconColor = computed(() => {
+  if (props.variant === 'primary') return '#061006';
+  if (props.variant === 'danger') return '#ff7b72';
+  if (props.variant === 'text') return '#b8f36b';
+  return '#f4f8f2';
 });
 
 /** 单飞事件守卫：请求未返回前重复触发直接忽略（disabled 属性 + 守卫双保险） */
@@ -111,5 +127,9 @@ const wrapStyle = computed(() => {
 .app-btn-wrap.block {
   display: flex;
   width: 100%;
+}
+.app-btn-icon {
+  margin-right: 5px;
+  vertical-align: -2px;
 }
 </style>

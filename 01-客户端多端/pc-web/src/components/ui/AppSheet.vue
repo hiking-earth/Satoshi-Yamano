@@ -24,7 +24,7 @@
       <view class="app-sheet-head">
         <text class="app-sheet-title">{{ title }}</text>
         <view class="app-sheet-close" role="button" aria-label="关闭" @click="requestClose">
-          <wd-icon name="close" size="18px" color="#a7b5aa" />
+          <UniIcons type="close" :size="18" color="#a7b5aa" />
         </view>
       </view>
       <view class="app-sheet-body">
@@ -38,6 +38,8 @@
 </template>
 
 <script setup lang="ts">
+// @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
+import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import { computed, onUnmounted, ref } from 'vue';
 import { showConfirm } from './feedback';
 import { captureFocus, focusFirst, installFocusTrap, restoreFocus } from './popup-focus';

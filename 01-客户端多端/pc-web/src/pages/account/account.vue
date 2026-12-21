@@ -11,13 +11,14 @@
 <template>
   <PageShell active="account" :version="version">
     <PageHeader
+      icon="person"
       eyebrow="ACCOUNT & MULTI-END"
       title="账号与多端"
       desc="账号体系由本平台 FastAPI + SQLite 提供：支持真实邮箱验证码注册/登录、密码登录、重置密码、多端设备会话管理与注销。登录后装备账本、行程、足垫记录与 AI 模型配置按账号跨端同步；未登录时按端匿名标识隔离。"
     >
       <template #actions>
         <template v-if="loggedIn">
-          <AppButton variant="ghost" size="md" :loading="loggingOut" loading-text="退出中…" @click="doLogout">退出登录</AppButton>
+          <AppButton variant="ghost" size="md" icon="back" :loading="loggingOut" loading-text="退出中…" @click="doLogout">退出登录</AppButton>
         </template>
         <template v-else>
           <AppTag :tone="auth.devMode ? 'warn' : auth.smtpConfigured ? 'accent' : 'danger'" :label="smtpStatusLabel" />
@@ -87,6 +88,7 @@
                 <AppButton
                   variant="ghost"
                   size="md"
+                  icon="email"
                   :loading="sending"
                   loading-text="发送中…"
                   :disabled="!emailValid || cooldownActive"
@@ -103,7 +105,7 @@
                     ? `演示模式（devMode）：本次验证码为 ${devCode}，仅开发/演示环境显示，生产环境不返回。`
                     : '演示模式（devMode）：SMTP 尚未配置时验证码会显示在这里，生产环境不返回。'"
                 />
-                <AppButton v-if="devCode" variant="text" size="sm" @click="fillDevCode">填入验证码</AppButton>
+                <AppButton v-if="devCode" variant="text" size="sm" icon="checkmarkempty" @click="fillDevCode">填入验证码</AppButton>
               </view>
             </view>
 
@@ -137,6 +139,7 @@
                 variant="primary"
                 size="lg"
                 block
+                icon="paperplane"
                 :loading="busy"
                 loading-text="提交中…"
                 @click="submit"
@@ -161,7 +164,7 @@
     <!-- 已登录：资料、设备、多端矩阵、AI 模型配置、危险区 -->
     <view v-else class="account-layout">
       <AppCard>
-        <SectionTitle title="当前账号" />
+        <SectionTitle icon="person" title="当前账号" />
         <view class="profile-grid">
           <view class="profile-info">
             <KeyValueRow label="昵称" :value="session.user?.nickname || '—'" />
@@ -174,7 +177,7 @@
               <view class="nickname-input">
                 <wd-input v-model="nickname" type="text" placeholder="修改昵称" :maxlength="30" clearable />
               </view>
-              <AppButton variant="ghost" size="md" :loading="savingNickname" loading-text="保存中…" :disabled="!nickname.trim()" @click="saveNickname">保存昵称</AppButton>
+              <AppButton variant="ghost" size="md" icon="checkmarkempty" :loading="savingNickname" loading-text="保存中…" :disabled="!nickname.trim()" @click="saveNickname">保存昵称</AppButton>
             </view>
             <text v-if="profileError" class="field-error">{{ profileError }}</text>
           </view>
@@ -183,7 +186,7 @@
 
       <AppCard>
         <view class="card-head">
-          <SectionTitle title="我的设备" />
+          <SectionTitle icon="phone" title="我的设备" />
           <AppTag tone="info" :label="`${devices.length} 台会话`" />
         </view>
         <text class="card-desc">同一账号在本平台各端的登录会话。非当前设备可单独下线，当前设备请使用右上角「退出登录」。</text>
@@ -204,6 +207,7 @@
                 v-if="!device.current"
                 variant="ghost"
                 size="sm"
+                icon="minus"
                 :loading="kickingId === device.id"
                 loading-text="下线中…"
                 @click="kick(device)"
@@ -215,7 +219,7 @@
       </AppCard>
 
       <AppCard>
-        <SectionTitle title="多端功能分类" />
+        <SectionTitle icon="contact" title="多端功能分类" />
         <text class="card-desc">同一套 uni-app 代码面向四端；当前端高亮显示，3D 地球按端采用不同渲染策略。</text>
         <view class="platform-grid">
           <AppCard
@@ -243,7 +247,7 @@
 
       <AppCard>
         <view class="card-head">
-          <SectionTitle title="AI 模型配置（Agent）" />
+          <SectionTitle icon="settings" title="AI 模型配置（Agent）" />
           <AppTag
             :tone="llm.savedMode === 'custom' ? 'accent' : 'neutral'"
             :label="llm.savedMode === 'custom' ? '当前来源：我的模型' : '当前来源：平台默认'"
@@ -300,6 +304,7 @@
           <AppButton
             variant="primary"
             size="md"
+            icon="checkmarkempty"
             :loading="llm.busy"
             loading-text="保存中…"
             @click="saveLlm"
@@ -308,6 +313,7 @@
             v-if="llm.editMode === 'custom'"
             variant="ghost"
             size="md"
+            icon="link"
             :loading="llm.testing"
             loading-text="测试中…"
             :disabled="llm.savedMode !== 'custom' || !llm.apiKeySet || llm.busy"
@@ -317,6 +323,7 @@
             v-if="llm.savedMode === 'custom' || llm.apiKeySet"
             variant="ghost"
             size="md"
+            icon="refresh"
             :disabled="llm.busy || llm.testing"
             @click="resetLlm"
           >恢复平台默认</AppButton>
@@ -336,8 +343,8 @@
 
       <AppCard>
         <view class="card-head">
-          <SectionTitle title="危险区" />
-          <AppButton variant="ghost" size="sm" :aria-expanded="dangerOpen" @click="toggleDanger">{{ dangerOpen ? '收起' : '展开注销账号' }}</AppButton>
+          <SectionTitle icon="info" title="危险区" />
+          <AppButton variant="ghost" size="sm" :icon="dangerOpen ? 'arrow-up' : 'arrow-down'" :aria-expanded="dangerOpen" @click="toggleDanger">{{ dangerOpen ? '收起' : '展开注销账号' }}</AppButton>
         </view>
         <view v-if="dangerOpen" class="danger-body">
           <AppNotice tone="danger" text="注销将永久删除账号及其名下的装备账本、行程与复盘、足垫记录和 AI 模型配置，无法恢复。需输入当前密码并二次确认。" />
@@ -357,6 +364,7 @@
             <AppButton
               variant="danger"
               size="md"
+              icon="trash"
               :loading="deleting"
               loading-text="注销中…"
               @click="doDeleteAccount"
@@ -367,7 +375,7 @@
       </AppCard>
 
       <AppCard>
-        <SectionTitle title="隐私与边界" />
+        <SectionTitle icon="locked" title="隐私与边界" />
         <view class="bullet-list">
           <text class="bullet-item">· 仅在你主动提交时保存账号、装备、行程与模拟足垫记录；不采集真实位置轨迹与原始压力波形。</text>
           <text class="bullet-item">· 验证码 10 分钟有效，密码使用 scrypt 哈希存储，验证码只存 HMAC 摘要；登录令牌使用 JWT 并可在设备页单独下线。</text>

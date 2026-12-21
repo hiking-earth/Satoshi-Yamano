@@ -23,7 +23,7 @@
         <view class="demo-panel-head">
           <text class="demo-panel-title">演示控制（仅开发环境）</text>
           <view class="demo-panel-close" role="button" aria-label="关闭" @click="close">
-            <wd-icon name="close" size="18px" color="#a7b5aa" />
+            <UniIcons type="close" :size="18" color="#a7b5aa" />
           </view>
         </view>
         <view class="demo-panel-body">
@@ -54,6 +54,8 @@
 </template>
 
 <script setup lang="ts">
+// @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
+import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import { onUnmounted, ref } from 'vue';
 import AppButton from './ui/AppButton.vue';
 import { showToast, showConfirm } from './ui/feedback';

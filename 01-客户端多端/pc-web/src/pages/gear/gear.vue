@@ -5,16 +5,16 @@
   删除二次确认（取消 0 DELETE），失败内联提示。 -->
 <template>
   <PageShell active="gear" :version="version">
-    <PageHeader eyebrow="GEAR LEDGER" title="装备账本" desc="记录购入价格、使用次数、累计里程与洗涤次数，自动计算次均成本与每公里成本，并按阈值提示检查或更换；清单与健康提示为通用参考，不替代专业要求。">
+    <PageHeader icon="gear" eyebrow="GEAR LEDGER" title="装备账本" desc="记录购入价格、使用次数、累计里程与洗涤次数，自动计算次均成本与每公里成本，并按阈值提示检查或更换；清单与健康提示为通用参考，不替代专业要求。">
       <template #actions>
-        <AppButton variant="primary" size="md" @click="openCreate">登记装备</AppButton>
+        <AppButton variant="primary" size="md" icon="plus" @click="openCreate">登记装备</AppButton>
       </template>
     </PageHeader>
 
     <view class="summary-bar">
-      <AppCard padding="sm" class="summary-card"><MetricTile label="已登记装备" :value="summary.count" unit="件" /></AppCard>
-      <AppCard padding="sm" class="summary-card"><MetricTile label="累计投入" :value="'¥' + summary.totalCost" /></AppCard>
-      <AppCard padding="sm" class="summary-card"><MetricTile label="需要关注 / 更换" :value="summary.attention" unit="件" :tone="summary.attention > 0 ? 'warn' : 'accent'" :alert="summary.attention > 0" /></AppCard>
+      <AppCard padding="sm" class="summary-card"><MetricTile icon="list" label="已登记装备" :value="summary.count" unit="件" /></AppCard>
+      <AppCard padding="sm" class="summary-card"><MetricTile icon="wallet" label="累计投入" :value="'¥' + summary.totalCost" /></AppCard>
+      <AppCard padding="sm" class="summary-card"><MetricTile icon="notification" label="需要关注 / 更换" :value="summary.attention" unit="件" :tone="summary.attention > 0 ? 'warn' : 'accent'" :alert="summary.attention > 0" /></AppCard>
     </view>
     <text class="summary-note">关注/更换阈值：鞋靴 450/650km · 鞋垫 70/100 次 · 匹配袜 30/45 洗 · 其他 200 次；次均成本=购入价/使用次数，每公里成本=购入价/累计里程。</text>
 
@@ -62,8 +62,8 @@
         <text class="tiny muted usage-line">使用 {{ item.uses }} 次 · 累计 {{ item.distanceKm }} km · 洗涤 {{ item.washCount }} 次</text>
 
         <view class="card-actions">
-          <AppButton variant="ghost" size="sm" @click="openEdit(item)">编辑</AppButton>
-          <AppButton variant="danger" size="sm" @click="remove(item)">删除</AppButton>
+          <AppButton variant="ghost" size="sm" icon="compose" @click="openEdit(item)">编辑</AppButton>
+          <AppButton variant="danger" size="sm" icon="trash" @click="remove(item)">删除</AppButton>
         </view>
       </AppCard>
     </view>

@@ -5,9 +5,9 @@
   0 网络请求；复制应急卡 500ms 去重；保存行程单飞并置「已保存 · 查看行程」；Agent 对话结果需确认后应用。 -->
 <template>
   <PageShell active="plan" :version="version">
-    <PageHeader eyebrow="PLAN / 行前决策" title="问清楚这次出行，再给三套可解释方案" desc="先用一句话或条件描述出行；系统生成「稳妥 / 挑战 / 保底撤退」三套路线、装备缺口、出发检查单与应急卡，所有结论附依据、来源与不确定项。">
+    <PageHeader icon="compose" eyebrow="PLAN / 行前决策" title="问清楚这次出行，再给三套可解释方案" desc="先用一句话或条件描述出行；系统生成「稳妥 / 挑战 / 保底撤退」三套路线、装备缺口、出发检查单与应急卡，所有结论附依据、来源与不确定项。">
       <template #actions>
-        <AppButton v-if="planResult.plan" variant="ghost" size="md" @click="scrollToResults">查看结果</AppButton>
+        <AppButton v-if="planResult.plan" variant="ghost" size="md" icon="down" @click="scrollToResults">查看结果</AppButton>
       </template>
     </PageHeader>
 
@@ -15,7 +15,7 @@
       <!-- 左栏：需求卡 + Agent 卡 -->
       <view class="plan-left">
         <AppCard>
-          <SectionTitle title="第一步 · 问清楚这次出行" />
+          <SectionTitle icon="compose" title="第一步 · 问清楚这次出行" />
           <view class="field">
             <text class="field-label">用一句话描述（自动识别条件，仍可修改）</text>
             <textarea
@@ -107,8 +107,8 @@
 
           <view v-if="formError" class="field-error">{{ formError }}</view>
           <view class="form-actions">
-            <AppButton variant="primary" size="lg" block :loading="loading" loading-text="正在匹配路线与装备…" @click="generate">生成可解释方案</AppButton>
-            <AppButton variant="ghost" size="sm" :disabled="loading" @click="resetAll">重置条件</AppButton>
+            <AppButton variant="primary" size="lg" block icon="paperplane" :loading="loading" loading-text="正在匹配路线与装备…" @click="generate">生成可解释方案</AppButton>
+            <AppButton variant="ghost" size="sm" icon="loop" :disabled="loading" @click="resetAll">重置条件</AppButton>
           </view>
         </AppCard>
 
@@ -158,7 +158,7 @@
             </AppCard>
 
             <view v-if="planResult.plan.options?.length" class="options-section">
-              <SectionTitle title="第二步 · 对比三套方案" />
+              <SectionTitle icon="list" title="第二步 · 对比三套方案" />
               <view class="options-grid">
                 <AppCard
                   v-for="(item, index) in planResult.plan.options"
@@ -203,7 +203,7 @@
 
             <AppCard v-if="selectedOption" class="detail-card">
               <view class="detail-head">
-                <SectionTitle :title="'第三步 · 方案详情：' + selectedOption.route.name" />
+                <SectionTitle icon="map" :title="'第三步 · 方案详情：' + selectedOption.route.name" />
                 <AppTag :tone="roleTone(selectedOption.roleKey)" :label="selectedOption.role + ' · ' + selectedOption.score + ' 分'" />
               </view>
               <text class="detail-summary">{{ selectedOption.route.summary }}</text>
@@ -242,7 +242,7 @@
                   <text class="small">出发前检查单（勾选仅保存在本页内存，不发起网络请求）</text>
                   <view class="check-progress">
                     <ScoreRing :value="checkedCount" :max="selectedOption.checklist.length" :size="42" :stroke-width="4" :text="`${checkedCount}/${selectedOption.checklist.length}`" />
-                    <AppButton variant="ghost" size="sm" @click="resetChecks">重置</AppButton>
+                    <AppButton variant="ghost" size="sm" icon="loop" @click="resetChecks">重置</AppButton>
                   </view>
                 </view>
                 <view v-for="item in selectedOption.checklist" :key="item.id" class="check-row" :class="{ done: isChecked(item.id) }" role="checkbox" :aria-checked="isChecked(item.id) ? 'true' : 'false'" @click="toggleCheck(item.id)">
@@ -266,8 +266,8 @@
                   <text class="emergency-boundary">{{ selectedOption.emergencyCard.boundary }}</text>
                 </view>
                 <view class="row" style="margin-top: 8px">
-                  <AppButton variant="primary" size="md" :loading="copying" loading-text="复制中…" @click="copyCard">复制应急卡</AppButton>
-                  <AppButton variant="ghost" size="md" :loading="saving" loading-text="保存中…" @click="saveTrip">{{ savedCurrent ? '已保存 · 查看行程' : '保存到行程与复盘' }}</AppButton>
+                  <AppButton variant="primary" size="md" icon="compose" :loading="copying" loading-text="复制中…" @click="copyCard">复制应急卡</AppButton>
+                  <AppButton variant="ghost" size="md" icon="folder-add" :loading="saving" loading-text="保存中…" @click="saveTrip">{{ savedCurrent ? '已保存 · 查看行程' : '保存到行程与复盘' }}</AppButton>
                 </view>
               </view>
 
@@ -296,7 +296,7 @@
             </AppCard>
 
             <AppCard v-if="planResult.plan.boundaries?.length" class="boundary-card">
-              <SectionTitle title="行前边界与数据声明" size="sm" />
+              <SectionTitle icon="info" title="行前边界与数据声明" size="sm" />
               <text v-for="line in planResult.plan.boundaries" :key="line" class="boundary-line">· {{ line }}</text>
             </AppCard>
           </view>
@@ -307,10 +307,10 @@
     <!-- 移动端底部操作条 -->
     <view class="plan-mobile-bar">
       <template v-if="planResult.plan && selectedOption">
-        <AppButton variant="ghost" size="md" @click="copyCard">复制应急卡</AppButton>
-        <AppButton variant="primary" size="md" :loading="saving" loading-text="保存中…" @click="saveTrip">{{ savedCurrent ? '已保存 · 查看行程' : '保存行程' }}</AppButton>
+        <AppButton variant="ghost" size="md" icon="compose" @click="copyCard">复制应急卡</AppButton>
+        <AppButton variant="primary" size="md" icon="folder-add" :loading="saving" loading-text="保存中…" @click="saveTrip">{{ savedCurrent ? '已保存 · 查看行程' : '保存行程' }}</AppButton>
       </template>
-      <AppButton v-else variant="primary" size="md" block :loading="loading" loading-text="生成中…" @click="generate">生成方案</AppButton>
+      <AppButton v-else variant="primary" size="md" block icon="paperplane" :loading="loading" loading-text="生成中…" @click="generate">生成方案</AppButton>
     </view>
   </PageShell>
 </template>

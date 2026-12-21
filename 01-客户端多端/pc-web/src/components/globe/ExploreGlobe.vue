@@ -68,10 +68,17 @@ watch(globeZoomSignal, () => { if (globeZoomFactor.value === 0) reset(); else zo
 function retryRender(){resolution=preferredResolution;renderNotice.value='';schedule();}
 function schedule(){if(queued||disposed)return;queued=true;setTimeout(()=>{queued=false;if(!disposed)draw();},16);}
 function lowerRenderResolution(size:number,generation:number){
+ // #ifdef H5
+ // H5 固定纹理画布尺寸，渲染失败时只提示重试，不再动态降分辨率（避免 Safari 画布残影）
+ if(disposed||generation!==textureGeneration)return;
+ renderNotice.value='地球暂时无法显示，请重试';
+ // #endif
+ // #ifndef H5
  if(painted)return;
  if(disposed||generation!==textureGeneration||interacting)return;
  if(size>192){resolution=Math.max(192,Math.floor(size/2));renderNotice.value='当前设备渲染资源有限，已降低地球清晰度';schedule();}
  else renderNotice.value='地球暂时无法显示，请重试';
+ // #endif
 }
 function drawRouteMarker(ctx:any,x:number,y:number,route:{id:string;risk?:string}){
  const selected=route.id===props.selectedId;
@@ -88,13 +95,59 @@ function nativePin(ctx:any,x:number,y:number,route:{id:string;risk?:string}){
  ctx.beginPath();ctx.arc(x,y-21,3.5,0,Math.PI*2);ctx.fillStyle='#132014';ctx.fill();
 }
 let painted=false;
+// #ifdef H5
+let photoCanvasEl:HTMLCanvasElement|null=null;
+let photoCtx:CanvasRenderingContext2D|null=null;
+let previewCanvas:HTMLCanvasElement|null=null;
+let previewCtx:CanvasRenderingContext2D|null=null;
+function ensurePhotoCanvas():CanvasRenderingContext2D|null{
+ if(photoCtx&&photoCanvasEl)return photoCtx;
+ const host:any=document.getElementById(textureId);
+ const el:any=host?.querySelector?host.querySelector('canvas'):host;
+ if(!el||typeof el.getContext!=='function')return null;
+ // 固定纹理画布 backing store 尺寸：Safari 在 canvas 分辨率动态切换（1024↔224）后会残留旧图层，
+ // 表现为大地球左上角多出一个小地球；这里不再改动 width/height，预览帧改由离屏画布放大绘制。
+ if(el.width!==resolution){el.width=resolution;el.height=resolution;}
+ photoCanvasEl=el;
+ photoCtx=el.getContext('2d');
+ return photoCtx;
+}
+// #endif
 function draw(){
- const ctx=uni.createCanvasContext(id,instance?.proxy),h=height.value,cx=width/2,cy=h*0.5,r=Math.min(width*(width<600?.23:.43),h*(width<600?.40:.29),width<600?120:280,(props.maxDiameter??560)/2)*zoom,size=interacting?previewResolution:resolution;
+ const ctx=uni.createCanvasContext(id,instance?.proxy),h=height.value,cx=width/2,cy=h*0.5,r=Math.min(width*(width<600?.23:.43),h*(width<600?.40:.29),width<600?120:280,(props.maxDiameter??560)/2)*zoom;
  const generation=++textureGeneration;
  ctx.clearRect(0,0,width,h);
+ let rgba:Uint8ClampedArray|undefined;
+ // #ifdef H5
+ // H5 纹理画布尺寸固定为 resolution；交互预览用 previewResolution 渲染后经离屏画布放大到固定画布，
+ // 既保留拖拽流畅度，也规避 Safari 动态改 canvas 宽高导致的双地球/残影。
+ photoStyle.value={width:resolution+'px',height:resolution+'px',left:(cx-r)+'px',top:(cy-r)+'px',transform:'scale('+2*r/resolution+')'};
+ const renderSize=interacting?previewResolution:resolution;
+ try{rgba=renderEarth(renderSize,lon,lat);}catch{lowerRenderResolution(renderSize,generation);}
+ if(rgba){painted=true;renderNotice.value='';}
+ if(rgba){
+  try{
+   const target=ensurePhotoCanvas();
+   if(!target)throw new Error('canvas missing');
+   if(renderSize===resolution){
+    target.putImageData(new ImageData(rgba,resolution,resolution),0,0);
+   }else{
+    if(!previewCanvas||!previewCtx){
+     previewCanvas=document.createElement('canvas');previewCanvas.width=previewResolution;previewCanvas.height=previewResolution;
+     previewCtx=previewCanvas.getContext('2d');
+    }
+    if(!previewCtx)throw new Error('preview canvas missing');
+    previewCtx.putImageData(new ImageData(rgba,previewResolution,previewResolution),0,0);
+    target.imageSmoothingEnabled=true;target.imageSmoothingQuality='high';
+    target.drawImage(previewCanvas,0,0,previewResolution,previewResolution,0,0,resolution,resolution);
+   }
+  }catch{lowerRenderResolution(renderSize,generation);}
+ }
+ // #endif
+ // #ifndef H5
+ const size=interacting?previewResolution:resolution;
  photoCanvasSize.value=size;
  photoStyle.value={width:size+'px',height:size+'px',left:(cx-r)+'px',top:(cy-r)+'px',transform:'scale('+2*r/size+')'};
- let rgba:Uint8ClampedArray|undefined;
  try{rgba=renderEarth(size,lon,lat);}catch{lowerRenderResolution(size,generation);}
  if(rgba){painted=true;renderNotice.value='';}
  if(rgba)void nextTick(()=>{
@@ -102,6 +155,7 @@ function draw(){
   try{uni.canvasPutImageData({canvasId:textureId,x:0,y:0,width:size,height:size,data:rgba!,success:()=>{if(!disposed)renderNotice.value='';},fail:()=>lowerRenderResolution(size,generation)},instance?.proxy);}
   catch{lowerRenderResolution(size,generation);}
  });
+ // #endif
  const markers:{route:{id:string;center:[number,number];risk?:string};x:number;y:number}[]=[],cells=new Set<string>();for(const route of prioritizeSelectedGlobeRoute(props.routes,props.selectedId)){const v=projectGlobe(route.center[0],route.center[1],lon,lat);if(v.z<.04)continue;const x=cx+v.x*r,y=cy-v.y*r,key=Math.floor(x/18)+':'+Math.floor(y/18);if(cells.has(key)&&route.id!==props.selectedId)continue;cells.add(key);if(markers.length>=240)break;markers.push({route,x,y});}
  const drawOrder=markers.filter(item=>item.route.id!==props.selectedId).concat(markers.filter(item=>item.route.id===props.selectedId));hits=drawOrder.map(({route,x,y})=>({id:route.id,x,y}));
  // H5 使用原生 Canvas2D 绘制路线锚点；延迟到 nextTick 之后，避免 uni-canvas 响应式更新属性时清空画布。

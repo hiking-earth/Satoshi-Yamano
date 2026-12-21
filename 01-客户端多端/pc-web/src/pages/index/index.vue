@@ -25,9 +25,9 @@
           <text>3D 地球 · 拖拽旋转 · 滚轮/双指缩放 · 点击锚点选路线</text>
         </view>
         <view class="zoom-rail">
-          <view class="zoom-btn" role="button" aria-label="放大地球" @click="zoom(1.08)"><text>＋</text></view>
-          <view class="zoom-btn" role="button" aria-label="缩小地球" @click="zoom(0.92)"><text>－</text></view>
-          <view class="zoom-btn" role="button" aria-label="复位地球" @click="zoom(0)"><text>↺</text></view>
+          <view class="zoom-btn" role="button" aria-label="放大地球" @click="zoom(1.08)"><UniIcons type="plus" :size="18" color="#f4f8f2" /></view>
+          <view class="zoom-btn" role="button" aria-label="缩小地球" @click="zoom(0.92)"><UniIcons type="minus" :size="18" color="#f4f8f2" /></view>
+          <view class="zoom-btn" role="button" aria-label="复位地球" @click="zoom(0)"><UniIcons type="refreshempty" :size="18" color="#f4f8f2" /></view>
         </view>
         <view class="quick-rail">
           <view v-for="entry in quickEntries" :key="entry.url" class="quick-item" role="button" @click="go(entry.url)">
@@ -92,11 +92,8 @@
           </text>
 
           <view class="hud-actions">
-            <AppButton variant="primary" size="lg" @click="goPlan">
-              <UniIcons type="paperplane" size="15" color="#061006" />
-              <text>用此路线生成方案</text>
-            </AppButton>
-            <AppButton variant="ghost" size="md" @click="goDetail">查看路线详情</AppButton>
+            <AppButton variant="primary" size="lg" icon="paperplane" @click="goPlan">用此路线生成方案</AppButton>
+            <AppButton variant="ghost" size="md" icon="location" @click="goDetail">查看路线详情</AppButton>
           </view>
 
           <view class="quick-mobile">

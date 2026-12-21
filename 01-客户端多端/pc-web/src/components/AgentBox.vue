@@ -5,7 +5,12 @@
 <template>
   <view class="agent-box">
     <view class="agent-head">
-      <text class="agent-title">Agent 助手</text>
+      <view class="agent-head-title">
+        <!-- #ifndef APP-NVUE -->
+        <UniIcons type="chat" :size="16" color="#b8f36b" />
+        <!-- #endif -->
+        <text class="agent-title">Agent 助手</text>
+      </view>
       <text class="agent-sub">规则工具编排 · LLM 仅作摘要</text>
     </view>
 
@@ -32,10 +37,10 @@
           </view>
         </view>
         <view v-if="item.error && item.retryMessage" class="agent-err-actions">
-          <AppButton variant="ghost" size="sm" :loading="busy" loading-text="重试中…" @click="retry(item)">重试</AppButton>
+          <AppButton variant="ghost" size="sm" icon="loop" :loading="busy" loading-text="重试中…" @click="retry(item)">重试</AppButton>
         </view>
         <view v-if="item.plan" class="agent-plan-action">
-          <AppButton variant="ghost" size="sm" :disabled="busy" @click="applyPlan(item)">应用该方案</AppButton>
+          <AppButton variant="ghost" size="sm" icon="checkmarkempty" :disabled="busy" @click="applyPlan(item)">应用该方案</AppButton>
         </view>
       </view>
     </view>
@@ -50,7 +55,7 @@
       />
       <view class="agent-submit">
         <text class="tiny muted">{{ chat.draft.trim().length }}/500</text>
-        <AppButton variant="primary" size="md" :disabled="!canSend" :loading="busy" loading-text="思考中…" @click="send()">问 Agent</AppButton>
+        <AppButton variant="primary" size="md" icon="paperplane" :disabled="!canSend" :loading="busy" loading-text="思考中…" @click="send()">问 Agent</AppButton>
       </view>
     </view>
   </view>
@@ -58,6 +63,8 @@
 
 <script setup lang="ts">
 import { computed, reactive } from 'vue';
+// @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
+import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import { showConfirm, showToast } from '@/components/ui/feedback';
 import { agentChat } from '@/api';
@@ -176,4 +183,5 @@ async function applyPlan(item: AgentChatMessage): Promise<void> {
 .agent-textarea { min-height: 64px !important; }
 .agent-submit { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .field-error { font-size: var(--he-fs-12); color: var(--he-color-danger); }
+.agent-head-title { display: flex; align-items: center; gap: 6px; }
 </style>

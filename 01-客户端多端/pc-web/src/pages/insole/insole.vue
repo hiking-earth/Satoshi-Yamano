@@ -5,14 +5,14 @@
   （顺序固定 足跟/足弓/前掌/趾区 kPa）+ 后半程步频变化告警 + 提示（全部由后端 metrics 驱动，不在前端改判）。 -->
 <template>
   <PageShell active="insole" :version="version">
-    <PageHeader eyebrow="INSOLE TELEMETRY" title="足垫数据 · 特征帧演示" desc="按「鞋垫采集与缓存 — BLE 传输 — 端侧解算」分体式思路，当前先打通 insole-feature-frame-v1 特征帧协议与指标解算，后续接入真实硬件即可复用同一数据管线。" />
+    <PageHeader icon="heart" eyebrow="INSOLE TELEMETRY" title="足垫数据 · 特征帧演示" desc="按「鞋垫采集与缓存 — BLE 传输 — 端侧解算」分体式思路，当前先打通 insole-feature-frame-v1 特征帧协议与指标解算，后续接入真实硬件即可复用同一数据管线。" />
 
     <AppNotice tone="warn" :text="disclaimer" />
 
     <view class="insole-layout">
       <view class="insole-left">
         <AppCard>
-          <SectionTitle title="模拟参数" size="sm" />
+          <SectionTitle icon="tune" title="模拟参数" size="sm" />
           <view class="field">
             <text class="field-label">活动类型</text>
             <wd-segmented
@@ -31,19 +31,19 @@
             <text class="field-label">随机种子（非负整数，同 seed 结果可复现）</text>
             <view class="seed-row">
               <wd-input v-model="seedText" type="number" placeholder="如 42" clearable />
-              <AppButton variant="ghost" size="md" @click="randomSeed">换种子</AppButton>
+              <AppButton variant="ghost" size="md" icon="refresh" @click="randomSeed">换种子</AppButton>
             </view>
             <text v-if="paramError" class="field-error">{{ paramError }}</text>
           </view>
           <view class="gen-actions">
-            <AppButton variant="primary" size="lg" block :loading="busy" loading-text="解算中…" @click="generate">生成模拟会话</AppButton>
+            <AppButton variant="primary" size="lg" block icon="paperplane" :loading="busy" loading-text="解算中…" @click="generate">生成模拟会话</AppButton>
             <AppNotice v-if="error" tone="danger" :text="error" />
-            <AppButton v-if="error" variant="ghost" size="sm" :disabled="busy" @click="generate">重试</AppButton>
+            <AppButton v-if="error" variant="ghost" size="sm" icon="loop" :disabled="busy" @click="generate">重试</AppButton>
           </view>
         </AppCard>
 
         <AppCard>
-          <SectionTitle title="历史会话" size="sm" />
+          <SectionTitle icon="list" title="历史会话" size="sm" />
           <AppSkeleton v-if="loading" variant="list" :rows="3" :loading="true" />
           <AppEmpty v-else-if="!sessions.length" title="还没有足垫会话" desc="点击上方生成模拟会话，查看指标与提示。" />
           <view v-else class="session-list">
@@ -72,30 +72,30 @@
             </view>
 
             <view class="metric-grid">
-              <MetricTile label="步数" :value="currentSession.metrics.steps" unit="步" />
-              <MetricTile label="平均步频" :value="fmt(currentSession.metrics.avgCadence, 1)" unit="步/分" />
-              <MetricTile label="平均触地时间" :value="fmt(currentSession.metrics.avgContactMs, 0)" unit="ms" />
-              <MetricTile label="峰值冲击" :value="fmt(currentSession.metrics.peakImpactG, 2)" unit="g" :alert="currentSession.metrics.peakImpactG >= 5.5" />
+              <MetricTile icon="navigate" label="步数" :value="currentSession.metrics.steps" unit="步" />
+              <MetricTile icon="loop" label="平均步频" :value="fmt(currentSession.metrics.avgCadence, 1)" unit="步/分" />
+              <MetricTile icon="calendar" label="平均触地时间" :value="fmt(currentSession.metrics.avgContactMs, 0)" unit="ms" />
+              <MetricTile icon="fire" label="峰值冲击" :value="fmt(currentSession.metrics.peakImpactG, 2)" unit="g" :alert="currentSession.metrics.peakImpactG >= 5.5" />
             </view>
 
             <view class="secondary-metrics">
-              <MetricTile label="左右平衡指数 BI" :value="fmtSigned(currentSession.metrics.balanceIndex, 3)" :alert="Math.abs(currentSession.metrics.balanceIndex) >= 0.1">
+              <MetricTile icon="loop" label="左右平衡指数 BI" :value="fmtSigned(currentSession.metrics.balanceIndex, 3)" :alert="Math.abs(currentSession.metrics.balanceIndex) >= 0.1">
                 <text class="metric-sub">左 {{ currentSession.metrics.loadShare.left }}% / 右 {{ currentSession.metrics.loadShare.right }}%</text>
               </MetricTile>
-              <MetricTile label="后半程步频变化" :value="fmtSigned(currentSession.metrics.cadenceChangePct, 1)" unit="%" :alert="currentSession.metrics.cadenceChangePct <= -5">
+              <MetricTile icon="refresh" label="后半程步频变化" :value="fmtSigned(currentSession.metrics.cadenceChangePct, 1)" unit="%" :alert="currentSession.metrics.cadenceChangePct <= -5">
                 <text class="metric-sub">告警阈值 ≤ −5%（后程节奏下降）</text>
               </MetricTile>
             </view>
           </AppCard>
 
           <AppCard>
-            <SectionTitle title="左右平衡指数（BI）" size="sm" />
+            <SectionTitle icon="loop" title="左右平衡指数（BI）" size="sm" />
             <BalanceBar :left="currentSession.metrics.loadShare.left" :right="currentSession.metrics.loadShare.right" :threshold="0.1" />
             <text class="tiny muted balance-note">告警阈值 |BI| ≥ 0.1；BI=(L−R)/(L+R)，仅呈现趋势，不作诊断。</text>
           </AppCard>
 
           <AppCard>
-            <SectionTitle title="足底四区平均压力" size="sm" />
+            <SectionTitle icon="bars" title="足底四区平均压力" size="sm" />
             <view class="zone-head">
               <text class="zone-col-title">左足 kPa</text>
               <text class="zone-col-title">右足 kPa</text>
@@ -116,7 +116,7 @@
           </AppCard>
 
           <AppCard>
-            <SectionTitle title="指标提示与边界" size="sm" />
+            <SectionTitle icon="info" title="指标提示与边界" size="sm" />
             <view class="hint-list">
               <AppNotice v-for="(hint, hi) in currentSession.metrics.hints" :key="hi" :tone="hintTone(hint)" :text="hint" />
             </view>

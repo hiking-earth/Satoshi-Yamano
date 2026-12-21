@@ -4,7 +4,7 @@
   筛选无结果等高线空态 + 清除筛选、加载失败中文错误 + 重试；整卡点击进入路线详情。 -->
 <template>
   <PageShell active="routes" :version="version">
-    <PageHeader eyebrow="TRAIL LIBRARY" title="路线库 · 七类户外运动示例档案" desc="每条路线包含难度、风险等级、补给与撤离线、来源与不确定项。示例数据仅用于产品演示，真实出行前请以属地管理方与气象部门公告为准。" />
+    <PageHeader icon="map-pin" eyebrow="TRAIL LIBRARY" title="路线库 · 七类户外运动示例档案" desc="每条路线包含难度、风险等级、补给与撤离线、来源与不确定项。示例数据仅用于产品演示，真实出行前请以属地管理方与气象部门公告为准。" />
 
     <view class="filter-bar">
       <scroll-view v-for="group in filterGroups" :key="group.key" class="filter-scroll" scroll-x :show-scrollbar="false">

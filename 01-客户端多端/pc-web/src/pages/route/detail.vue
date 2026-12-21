@@ -6,27 +6,24 @@
 <template>
   <PageShell active="routes" :version="version">
     <template v-if="loading">
-      <PageHeader eyebrow="ROUTE DOSSIER" title="路线详情" desc="正在读取路线档案与海拔剖面…" />
+      <PageHeader icon="location" eyebrow="ROUTE DOSSIER" title="路线详情" desc="正在读取路线档案与海拔剖面…" />
       <AppSkeleton variant="detail" :loading="true" />
     </template>
 
     <template v-else-if="notFound">
-      <PageHeader eyebrow="ROUTE DOSSIER" title="路线不存在或已下线" desc="请返回路线库重新选择一条示例路线。" />
+      <PageHeader icon="location" eyebrow="ROUTE DOSSIER" title="路线不存在或已下线" desc="请返回路线库重新选择一条示例路线。" />
       <AppEmpty title="没有找到这条路线" desc="链接可能已失效，或路线编号缺失。返回路线库查看全部示例档案。" cta-text="返回路线库" @cta="goBack" />
     </template>
 
     <template v-else-if="error">
-      <PageHeader eyebrow="ROUTE DOSSIER" title="路线详情" />
+      <PageHeader icon="location" eyebrow="ROUTE DOSSIER" title="路线详情" />
       <AppError :message="error" title="路线详情加载失败" @retry="load" />
     </template>
 
     <template v-else-if="route">
-      <PageHeader eyebrow="ROUTE DOSSIER" :title="route.name" :desc="route.summary">
+      <PageHeader icon="location" eyebrow="ROUTE DOSSIER" :title="route.name" :desc="route.summary">
         <template #actions>
-          <AppButton variant="primary" size="md" @click="goPlan">
-            <UniIcons type="paperplane" size="15" color="#061006" />
-            <text>用此路线生成规划</text>
-          </AppButton>
+          <AppButton variant="primary" size="md" icon="paperplane" @click="goPlan">用此路线生成规划</AppButton>
         </template>
       </PageHeader>
       <view class="chip-row lead-chips">
@@ -39,10 +36,10 @@
       <view class="detail-stack">
         <AppCard>
           <view class="metric-grid">
-            <MetricTile label="里程" :value="route.distanceKm" unit="km" size="lg" />
-            <MetricTile label="累计爬升" :value="route.ascentM" unit="m" size="lg" />
-            <MetricTile label="预计耗时" :value="route.durationHours" unit="h" size="lg" />
-            <MetricTile label="风险等级" :value="route.riskLevel" :tone="riskTone(route.riskLevel)" size="lg">
+            <MetricTile icon="map-pin" label="里程" :value="route.distanceKm" unit="km" size="lg" />
+            <MetricTile icon="top" label="累计爬升" :value="route.ascentM" unit="m" size="lg" />
+            <MetricTile icon="calendar" label="预计耗时" :value="route.durationHours" unit="h" size="lg" />
+            <MetricTile icon="info" label="风险等级" :value="route.riskLevel" :tone="riskTone(route.riskLevel)" size="lg">
               <text class="metric-sub">{{ route.difficulty }} · {{ route.packStyle }}</text>
             </MetricTile>
           </view>
@@ -55,7 +52,7 @@
         </AppCard>
 
         <AppCard>
-          <SectionTitle title="海拔剖面" size="sm" />
+          <SectionTitle icon="top" title="海拔剖面" size="sm" />
           <view class="elev-box">
             <view class="elev-yaxis">
               <text class="elev-tick">{{ elevMax }} m</text>
@@ -80,7 +77,7 @@
 
         <view class="two-col">
           <AppCard>
-            <SectionTitle title="亮点与风险点" size="sm" />
+            <SectionTitle icon="star" title="亮点与风险点" size="sm" />
             <view class="bullet-list">
               <text v-for="hi in route.highlights" :key="hi" class="bullet-line">· {{ hi }}</text>
             </view>
@@ -88,7 +85,7 @@
           </AppCard>
 
           <AppCard>
-            <SectionTitle title="补给、下撤与准入" size="sm" />
+            <SectionTitle icon="flag" title="补给、下撤与准入" size="sm" />
             <KeyValueRow label="补给点" :value="route.supplies.join('；')" />
             <KeyValueRow label="撤离线" :value="route.exits.join('；')" />
             <KeyValueRow label="准入核验" :value="route.permit" />
@@ -97,7 +94,7 @@
         </view>
 
         <AppCard class="source-card">
-          <SectionTitle title="数据来源与不确定项" size="sm" />
+          <SectionTitle icon="info" title="数据来源与不确定项" size="sm" />
           <AppNotice tone="info" :text="`来源：${route.source.label}${route.source.url ? '（' + route.source.url + '）' : ''} · 核验日期 ${route.source.checkedAt || '待核验'} · 更新 ${route.updatedAt} · 置信度 ${route.confidence}`" />
           <view v-if="route.uncertainty?.length" class="uncertainty">
             <text class="uncertainty-label">不确定项（出发前请向官方复核）：</text>
@@ -110,11 +107,8 @@
       </view>
 
       <view class="sticky-cta">
-        <AppButton variant="ghost" size="md" @click="goBack">返回路线库</AppButton>
-        <AppButton variant="primary" size="lg" @click="goPlan">
-          <UniIcons type="paperplane" size="15" color="#061006" />
-          <text>用此路线生成规划</text>
-        </AppButton>
+        <AppButton variant="ghost" size="md" icon="back" @click="goBack">返回路线库</AppButton>
+        <AppButton variant="primary" size="lg" icon="paperplane" @click="goPlan">用此路线生成规划</AppButton>
       </view>
     </template>
   </PageShell>
@@ -123,8 +117,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-// @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
-import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import SectionTitle from '@/components/ui/SectionTitle.vue';

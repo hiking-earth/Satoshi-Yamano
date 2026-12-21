@@ -80,3 +80,9 @@
 - 并行会话重建的 v4 前端已补完：账号与多端页（pages/account/account.vue）重写为 v4 玻璃卡（桌面左右分栏）+ 已登录资料/设备/多端矩阵/AI 模型配置/危险区；`components/ui/` 薄封装与 `wot-design-uni@1.14.0` 接入；`AppTag` info 映射修复；移动端导航与首页路线胶囊不再被 flex 压缩竖排；修复 trips.vue 乱码与 gear/trips 类型错误。
 - 本地验证：`vue-tsc --noEmit` 0 错误；`pytest` 25 passed；H5、mp-weixin 构建成功；Playwright 8 页 × 4 视口无横向溢出、无 pageerror、无自身接口 4xx/5xx；账号注册/登录/LLM 配置掩码与恢复默认/退出流程通过；pytest 使用 `/tmp` 临时虚拟环境运行，未改动项目依赖之外的文件。
 - 线上部署：推送 GitHub `main` 后，在 `/opt/shanyezhitu` 执行 `git pull --ff-only`，并用 Docker Compose 重新构建镜像（重建 H5 与 FastAPI 容器），保留 `10-部署上架/.env` 与 `data/`。
+
+## 8. 双地球修复与图标统一（2026-12-21 下午）
+
+- 双地球根因：`ExploreGlobe.vue` 交互预览时在 1024/224 间切换纹理 canvas 分辨率，Safari 下 `uni-canvas` 内层 canvas 未同步恢复导致旧图层残留；已改为 H5 固定 1024 画布 + 离屏 canvas 放大预览，WebKit 实测拖拽/缩放/复位无残影。
+- 图标：恢复旧版徒步地球山峦品牌图标（favicon / PWA / 导航栏品牌 / 桌面端图标），并给页头、区块标题、指标卡、按钮、错误态与弹层关闭统一补上本地 uni-icons 图标（离线随包，不请求外链字体）。
+- 验证：vue-tsc 0 错误；WebKit 交互实测通过；Chromium 8 页 × 4 视口无溢出、无 pageerror、无自身接口错误；H5 / mp-weixin 构建通过；随本次提交推送并部署到香港 ECS。

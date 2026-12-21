@@ -9,7 +9,8 @@
     <view class="nav-top">
       <view class="brand-box">
         <view class="brand-mark">
-          <UniIcons type="map" size="22" color="#b8f36b" />
+          <!-- 沿用旧版徒步地球品牌图标（山峦 + 徒步轨迹），H5 favicon 与桌面端图标同源 -->
+          <image class="brand-mark-img" src="/static/icons/tubu-brand.png" mode="aspectFit" />
         </view>
         <view>
           <view class="brand-name">山野智途</view>
@@ -84,6 +85,19 @@ function go(item: NavItem) {
 </script>
 
 <style scoped>
+/* 品牌图标：旧版徒步地球绿色山峦图标（取代通用 map 图标） */
+.brand-mark {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  overflow: hidden;
+}
+.brand-mark-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 /* 演示胶囊命中区 ≥44（视觉小胶囊 + 透明外扩，ux §1.1） */
 .demo-pill-hit {
   display: inline-flex;

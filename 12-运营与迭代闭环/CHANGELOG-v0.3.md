@@ -20,6 +20,14 @@
 - 交互与健壮性：请求单飞与过期响应丢弃、条件修改提示、401 全局单次提示、剪贴板失败降级、模态焦点管理与 Esc/脏检查、页面状态单例保留；修复 trips 模板乱码、gear/trips 类型错误、AppTag `info` 映射导致的控制台报错，以及移动端导航/路线胶囊 flex 收缩导致文字竖排的问题。
 - 验证（本地无头 Chromium，8 页 × 4 视口 1440/1024/390/360）：零横向溢出、零 pageerror、零自身接口 4xx/5xx；账号注册→设备→LLM `http://` 拒绝→合法保存仅显示 `sk-…末4`→恢复默认→退出全流程通过；`vue-tsc` 0 错误、`pytest` 25 passed、H5 1.38MB / mp-weixin 1.22MB 构建完成（主包 <2MB）。
 
+## v0.0.3 · 地球双影修复与徒步地球图标统一（2026-12-21，测试版）
+
+### 修复与图标
+- **Safari 双地球修复**：根因是 `ExploreGlobe.vue` 在拖拽/缩放预览时动态切换纹理 canvas 像素尺寸（1024↔224），`uni-canvas` 内层 canvas 在 Safari 下未同步恢复，旧图层残留形成左上角小地球或拉伸矩形。现 H5 纹理画布固定为 1024px，预览帧改由离屏 canvas 放大绘制，不再改动 canvas 宽高；小程序/App 保留原 uni Canvas 路径。
+- **恢复旧版徒步地球图标**：从旧版徒步地球仓库取回山峦+轨迹品牌图标，用于 H5 favicon / PWA 图标（`/static/favicon.svg`、`/static/icon-192.png`、`/static/icon-512.png`）、网页导航栏品牌图标（`AppNav.vue`）以及桌面端应用图标（`desktop/src-tauri/icons` 全量重生成）。
+- **全站图标补全**：`PageHeader` 增加页头图标、`SectionTitle` 增加区块图标、`MetricTile` 增加指标图标、`AppButton` 增加本地 `uni-icons` 图标槽；导航、首页快捷入口/缩放按钮、各页主次按钮、Agent 输入与操作按钮、错误态/弹层关闭按钮统一使用随包本地图标字体，不再依赖 `wd-icon` 外链字体。
+- **验证**：`vue-tsc` 0 错误；WebKit 拖拽/缩放/复位后纹理 canvas 恒为 1024×1024 且无残影、无 pageerror；Chromium 8 页 × 4 视口无横向溢出、无自身接口错误；H5 与 mp-weixin 构建通过。
+
 ## v0.0.2（2026-12-21，测试版）
 
 ### 技术栈重构

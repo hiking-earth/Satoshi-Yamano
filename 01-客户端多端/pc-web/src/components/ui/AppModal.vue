@@ -26,7 +26,7 @@
       <view class="app-modal-head">
         <text class="app-modal-title">{{ title }}</text>
         <view class="app-modal-close" role="button" aria-label="关闭" @click="requestClose">
-          <wd-icon name="close" size="18px" color="#a7b5aa" />
+          <UniIcons type="close" :size="18" color="#a7b5aa" />
         </view>
       </view>
       <view class="app-modal-body">
@@ -48,6 +48,8 @@
 </template>
 
 <script setup lang="ts">
+// @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
+import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import AppButton from './AppButton.vue';
 import { showConfirm } from './feedback';

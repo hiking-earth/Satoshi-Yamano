@@ -5,9 +5,9 @@
   就地替换并重算报告；删除二次确认（取消 0 DELETE）；空态 CTA 去规划页。 -->
 <template>
   <PageShell active="trips" :version="version">
-    <PageHeader eyebrow="TRIP REVIEW" title="行程与复盘" desc="管理由规划页保存的行程；回来后补充实际里程、爬升、耗时与体感反馈，系统按规则重新生成计划对比与改进建议。报告为个人复盘参考，不构成安全承诺或医疗建议。">
+    <PageHeader icon="flag" eyebrow="TRIP REVIEW" title="行程与复盘" desc="管理由规划页保存的行程；回来后补充实际里程、爬升、耗时与体感反馈，系统按规则重新生成计划对比与改进建议。报告为个人复盘参考，不构成安全承诺或医疗建议。">
       <template #actions>
-        <AppButton variant="primary" size="md" @click="goPlan">去规划新行程</AppButton>
+        <AppButton variant="primary" size="md" icon="paperplane" @click="goPlan">去规划新行程</AppButton>
       </template>
     </PageHeader>
 
@@ -49,8 +49,8 @@
           <view v-else class="tiny muted">保存计划后尚未生成复盘报告，可先编辑实际数据。</view>
 
           <view class="trip-actions">
-            <AppButton variant="ghost" size="sm" @click.stop="openEdit(trip)">补充 / 编辑实际数据</AppButton>
-            <AppButton variant="danger" size="sm" @click.stop="remove(trip)">删除行程</AppButton>
+            <AppButton variant="ghost" size="sm" icon="compose" @click.stop="openEdit(trip)">补充 / 编辑实际数据</AppButton>
+            <AppButton variant="danger" size="sm" icon="trash" @click.stop="remove(trip)">删除行程</AppButton>
           </view>
         </view>
         <text v-else class="trip-hint">点击展开：计划 vs 实际对比与复盘建议</text>

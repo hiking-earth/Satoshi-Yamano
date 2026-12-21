@@ -1,10 +1,15 @@
 <!-- 指标格（components/ui/MetricTile.vue）
   职责：标签在上 / 等宽数值在下 / 单位 11px（A08/N41，视觉规范 §6）。
   值 28px 等宽 800（移动 22）；size=lg 32px。tone 语义色；alert=true 强制 danger + ▲
-  （颜色+文字+图形三重编码，N46）。slot 可放第二行补充（16px 由调用方控制）。 -->
+  （颜色+文字+图形三重编码，N46）。icon 为可选本地 uni-icons 图标；slot 可放第二行补充（16px 由调用方控制）。 -->
 <template>
   <view class="metric-tile">
-    <text class="metric-tile-label">{{ label }}</text>
+    <view class="metric-tile-label-row">
+      <!-- #ifndef APP-NVUE -->
+      <UniIcons v-if="icon" :type="icon" :size="12" :color="alert ? '#ff7b72' : '#a7b5aa'" />
+      <!-- #endif -->
+      <text class="metric-tile-label">{{ label }}</text>
+    </view>
     <view class="metric-tile-value-row">
       <text v-if="alert" class="metric-tile-alert" aria-hidden="true">▲</text>
       <text class="metric-tile-value" :class="[`tone-${effTone}`, { lg: size === 'lg' }]">{{ value }}</text>
@@ -16,6 +21,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+// @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
+import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 
 const props = withDefaults(defineProps<{
   label: string;
@@ -25,11 +32,14 @@ const props = withDefaults(defineProps<{
   size?: 'md' | 'lg';
   /** 超标警示：强制 danger + ▲ */
   alert?: boolean;
+  /** 可选本地 uni-icons 图标名 */
+  icon?: string;
 }>(), {
   unit: '',
   tone: 'default',
   size: 'md',
   alert: false,
+  icon: '',
 });
 
 const effTone = computed(() => (props.alert ? 'danger' : props.tone));
@@ -39,6 +49,12 @@ const effTone = computed(() => (props.alert ? 'danger' : props.tone));
 .metric-tile {
   display: flex;
   flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.metric-tile-label-row {
+  display: flex;
+  align-items: center;
   gap: 4px;
   min-width: 0;
 }
