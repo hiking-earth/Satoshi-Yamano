@@ -5,7 +5,14 @@
 -->
 <template>
  <view class="globe-shell">
+  <!-- #ifdef H5 -->
+  <!-- H5 纹理层用原生 canvas 容器：uni-canvas 在 Retina(DPR=2) 会把 backing 放大 2 倍，
+       putImageData 却按 1x 写入，只填满左上 1/4，导致地球缩小并与锚点错位；原生 canvas 直接按 resolution 写入。 -->
+  <view :id="textureId" class="earth-photo" :style="photoStyle" aria-hidden="true"></view>
+  <!-- #endif -->
+  <!-- #ifndef H5 -->
   <canvas :id="textureId" :canvas-id="textureId" class="earth-photo" :width="photoCanvasSize" :height="photoCanvasSize" :style="photoStyle" />
+  <!-- #endif -->
   <canvas :id="id" :canvas-id="id" class="globe-canvas" :width="canvasWidth" :height="height" :style="{height:height+'px'}" @touchstart="start" @touchmove.stop.prevent="move" @touchend="end" @touchcancel="cancel" @longpress="reset" />
   <view v-if="renderNotice" class="globe-render-notice" role="status"><text>{{ renderNotice }}</text><button @click="retryRender">重试</button></view>
   <text class="globe-credit">NASA Earth Observatory Blue Marble（2004年6月历史合成，非实时）</text>
@@ -101,13 +108,18 @@ let photoCtx:CanvasRenderingContext2D|null=null;
 let previewCanvas:HTMLCanvasElement|null=null;
 let previewCtx:CanvasRenderingContext2D|null=null;
 function ensurePhotoCanvas():CanvasRenderingContext2D|null{
- if(photoCtx&&photoCanvasEl)return photoCtx;
+ if(photoCtx&&photoCanvasEl&&photoCanvasEl.isConnected)return photoCtx;
  const host:any=document.getElementById(textureId);
- const el:any=host?.querySelector?host.querySelector('canvas'):host;
+ let el:any=host?.tagName==='CANVAS'?host:host?.querySelector?host.querySelector('canvas'):null;
+ // H5 纹理层由本函数创建原生 canvas 并挂到 .earth-photo 容器；不走 uni-canvas 的 hidpi 放大，
+ // 保证 backing store 恒为 resolution×resolution，putImageData 与 CSS 缩放一一对应（Retina 下不再缩成 1/4）。
+ if(!el&&host&&typeof document!=='undefined'){
+  el=document.createElement('canvas');
+  el.className='earth-photo-native';
+  host.appendChild(el);
+ }
  if(!el||typeof el.getContext!=='function')return null;
- // 固定纹理画布 backing store 尺寸：Safari 在 canvas 分辨率动态切换（1024↔224）后会残留旧图层，
- // 表现为大地球左上角多出一个小地球；这里不再改动 width/height，预览帧改由离屏画布放大绘制。
- if(el.width!==resolution){el.width=resolution;el.height=resolution;}
+ if(el.width!==resolution||el.height!==resolution){el.width=resolution;el.height=resolution;}
  photoCanvasEl=el;
  photoCtx=el.getContext('2d');
  return photoCtx;
@@ -194,6 +206,6 @@ onMounted(async()=>{resize();uni.onWindowResize(resize);
 });watch(()=>props.routes,schedule,{deep:false});watch(()=>props.selectedId,()=>{const route=props.routes.find(r=>r.id===props.selectedId);if(route){lon=route.center[0];lat=route.center[1];}schedule();});
 </script>
 <style scoped>
-.globe-shell{position:relative;width:100%;overflow:hidden;background:var(--he-bg, var(--he-color-background));border-radius:24px}.earth-photo{position:absolute;z-index:1;transform-origin:top left;pointer-events:none;border-radius:50%;box-shadow:0 0 20px rgba(var(--he-color-accent-rgb),.24),0 15px 45px rgba(1,3,10,.38)}.globe-canvas{position:relative;z-index:2;width:100%;touch-action:none}.globe-tools{position:absolute;right:12px;top:calc(var(--he-status-bar, 0px) + 84px);bottom:auto;display:flex;gap:6px}.globe-tool{width:36px;height:36px;line-height:34px;padding:0;margin:0;background:var(--he-overlay, rgba(5,12,18,.84));color:var(--he-text, var(--he-color-text));border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);font-size:20px;backdrop-filter:blur(12px)}.reset{width:52px;font-size:12px}.globe-credit{position:absolute;bottom:16px;left:20px;font-size:11px;color:var(--he-muted, var(--he-color-muted))}.globe-render-notice{position:absolute;z-index:2;top:calc(var(--he-status-bar, 0px) + 76px);left:12px;right:12px;min-height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);background:rgba(5,12,18,.97);color:var(--he-text, var(--he-color-text));font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);backdrop-filter:blur(8px)}.globe-render-notice button{flex:none;margin:0;padding:0 10px;min-height:24px;height:24px;line-height:22px;border-radius:999px;background:var(--he-color-accent);color:var(--he-color-on-accent);font-size:11px}
+.globe-shell{position:relative;width:100%;overflow:hidden;background:var(--he-bg, var(--he-color-background));border-radius:24px}.earth-photo{position:absolute;z-index:1;transform-origin:top left;pointer-events:none;border-radius:50%;box-shadow:0 0 20px rgba(var(--he-color-accent-rgb),.24),0 15px 45px rgba(1,3,10,.38)}.earth-photo .earth-photo-native,.earth-photo canvas{width:100%;height:100%;display:block;border-radius:50%}.globe-canvas{position:relative;z-index:2;width:100%;touch-action:none}.globe-tools{position:absolute;right:12px;top:calc(var(--he-status-bar, 0px) + 84px);bottom:auto;display:flex;gap:6px}.globe-tool{width:36px;height:36px;line-height:34px;padding:0;margin:0;background:var(--he-overlay, rgba(5,12,18,.84));color:var(--he-text, var(--he-color-text));border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);font-size:20px;backdrop-filter:blur(12px)}.reset{width:52px;font-size:12px}.globe-credit{position:absolute;bottom:16px;left:20px;font-size:11px;color:var(--he-muted, var(--he-color-muted))}.globe-render-notice{position:absolute;z-index:2;top:calc(var(--he-status-bar, 0px) + 76px);left:12px;right:12px;min-height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);background:rgba(5,12,18,.97);color:var(--he-text, var(--he-color-text));font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);backdrop-filter:blur(8px)}.globe-render-notice button{flex:none;margin:0;padding:0 10px;min-height:24px;height:24px;line-height:22px;border-radius:999px;background:var(--he-color-accent);color:var(--he-color-on-accent);font-size:11px}
 @media(max-width:900px){.globe-tools{top:calc(var(--he-status-bar, 0px) + 124px);right:12px;bottom:auto}.globe-credit{bottom:calc(var(--he-home-mobile-panel-height, 49vh) + 132px);left:14px;text-shadow:0 1px 4px rgba(0,0,0,.85)}}
 </style>

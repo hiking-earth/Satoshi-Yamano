@@ -96,3 +96,10 @@
 - 测试：`pc-web/tests/regression.test.mjs`（4 项单测）、`pc-web/tests/regression.e2e.py`（端到端回归）；`package.json` 增加 `test:web` 并接入 `check`。
 - 本地证据：`vue-tsc` 0 错误；node 单测 4/4；`pytest` 25 passed（`/tmp` venv）；8 页 × 5 视口零溢出/零 console error/零失败资源；纯键盘全流程、历史前进后退、NotFound、筛选计数、规划 0-3 套、装备空名校验、足垫 seed 42 复现与 -1 拦截、密码显隐保值、缩放与 720×450 弹窗均通过；H5、mp-weixin 构建通过。
 - 遗留：本机系统 `python3` 缺 pytest，`npm run check` 最后一步需在已装后端依赖的环境运行；微信小程序需开发者工具真机验收，桌面端安装包需重新执行 `build:desktop` 才带新图标。
+
+## 10. Retina 地球缩小错位修复（2026-12-22 凌晨）
+
+- 现象：Safari Retina 截图中地球只有应有大小一半且偏左上，路线锚点按完整球面绘制，看起来像错位/图片重合。
+- 根因：uni-canvas 在 DPR=2 把 canvas backing 放大为 2048×2048，但 `putImageData` 不走 hidpi 坐标补丁，1024×1024 纹理只写入左上 1/4。
+- 修复：`ExploreGlobe.vue` H5 纹理层改为 H5 分支自建原生 canvas（`.earth-photo` 容器 + `.earth-photo-native`），backing 固定为 resolution；小程序/App 保留原 canvas。锚点层继续走 uni-canvas（hidpi 补丁按 CSS 坐标缩放正确）。
+- 验证：WebKit DPR=2 桌面（1470×830）与 DPR=3 移动（390×844）纹理内容包围盒覆盖整个画布、地球与 pin 均落在中国区域；拖拽/缩放/复位无残影；E2E 回归、8 页 × 5 视口、node 单测全部通过。

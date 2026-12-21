@@ -17,6 +17,12 @@
 - 新增 `tests/regression.test.mjs`（4 项：hash 归一化/已知路由、withQuery 单次编码、规划标题计数）与 `tests/regression.e2e.py`（历史/未知路由/规划 0-1-2-3 套/360-390 筛选 chip 与计数/active 导航与 aria-current）；根 `package.json` 新增 `test:web`，`check` 纳入前端单测。
 - 验证：`vue-tsc --noEmit` 0 错误；node 单测 4/4；`pytest` 25 passed（本机系统 python3 未安装 pytest，用临时 venv 执行）；H5 与 mp-weixin 构建通过；Chromium 8 页 × 5 视口（320/360/390/768/1440）零横向溢出、零 pageerror、零 console error、零失败资源；键盘可完成导航/筛选/路线卡/装备弹窗焦点陷阱/Esc 归还/规划生成/分段切换/密码显隐；meta viewport 可缩放，720×450（桌面 200%）无溢出且弹窗完整；CDP `pageScaleFactor=2` 生效（visualViewport.scale=2）。
 
+## v0.0.3 · 修复 Retina Safari 地球缩小错位（2026-12-22，测试版）
+
+- **根因**：uni-app H5 的 `<canvas>` 会经 `uni-canvas` + `ResizeSensor` 按 `devicePixelRatio` 放大 backing store（DPR=2 时 1024px 样式对应 2048px 像素），并给上下文打 `__hidpi__` 标记；但 `putImageData` 不在其坐标缩放补丁内，1024 宽的纹理 RGBA 只写入左上 1/4，地球显示为一半大小并偏左上，而锚点层按完整半径绘制，形成“地球与路线标记重合错位/像两个球面”。
+- **修复**：`ExploreGlobe.vue` 的 H5 纹理层改为 `.earth-photo` 容器 + 代码创建的原生 `<canvas>`（`earth-photo-native`），backing 恒为 `resolution×resolution`，不经过 `uni-canvas` 的 hidpi 放大；预览帧仍由离屏 canvas 放大写入，路线锚点层保持原 `uni-canvas` 路径（其上下文补丁在 DPR=1/2/3 均按 CSS 坐标正确缩放）。小程序/App 端保持原 `<canvas>` 分支。
+- **验证**：WebKit `device_scale_factor=2`（1470×830）与 `=3`（390×844）下纹理 backing 均为 1024/640、内容包围盒覆盖 0..1020/0..636，地球与 pin 对齐；拖拽、缩放、复位后无残影、无 pageerror；Chromium 8 页 × 5 视口、E2E 回归与 node 单测全部通过；H5 / mp-weixin 重建通过。
+
 ## v0.0.3（2026-12-21，测试版）
 
 ### 新增与变更
