@@ -6,7 +6,19 @@
   变体配色集中在 styles/index.css（.app-btn-ghost/.app-btn-danger），页面不写覆盖。
   用法：<AppButton variant="primary" size="lg" icon="paperplane" :loading="busy" loading-text="生成中…" @click="generate">生成方案</AppButton> -->
 <template>
-  <view class="app-btn-wrap" :class="{ block }" :style="wrapStyle">
+  <view
+    class="app-btn-wrap"
+    :class="{ block }"
+    :style="wrapStyle"
+    role="button"
+    data-kbd-own="true"
+    :tabindex="disabled || loading ? -1 : 0"
+    :aria-disabled="disabled || loading ? 'true' : undefined"
+    :aria-busy="loading ? 'true' : undefined"
+    @click="onClick"
+    @keydown.enter.prevent="onKeydown"
+    @keydown.space.prevent="onKeydown"
+  >
     <wd-button
       :type="wdType"
       :size="wdSize"
@@ -16,7 +28,6 @@
       :loading="loading"
       :disabled="disabled || loading"
       :custom-class="variantClass"
-      @click="onClick"
     >
       <template v-if="loading && loadingText">
         <text>{{ loadingText }}</text>
@@ -84,6 +95,12 @@ function onClick(event: unknown): void {
   emit('click', event);
 }
 
+/** 键盘 Enter/Space 激活（wrapper role=button；原生 uni-button 本身不可聚焦） */
+function onKeydown(event: unknown): void {
+  if (props.disabled || props.loading) return;
+  emit('click', event);
+}
+
 /* loading 宽度锁定：缓存非 loading 态实测宽度，进入 loading 时设 min-width，避免按钮跳动（N51） */
 const instance = getCurrentInstance();
 const measuredWidth = ref(0);
@@ -131,5 +148,12 @@ const wrapStyle = computed(() => {
 .app-btn-icon {
   margin-right: 5px;
   vertical-align: -2px;
+}
+.app-btn-wrap {
+  border-radius: var(--he-control-radius);
+}
+.app-btn-wrap:focus-visible {
+  outline: none;
+  box-shadow: var(--he-focus-ring);
 }
 </style>

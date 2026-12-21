@@ -22,7 +22,7 @@
         <view class="demo-panel-grip" aria-hidden="true" />
         <view class="demo-panel-head">
           <text class="demo-panel-title">演示控制（仅开发环境）</text>
-          <view class="demo-panel-close" role="button" aria-label="关闭" @click="close">
+          <view class="demo-panel-close" role="button" data-kbd-own="true" tabindex="0" aria-label="关闭" @click="close" @keydown.enter.prevent="close" @keydown.space.prevent="close">
             <UniIcons type="close" :size="18" color="#a7b5aa" />
           </view>
         </view>

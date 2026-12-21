@@ -71,6 +71,7 @@
               <wd-input
                 v-model="form.email"
                 type="text"
+                aria-label="邮箱"
                 placeholder="name@example.com"
                 :maxlength="120"
                 clearable
@@ -83,7 +84,7 @@
               <text class="field-label">邮箱验证码（{{ codeTtl }} 秒内有效）</text>
               <view class="code-row">
                 <view class="code-input">
-                  <wd-input v-model="form.code" type="number" placeholder="6 位验证码" :maxlength="6" clearable />
+                  <wd-input v-model="form.code" type="number" aria-label="邮箱验证码" placeholder="6 位验证码" :maxlength="6" clearable />
                 </view>
                 <AppButton
                   variant="ghost"
@@ -114,6 +115,7 @@
               <wd-input
                 v-model="form.password"
                 type="text"
+                aria-label="密码"
                 :show-password="true"
                 placeholder="至少 8 位，建议字母与数字组合"
                 :maxlength="128"
@@ -127,6 +129,7 @@
               <wd-input
                 v-model="form.nickname"
                 type="text"
+                aria-label="昵称（可选）"
                 placeholder="默认使用邮箱前缀"
                 :maxlength="30"
                 clearable
@@ -175,7 +178,7 @@
             <text class="field-label">修改昵称</text>
             <view class="nickname-row">
               <view class="nickname-input">
-                <wd-input v-model="nickname" type="text" placeholder="修改昵称" :maxlength="30" clearable />
+                <wd-input v-model="nickname" type="text" aria-label="修改昵称" placeholder="修改昵称" :maxlength="30" clearable />
               </view>
               <AppButton variant="ghost" size="md" icon="checkmarkempty" :loading="savingNickname" loading-text="保存中…" :disabled="!nickname.trim()" @click="saveNickname">保存昵称</AppButton>
             </view>
@@ -268,6 +271,7 @@
             <wd-input
               v-model="llm.baseUrl"
               type="text"
+              aria-label="接口地址 Base URL"
               :placeholder="llm.sampleBaseUrl || 'https://api.openai.com/v1'"
               :maxlength="300"
               clearable
@@ -278,6 +282,7 @@
             <wd-input
               v-model="llm.model"
               type="text"
+              aria-label="模型名称"
               :placeholder="llm.sampleModel || 'gpt-4o-mini / deepseek-chat'"
               :maxlength="80"
               clearable
@@ -288,6 +293,7 @@
             <!-- Key 输入使用原生 password 属性，不提供明文切换（N60：任何情况下界面不出现完整 Key） -->
             <input
               v-model="llm.apiKey"
+              aria-label="API Key"
               class="he-input api-key-input"
               :password="true"
               maxlength="256"
@@ -353,6 +359,7 @@
             <wd-input
               v-model="deletePassword"
               type="text"
+              aria-label="当前密码（用于确认注销）"
               :show-password="true"
               placeholder="输入当前密码"
               :maxlength="128"

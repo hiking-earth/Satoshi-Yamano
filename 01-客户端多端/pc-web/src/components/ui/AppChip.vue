@@ -7,8 +7,13 @@
     class="app-chip"
     :class="{ on: selected, disabled }"
     role="button"
+    data-kbd-own="true"
+    :tabindex="disabled ? -1 : 0"
     :aria-pressed="selected"
+    :aria-disabled="disabled ? 'true' : undefined"
     @click="onClick"
+    @keydown.enter.prevent="onClick"
+    @keydown.space.prevent="onClick"
   >
     <text v-if="selected" class="app-chip-check">✓</text>
     <text class="app-chip-label">{{ label }}</text>
@@ -40,8 +45,10 @@ function onClick(): void {
 <style scoped>
 .app-chip {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 3px;
+  min-width: max-content;
   min-height: 32px;
   padding: 5px 12px;
   border-radius: var(--he-radius-pill);
@@ -50,7 +57,20 @@ function onClick(): void {
   border: 1px solid var(--he-color-border);
   background: rgba(255, 255, 255, 0.03);
   white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  cursor: pointer;
   transition: border-color var(--he-duration-fast) var(--he-ease-out), background var(--he-duration-fast) var(--he-ease-out);
+}
+.app-chip-label {
+  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  flex: 0 0 auto;
+}
+.app-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--he-focus-ring);
 }
 .app-chip.on {
   color: var(--he-color-on-accent);

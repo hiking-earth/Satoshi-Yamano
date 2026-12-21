@@ -5,8 +5,14 @@
 <template>
   <view
     class="app-card"
-    :class="[roleClass, { selected, hoverable, compact: padding === 'sm' }]"
+    :class="[roleClass, { selected, hoverable, compact: padding === 'sm', clickable }]"
+    :role="clickable ? 'button' : undefined"
+    :data-kbd-own="clickable ? 'true' : undefined"
+    :tabindex="clickable ? 0 : undefined"
+    :aria-disabled="clickable ? 'false' : undefined"
     @click="emit('click', $event)"
+    @keydown.enter.prevent="onKeyClick"
+    @keydown.space.prevent="onKeyClick"
   >
     <slot />
   </view>
@@ -22,14 +28,21 @@ const props = withDefaults(defineProps<{
   hoverable?: boolean;
   /** md=20/14（默认）；sm=12（卡内嵌套块，最多两层 N03） */
   padding?: 'md' | 'sm';
+  /** 整卡可点击：补齐 role=button / tabindex / Enter·Space 激活（路线卡、方案卡） */
+  clickable?: boolean;
 }>(), {
   selected: false,
   role: '',
   hoverable: false,
   padding: 'md',
+  clickable: false,
 });
 
 const emit = defineEmits<{ (e: 'click', event: unknown): void }>();
+
+function onKeyClick(event: unknown): void {
+  emit('click', event);
+}
 
 const roleClass = computed(() => (props.role ? `role-${props.role}` : ''));
 </script>
@@ -67,6 +80,13 @@ const roleClass = computed(() => (props.role ? `role-${props.role}` : ''));
 }
 .app-card:active {
   transform: translateY(1px);
+}
+.app-card.clickable {
+  cursor: pointer;
+}
+.app-card.clickable:focus-visible {
+  outline: none;
+  box-shadow: var(--he-focus-ring), var(--he-shadow-sm);
 }
 @media (hover: hover) {
   .app-card.hoverable:hover {

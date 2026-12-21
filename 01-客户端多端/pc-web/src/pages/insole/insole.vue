@@ -15,11 +15,13 @@
           <SectionTitle icon="tune" title="模拟参数" size="sm" />
           <view class="field">
             <text class="field-label">活动类型</text>
-            <wd-segmented
-              :value="state.activity === 'run' ? '越野跑 run' : '徒步 walk'"
-              :options="['徒步 walk', '越野跑 run']"
-              @change="onActivityChange"
-            />
+            <view role="group" aria-label="活动类型">
+              <wd-segmented
+                :value="state.activity === 'run' ? '越野跑 run' : '徒步 walk'"
+                :options="['徒步 walk', '越野跑 run']"
+                @change="onActivityChange"
+              />
+            </view>
           </view>
           <view class="field">
             <text class="field-label">模拟时长（秒，30–1800）</text>
@@ -30,7 +32,7 @@
           <view class="field">
             <text class="field-label">随机种子（非负整数，同 seed 结果可复现）</text>
             <view class="seed-row">
-              <wd-input v-model="seedText" type="number" placeholder="如 42" clearable />
+              <wd-input v-model="seedText" type="number" aria-label="随机种子（非负整数）" placeholder="如 42" clearable />
               <AppButton variant="ghost" size="md" icon="refresh" @click="randomSeed">换种子</AppButton>
             </view>
             <text v-if="paramError" class="field-error">{{ paramError }}</text>
@@ -47,7 +49,7 @@
           <AppSkeleton v-if="loading" variant="list" :rows="3" :loading="true" />
           <AppEmpty v-else-if="!sessions.length" title="还没有足垫会话" desc="点击上方生成模拟会话，查看指标与提示。" />
           <view v-else class="session-list">
-            <view v-for="s in sessions" :key="s.id" class="session-row" :class="{ on: s.id === currentId }" role="button" @click="selectSession(s.id)">
+            <view v-for="s in sessions" :key="s.id" class="session-row" :class="{ on: s.id === currentId }" role="button" tabindex="0" :aria-current="s.id === currentId ? 'true' : undefined" :aria-label="s.name" @click="selectSession(s.id)">
               <view class="session-main">
                 <text class="session-name">{{ s.name }}</text>
                 <text class="tiny muted">{{ s.activity === 'run' ? '越野跑' : '徒步' }} · {{ s.metrics.durationSec }}s · {{ s.metrics.steps }} 步</text>

@@ -26,7 +26,7 @@
         </view>
         <text v-else class="agent-text">{{ item.content }}</text>
         <view v-if="item.trace && item.trace.length" class="agent-trace-wrap">
-          <view class="trace-toggle" role="button" :aria-expanded="expanded[item.id] ? 'true' : 'false'" @click="expanded[item.id] = !expanded[item.id]">
+          <view class="trace-toggle" role="button" tabindex="0" :aria-expanded="expanded[item.id] ? 'true' : 'false'" @click="expanded[item.id] = !expanded[item.id]">
             <text class="tiny muted">{{ expanded[item.id] ? '收起' : '查看' }}工具轨迹（{{ item.trace.length }}）</text>
           </view>
           <view v-if="expanded[item.id]" class="agent-trace">
@@ -49,6 +49,7 @@
       <textarea
         v-model="chat.draft"
         class="he-textarea agent-textarea"
+        aria-label="向 Agent 提问（1–500 字）"
         :maxlength="500"
         placeholder="例如：周末想去嵩山徒步，我是新手，和朋友一起"
         @keydown="onKeydown"

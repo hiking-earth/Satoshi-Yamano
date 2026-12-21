@@ -1,5 +1,22 @@
 # 变更日志（CHANGELOG）· 文档 v0.3
 
+## v0.0.3 · 键盘/历史/未知路由/移动排版/规划计数/缩放/CSP/水合修复（2026-12-21 晚，测试版）
+
+### 修复
+- **键盘主流程与控件语义**：`AppNav` H5 改为原生 `<a href="#/...">`（Tab 可达、Enter 原生触发、`aria-current="page"`），其他端 `role=link` + Enter/Space；`PageShell` 加 `role=main`；`AppButton`/`AppChip`/`AppCard(clickable)`/弹层关闭/首页缩放与快捷入口统一 `role`、`tabindex`、`aria-disabled`/`aria-expanded`/`aria-pressed` 与 Enter/Space 激活；弹窗打开记录触发控件、聚焦内容区、Tab 循环、关闭归还焦点；`services/a11y.ts` 为 wot 内部控件（分段 `wd-segmented__item`、密码显隐 `.wd-input__icon`、清除按钮）补 role/tabindex/aria-label 与键盘激活（组件自身处理器用 `data-kbd-own` 防重复）；全站 `:focus-visible` 2px 绿环。
+- **浏览器历史**：`services/nav.ts` 统一 H5 站内跳转为 `location.hash` 推送 + `history.state.syzNav/depth` 标记，移除 `reLaunch`/重复 replace；`navigateBackSafe` 无站内历史时 `location.replace` 兜底。修复「首页→路线库→装备」「深链路线库→装备」「首页→规划」后退 about:blank；深链刷新、详情→规划预填与后退/前进正确（并修复规划页在 SPA 复用时 `onLoad` 不重触发导致预填丢失，`onShow` 按 hash 同步，query 只编码一次）。
+- **未知路由兜底**：`services/route-guard.ts` 在启动/hashchange/popstate 检查未知 hash 并 `location.replace` 到 `pages/not-found/index?from=...`，保留公共导航与历史项；NotFound 页展示原路径与「返回首页 / 进入路线库」；路线详情无效 id 仍保留原空态。
+- **移动路线库筛选排版**：`AppChip` `flex:0 0 auto; min-width:max-content; white-space:nowrap; word-break:keep-all`；`.filter-row` `width:max-content; min-width:100%`；`.filter-bar` `min-width:0`；chip 词内不逐字断行，整行横向滚动。
+- **规划结果标题**：新增 `services/plan-copy.ts`（`planOptionsTitle/shouldShowOptionComparison`）；0 套空态、1 套「方案详情」且无对比卡、≥2 套「对比 N 套方案」；嵩山 1 套、通用 3 套均按真实数量显示，不伪造方案。
+- **移动 active 导航滚动**：`AppNav` 在路由变化/挂载/窗口尺寸变化时将 active 项按 nearest 滚入可视区（仅横向、仅超出时滚动），宽屏无可滚动距离时跳过，用户手动横向浏览不抢滚动。
+- **允许页面缩放**：`index.html` 改为静态 `width=device-width, initial-scale=1.0, viewport-fit=cover`，移除 `user-scalable=no`、`maximum-scale`、`minimum-scale`。
+- **CSP 与资源来源**：`vite.config.ts` 构建期移除 wot 远程 `@font-face`（仅保留随包 `wd-icons.ttf`）与 `cdn.dcloud.net.cn` 的 `shadow-grey.png` 引用；CSP 保持 `font-src 'self' data:; img-src 'self' data: blob:`，无外链字体/图片、无 CSP 报错。
+- **Hydration mismatch**：`index.html` 移除 `<div id="app"><!--app-html--></div>` 占位注释（无 SSR HTML 时触发 `createSSRApp` 水合比对），7 个主路由首次加载零 hydration 警告。
+
+### 测试与验收
+- 新增 `tests/regression.test.mjs`（4 项：hash 归一化/已知路由、withQuery 单次编码、规划标题计数）与 `tests/regression.e2e.py`（历史/未知路由/规划 0-1-2-3 套/360-390 筛选 chip 与计数/active 导航与 aria-current）；根 `package.json` 新增 `test:web`，`check` 纳入前端单测。
+- 验证：`vue-tsc --noEmit` 0 错误；node 单测 4/4；`pytest` 25 passed（本机系统 python3 未安装 pytest，用临时 venv 执行）；H5 与 mp-weixin 构建通过；Chromium 8 页 × 5 视口（320/360/390/768/1440）零横向溢出、零 pageerror、零 console error、零失败资源；键盘可完成导航/筛选/路线卡/装备弹窗焦点陷阱/Esc 归还/规划生成/分段切换/密码显隐；meta viewport 可缩放，720×450（桌面 200%）无溢出且弹窗完整；CDP `pageScaleFactor=2` 生效（visualViewport.scale=2）。
+
 ## v0.0.3（2026-12-21，测试版）
 
 ### 新增与变更

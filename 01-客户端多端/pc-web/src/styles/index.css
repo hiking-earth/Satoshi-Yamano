@@ -157,16 +157,34 @@ button::after {
   border: 0;
 }
 
-/* 焦点环（N50）：可交互元素 :focus-visible 统一 2px 绿外环 */
+/* 焦点环（N50）：可交互元素 :focus-visible 统一 2px 绿外环（含原生 a 与自定义 role 控件） */
 button:focus-visible,
+a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
+select:focus-visible,
 [tabindex]:focus-visible,
+[role="button"]:focus-visible,
+[role="link"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="checkbox"]:focus-visible,
 .he-btn:focus-visible,
 .nav-item:focus-visible,
-.option-chip:focus-visible {
+.option-chip:focus-visible,
+.app-chip:focus-visible,
+.app-btn-wrap:focus-visible,
+.app-card.clickable:focus-visible {
   outline: none;
   box-shadow: var(--he-focus-ring);
+}
+[role="button"],
+[role="link"],
+[role="tab"],
+[role="checkbox"] {
+  cursor: pointer;
+}
+[aria-disabled="true"] {
+  cursor: not-allowed;
 }
 
 /* #ifdef H5 */
@@ -333,14 +351,20 @@ textarea:focus-visible,
   font-size: var(--he-fs-13);
   color: var(--he-color-muted);
   background: transparent;
+  text-decoration: none;
+  cursor: pointer;
   transition: background var(--he-duration-fast) var(--he-ease-out), color var(--he-duration-fast) var(--he-ease-out);
+}
+.nav-item:visited {
+  color: var(--he-color-muted);
 }
 
 .nav-item:active {
   transform: translateY(1px);
 }
 
-.nav-item.on {
+.nav-item.on,
+.nav-item.on:visited {
   background: var(--he-color-accent);
   color: var(--he-color-on-accent);
   font-weight: 700;

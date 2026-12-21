@@ -19,7 +19,7 @@
     <AppError v-else-if="error" :message="error" title="路线库加载失败" @retry="load" />
     <AppEmpty v-else-if="!filtered.length" title="该筛选暂无路线" desc="当前筛选条件下没有匹配路线，可清除筛选查看全部 11 条示例档案。" cta-text="清除筛选" @cta="clearFilters" />
     <view v-else class="route-grid">
-      <AppCard v-for="route in filtered" :key="route.id" hoverable class="route-card" @click="openDetail(route.id)">
+      <AppCard v-for="route in filtered" :key="route.id" hoverable clickable class="route-card" @click="openDetail(route.id)">
         <view class="chip-row">
           <AppTag tone="accent" :label="route.type" />
           <AppTag tone="neutral" :label="route.region" />
@@ -55,7 +55,7 @@ import AppSkeleton from '@/components/ui/AppSkeleton.vue';
 import AppError from '@/components/ui/AppError.vue';
 import AppEmpty from '@/components/ui/AppEmpty.vue';
 import { getMeta, listRoutes } from '@/api';
-import { navigateSafe } from '@/services/nav';
+import { navigateSafe, withQuery } from '@/services/nav';
 import { consumeDirty } from '@/store/dirty';
 import { uiState } from '@/store/ui-state';
 import type { Route } from '@/types';
@@ -109,7 +109,7 @@ function clearFilters(): void {
 }
 
 function openDetail(id: string): void {
-  navigateSafe(`/pages/route/detail?id=${encodeURIComponent(id)}`);
+  navigateSafe(withQuery('/pages/route/detail', { id }));
 }
 
 async function load(): Promise<void> {
@@ -135,10 +135,11 @@ onShow(() => {
 </script>
 
 <style scoped>
-.filter-bar { position: sticky; top: 0; z-index: 6; margin: 0 calc(-1 * var(--he-page-gutter)) 16px; padding: 8px var(--he-page-gutter); background: rgba(5, 12, 18, 0.92); border-bottom: 1px solid rgba(255, 255, 255, 0.06); backdrop-filter: var(--he-glass-filter); display: flex; flex-direction: column; gap: 6px; }
+.filter-bar { position: sticky; top: 0; z-index: 6; min-width: 0; margin: 0 calc(-1 * var(--he-page-gutter)) 16px; padding: 8px var(--he-page-gutter); background: rgba(5, 12, 18, 0.92); border-bottom: 1px solid rgba(255, 255, 255, 0.06); backdrop-filter: var(--he-glass-filter); display: flex; flex-direction: column; gap: 6px; }
 .filter-scroll { width: 100%; white-space: nowrap; }
-.filter-row { display: inline-flex; align-items: center; gap: 6px; padding-right: 12px; }
-.filter-label { font-size: var(--he-fs-11); color: var(--he-color-muted); min-width: 28px; }
+.filter-row { display: inline-flex; width: max-content; min-width: 100%; align-items: center; gap: 6px; padding-right: 12px; }
+.filter-row :deep(.app-chip) { flex: 0 0 auto; min-width: max-content; white-space: nowrap; }
+.filter-label { flex: 0 0 auto; font-size: var(--he-fs-11); color: var(--he-color-muted); min-width: 28px; white-space: nowrap; }
 .route-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 .route-card { cursor: pointer; min-width: 0; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }

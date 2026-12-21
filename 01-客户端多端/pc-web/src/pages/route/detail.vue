@@ -130,7 +130,7 @@ import AppEmpty from '@/components/ui/AppEmpty.vue';
 import MetricTile from '@/components/ui/MetricTile.vue';
 import KeyValueRow from '@/components/ui/KeyValueRow.vue';
 import { getMeta, getRoute } from '@/api';
-import { navigateBackSafe, navigateSafe } from '@/services/nav';
+import { navigateBackSafe, navigateSafe, withQuery } from '@/services/nav';
 import type { Route } from '@/types';
 
 const version = ref('v0.0.3');
@@ -168,7 +168,11 @@ const peakPct = computed(() => {
 function goPlan(): void {
   const current = route.value;
   if (!current) return;
-  navigateSafe(`/pages/plan/plan?routeName=${encodeURIComponent(current.name)}&activity=${encodeURIComponent(current.type)}&region=${encodeURIComponent(current.region)}`);
+  navigateSafe(withQuery('/pages/plan/plan', {
+    routeName: current.name,
+    activity: current.type,
+    region: current.region,
+  }));
 }
 function goBack(): void {
   navigateBackSafe('/pages/routes/routes');

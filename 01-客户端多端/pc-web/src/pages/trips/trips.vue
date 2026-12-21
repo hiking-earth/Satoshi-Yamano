@@ -17,7 +17,7 @@
 
     <view v-else class="trip-grid">
       <AppCard v-for="trip in items" :key="trip.id" class="trip-card" padding="sm">
-        <view class="trip-head" role="button" :aria-expanded="isExpanded(trip.id) ? 'true' : 'false'" @click="toggle(trip.id)">
+        <view class="trip-head" role="button" tabindex="0" :aria-expanded="isExpanded(trip.id) ? 'true' : 'false'" @click="toggle(trip.id)">
           <view class="trip-head-main">
             <view class="chip-row">
               <AppTag :tone="roleTone(trip.role)" :label="trip.role || '未标注角色'" />
@@ -90,15 +90,15 @@
         </view>
         <view class="field span-2">
           <text class="field-label">天气与路况备注</text>
-          <wd-input v-model="form.weatherNote" placeholder="如：午后阵雨，山脊风大" :maxlength="120" clearable />
+          <wd-input v-model="form.weatherNote" aria-label="天气与路况备注" placeholder="如：午后阵雨，山脊风大" :maxlength="120" clearable />
         </view>
         <view class="field span-2">
           <text class="field-label">遇到的问题</text>
-          <wd-input v-model="form.issue" placeholder="如：鞋底打滑 / 水带不足 / 无" :maxlength="160" clearable />
+          <wd-input v-model="form.issue" aria-label="遇到的问题" placeholder="如：鞋底打滑 / 水带不足 / 无" :maxlength="160" clearable />
         </view>
         <view class="field span-2">
           <text class="field-label">本次亮点</text>
-          <wd-input v-model="form.highlight" placeholder="可选：值得记录的感受或发现" :maxlength="160" clearable />
+          <wd-input v-model="form.highlight" aria-label="本次亮点" placeholder="可选：值得记录的感受或发现" :maxlength="160" clearable />
         </view>
       </view>
       <text v-if="formError" class="field-error">{{ formError }}</text>

@@ -25,12 +25,12 @@
           <text>3D 地球 · 拖拽旋转 · 滚轮/双指缩放 · 点击锚点选路线</text>
         </view>
         <view class="zoom-rail">
-          <view class="zoom-btn" role="button" aria-label="放大地球" @click="zoom(1.08)"><UniIcons type="plus" :size="18" color="#f4f8f2" /></view>
-          <view class="zoom-btn" role="button" aria-label="缩小地球" @click="zoom(0.92)"><UniIcons type="minus" :size="18" color="#f4f8f2" /></view>
-          <view class="zoom-btn" role="button" aria-label="复位地球" @click="zoom(0)"><UniIcons type="refreshempty" :size="18" color="#f4f8f2" /></view>
+          <view class="zoom-btn" role="button" tabindex="0" aria-label="放大地球" @click="zoom(1.08)"><UniIcons type="plus" :size="18" color="#f4f8f2" /></view>
+          <view class="zoom-btn" role="button" tabindex="0" aria-label="缩小地球" @click="zoom(0.92)"><UniIcons type="minus" :size="18" color="#f4f8f2" /></view>
+          <view class="zoom-btn" role="button" tabindex="0" aria-label="复位地球" @click="zoom(0)"><UniIcons type="refreshempty" :size="18" color="#f4f8f2" /></view>
         </view>
         <view class="quick-rail">
-          <view v-for="entry in quickEntries" :key="entry.url" class="quick-item" role="button" @click="go(entry.url)">
+          <view v-for="entry in quickEntries" :key="entry.url" class="quick-item" role="button" tabindex="0" :aria-label="entry.label" @click="go(entry.url)">
             <UniIcons :type="entry.icon" size="16" color="#b8f36b" />
             <text>{{ entry.label }}</text>
           </view>
@@ -45,6 +45,8 @@
                 class="dock-pill"
                 :class="{ on: item.id === selectedId }"
                 role="button"
+                tabindex="0"
+                :aria-label="item.name"
                 @click="selectRoute(item.id)"
               ><text>{{ item.name }}</text></view>
             </view>
@@ -62,6 +64,8 @@
               class="dock-pill"
               :class="{ on: item.id === selectedId }"
               role="button"
+              tabindex="0"
+              :aria-label="item.name"
               @click="selectRoute(item.id)"
             ><text>{{ item.name }}</text></view>
           </view>
@@ -97,14 +101,14 @@
           </view>
 
           <view class="quick-mobile">
-            <view v-for="entry in quickEntries" :key="entry.url" class="quick-item" role="button" @click="go(entry.url)">
+            <view v-for="entry in quickEntries" :key="entry.url" class="quick-item" role="button" tabindex="0" :aria-label="entry.label" @click="go(entry.url)">
               <UniIcons :type="entry.icon" size="15" color="#b8f36b" />
               <text>{{ entry.label }}</text>
             </view>
           </view>
 
           <view class="hud-boundary">
-            <view class="boundary-toggle" role="button" :aria-expanded="boundaryOpen ? 'true' : 'false'" @click="boundaryOpen = !boundaryOpen">
+            <view class="boundary-toggle" role="button" tabindex="0" :aria-expanded="boundaryOpen ? 'true' : 'false'" @click="boundaryOpen = !boundaryOpen">
               <text>边界声明 · 平台非导航 / 非救援 · {{ boundaryOpen ? '收起' : '展开' }}</text>
             </view>
             <text v-if="boundaryOpen" class="boundary-text">
@@ -131,7 +135,7 @@ import AppButton from '@/components/ui/AppButton.vue';
 import AppTag from '@/components/ui/AppTag.vue';
 import { getMeta, listRoutes } from '@/api';
 import { requestGlobeZoom } from '@/services/globe-control';
-import { navigateSafe } from '@/services/nav';
+import { navigateSafe, withQuery } from '@/services/nav';
 import { consumeDirty } from '@/store/dirty';
 import type { Route } from '@/types';
 
@@ -188,7 +192,11 @@ function go(url: string): void {
 function goPlan(): void {
   const route = selectedRoute.value;
   if (!route) return;
-  navigateSafe(`/pages/plan/plan?routeName=${encodeURIComponent(route.name)}&activity=${encodeURIComponent(route.type)}&region=${encodeURIComponent(route.region)}`);
+  navigateSafe(withQuery('/pages/plan/plan', {
+    routeName: route.name,
+    activity: route.type,
+    region: route.region,
+  }));
 }
 
 function goDetail(): void {
@@ -303,7 +311,7 @@ onShow(() => {
 }
 /* 768–959 平板：单列流式面板 */
 @media (max-width: 959px) and (min-width: 768px) {
-  .home-stage { overflow: visible; min-height: 0; }
+  .home-stage { overflow-x: clip; overflow-y: visible; min-height: 0; }
   .stage-nav { position: relative; top: auto; left: auto; transform: none; width: 100%; padding: 8px var(--he-page-gutter) 0; }
   .stage-nav :deep(.app-nav) { border-radius: 16px; }
   .globe-layer { height: auto; }
@@ -312,6 +320,8 @@ onShow(() => {
   .zoom-rail { position: absolute; right: 16px; top: 78px; }
   .quick-rail, .dock-desktop { display: none; }
   .orbit-arc, .globe-glow { top: 62%; }
+  .orbit-arc { width: min(74vh, 84vw); }
+  .globe-glow { width: min(72vh, 84vw); height: min(72vh, 84vw); }
   .hud-panel { position: relative; left: auto; top: auto; transform: none; width: min(720px, calc(100% - 24px)); max-height: none; margin: -18px auto 24px; padding: 16px; }
   .quick-mobile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
   .quick-mobile .quick-item { background: rgba(255, 255, 255, 0.025); border-color: var(--he-color-border); box-shadow: none; padding: 8px 10px; min-width: 0; }

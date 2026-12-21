@@ -19,11 +19,11 @@
     @after-enter="onOpened"
     @update:model-value="onPopupUpdate"
   >
-    <view ref="rootRef" class="app-sheet">
+    <view ref="rootRef" class="app-sheet" role="dialog" aria-modal="true" :aria-label="title || '弹层'" tabindex="-1">
       <view class="app-sheet-grip" aria-hidden="true" />
       <view class="app-sheet-head">
         <text class="app-sheet-title">{{ title }}</text>
-        <view class="app-sheet-close" role="button" aria-label="关闭" @click="requestClose">
+        <view class="app-sheet-close" role="button" data-kbd-own="true" tabindex="0" aria-label="关闭" @click="requestClose" @keydown.enter.prevent="requestClose" @keydown.space.prevent="requestClose">
           <UniIcons type="close" :size="18" color="#a7b5aa" />
         </view>
       </view>
@@ -40,7 +40,7 @@
 <script setup lang="ts">
 // @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
 import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { showConfirm } from './feedback';
 import { captureFocus, focusFirst, installFocusTrap, restoreFocus } from './popup-focus';
 
@@ -69,6 +69,11 @@ let confirming = false;
 
 const popupStyle = computed(() => (props.height ? `height:${props.height};` : 'max-height:80vh;'));
 
+/* 打开前记录触发控件，关闭后归还焦点 */
+watch(() => props.modelValue, (open) => {
+  if (open) savedFocus = captureFocus();
+});
+
 /** 解析模板 ref 到 DOM 根（H5 下 view 是组件实例，取 $el；其他端返回 null） */
 function resolveRoot(): unknown {
   // #ifdef H5
@@ -81,7 +86,7 @@ function resolveRoot(): unknown {
 }
 
 function onOpened(): void {
-  savedFocus = captureFocus();
+  if (!savedFocus) savedFocus = captureFocus();
   const root = resolveRoot();
   focusFirst(root);
   uninstallTrap = installFocusTrap(root, requestClose);

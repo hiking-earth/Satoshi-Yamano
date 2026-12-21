@@ -21,11 +21,11 @@
     @after-enter="onOpened"
     @update:model-value="onPopupUpdate"
   >
-    <view ref="rootRef" class="app-modal" :class="{ 'as-sheet': asSheet }">
+    <view ref="rootRef" class="app-modal" :class="{ 'as-sheet': asSheet }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
       <view v-if="asSheet" class="app-modal-grip" aria-hidden="true" />
       <view class="app-modal-head">
         <text class="app-modal-title">{{ title }}</text>
-        <view class="app-modal-close" role="button" aria-label="关闭" @click="requestClose">
+        <view class="app-modal-close" role="button" data-kbd-own="true" tabindex="0" aria-label="关闭" @click="requestClose" @keydown.enter.prevent="requestClose" @keydown.space.prevent="requestClose">
           <UniIcons type="close" :size="18" color="#a7b5aa" />
         </view>
       </view>
@@ -97,6 +97,8 @@ let confirming = false;
 /* 打开瞬间按当前窗口宽度选型；打开期间尺寸变化不影响已打开弹层（§9-16） */
 watch(() => props.modelValue, (open) => {
   if (open) {
+    // 在弹层 DOM 插入前记录触发控件，关闭后可准确归还焦点
+    savedFocus = captureFocus();
     let width = 1280;
     try {
       width = uni.getWindowInfo().windowWidth || width;
@@ -124,7 +126,7 @@ function resolveRoot(): unknown {
 }
 
 function onOpened(): void {
-  savedFocus = captureFocus();
+  if (!savedFocus) savedFocus = captureFocus();
   const root = resolveRoot();
   focusFirst(root);
   uninstallTrap = installFocusTrap(root, requestClose);

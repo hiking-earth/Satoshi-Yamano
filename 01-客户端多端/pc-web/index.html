@@ -7,19 +7,14 @@
     <link rel="alternate icon" type="image/png" href="/static/icon-192.png" />
     <link rel="apple-touch-icon" href="/static/icon-192.png" />
     <meta name="theme-color" content="#b8f36b" />
-    <script>
-      var coverSupport = 'CSS' in window && typeof CSS.supports === 'function' && (CSS.supports('top: env(a)') ||
-        CSS.supports('top: constant(a)'))
-      document.write(
-        '<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0' +
-        (coverSupport ? ', viewport-fit=cover' : '') + '" />')
-    </script>
+    <!-- 允许用户双指/浏览器缩放：不设置 user-scalable=no / maximum-scale / minimum-scale -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title></title>
     <!--preload-links-->
     <!--app-context-->
   </head>
   <body>
-    <div id="app"><!--app-html--></div>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

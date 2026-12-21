@@ -15,9 +15,10 @@
     "dev:api": "cd 03-业务服务集群/backend && python3 -m uvicorn app.main:app --reload --port 8000",
     "start": "cd 03-业务服务集群/backend && python3 -m uvicorn app.main:app --host 0.0.0.0 --port 3000",
     "test": "cd 03-业务服务集群/backend && python3 -m pytest -q",
-    "check": "npm run type-check:web && npm run test",
+    "check": "npm run type-check:web && npm run test:web && npm run test",
     "build": "npm run build:web",
     "build:desktop": "npm --prefix 01-客户端多端/desktop run build",
-    "dev:desktop": "npm --prefix 01-客户端多端/desktop run dev"
+    "dev:desktop": "npm --prefix 01-客户端多端/desktop run dev",
+    "test:web": "npm --prefix 01-客户端多端/pc-web run test"
   }
 }

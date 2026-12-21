@@ -5,7 +5,7 @@
   0 网络请求；复制应急卡 500ms 去重；保存行程单飞并置「已保存 · 查看行程」；Agent 对话结果需确认后应用。 -->
 <template>
   <PageShell active="plan" :version="version">
-    <PageHeader icon="compose" eyebrow="PLAN / 行前决策" title="问清楚这次出行，再给三套可解释方案" desc="先用一句话或条件描述出行；系统生成「稳妥 / 挑战 / 保底撤退」三套路线、装备缺口、出发检查单与应急卡，所有结论附依据、来源与不确定项。">
+    <PageHeader icon="compose" eyebrow="PLAN / 行前决策" title="问清楚这次出行，再给出可解释方案" desc="先用一句话或条件描述出行；系统按条件匹配可解释方案（通常 1–3 套，取决于路线库匹配结果），并给出装备缺口、出发检查单与应急卡，所有结论附依据、来源与不确定项。">
       <template #actions>
         <AppButton v-if="planResult.plan" variant="ghost" size="md" icon="down" @click="scrollToResults">查看结果</AppButton>
       </template>
@@ -22,6 +22,7 @@
               v-model="form.query"
               class="he-textarea"
               maxlength="300"
+              aria-label="用一句话描述出行需求"
               placeholder="例如：周末想去嵩山徒步，我是新手，和朋友一起，预算 500"
             />
             <view class="parse-state">
@@ -29,6 +30,7 @@
               <text v-else-if="hints.length" class="tiny muted">已识别 {{ hints.length }} 条线索</text>
               <text v-if="form.query.trim().length" class="tiny muted mono">{{ form.query.trim().length }}/300</text>
             </view>
+            <text v-if="draft.prefillNotice" class="tiny muted">{{ draft.prefillNotice }}</text>
             <view v-if="hints.length" class="chip-row">
               <AppTag v-for="hint in hints" :key="hint" tone="info" :label="hint" />
             </view>
@@ -78,16 +80,16 @@
 
           <view class="field">
             <text class="field-label">装备预算（元，可选）{{ manualMark('budget') }}</text>
-            <input v-model="budgetText" class="he-input" type="digit" placeholder="用于评估装备缺口预算" />
+            <input v-model="budgetText" class="he-input" type="digit" aria-label="装备预算（元）" placeholder="用于评估装备缺口预算" />
           </view>
 
-          <view class="more-toggle" role="button" :aria-expanded="moreOpen ? 'true' : 'false'" @click="moreOpen = !moreOpen">
+          <view class="more-toggle" role="button" tabindex="0" :aria-expanded="moreOpen ? 'true' : 'false'" @click="moreOpen = !moreOpen">
             <text class="small">{{ moreOpen ? '收起更多条件' : '展开更多（日期 / 已有装备 / 紧急联系人）' }}</text>
           </view>
           <view v-if="moreOpen" class="more-fields">
             <view class="field">
               <text class="field-label">出发日期{{ manualMark('date') }}</text>
-              <input v-model="dateInput" class="he-input" maxlength="10" placeholder="YYYY-MM-DD，用于季节与天气" />
+              <input v-model="dateInput" class="he-input" maxlength="10" aria-label="出发日期" placeholder="YYYY-MM-DD，用于季节与天气" />
             </view>
             <view class="field">
               <text class="field-label">已有装备（点亮后可复用，减少重复购买）{{ manualMark('ownedGear') }}</text>
@@ -97,7 +99,7 @@
             </view>
             <view class="field">
               <text class="field-label">紧急联系人（仅随应急卡展示）</text>
-              <input v-model="form.emergencyContact" class="he-input" maxlength="100" placeholder="姓名与电话" />
+              <input v-model="form.emergencyContact" class="he-input" maxlength="100" aria-label="紧急联系人姓名与电话" placeholder="姓名与电话" />
             </view>
           </view>
 
@@ -122,7 +124,7 @@
         <view id="plan-results">
           <AppSkeleton v-if="loading && !planResult.plan" variant="detail" :loading="true" />
           <AppError v-else-if="generateError" :message="generateError" title="生成方案失败" @retry="generate" />
-          <AppEmpty v-else-if="!planResult.plan" title="还没有生成方案" desc="在左侧填写一句需求或点击快捷条件，然后生成三套可解释方案。" />
+          <AppEmpty v-else-if="!planResult.plan" title="还没有生成方案" desc="在左侧填写一句需求或点击快捷条件，然后生成可解释方案。" />
           <view v-else class="result-flow">
             <view v-if="planResult.stale" class="stale-bar">
               <AppNotice tone="warn" text="条件已修改，重新生成以更新方案。下方结果仍基于旧条件，仅供参考。" />
@@ -157,15 +159,20 @@
               <text v-if="planResult.plan.note" class="tiny muted" style="display: block; margin-top: 6px">{{ planResult.plan.note }}</text>
             </AppCard>
 
-            <view v-if="planResult.plan.options?.length" class="options-section">
-              <SectionTitle icon="list" title="第二步 · 对比三套方案" />
+            <template v-if="!planOptions.length">
+              <AppEmpty title="暂无可执行方案" desc="当前条件下没有匹配到可执行路线或方案，请调整条件后重新生成。" />
+            </template>
+            <template v-else>
+            <view v-if="showOptionComparison" class="options-section">
+              <SectionTitle icon="list" :title="optionsTitle" />
               <view class="options-grid">
                 <AppCard
-                  v-for="(item, index) in planResult.plan.options"
+                  v-for="(item, index) in planOptions"
                   :key="item.roleKey + ':' + item.route.id"
                   :selected="index === planResult.selected"
                   :role="item.roleKey"
                   :hoverable="true"
+                  clickable
                   padding="sm"
                   class="option-card"
                   @click="planResult.selected = index"
@@ -203,13 +210,13 @@
 
             <AppCard v-if="selectedOption" class="detail-card">
               <view class="detail-head">
-                <SectionTitle icon="map" :title="'第三步 · 方案详情：' + selectedOption.route.name" />
+                <SectionTitle icon="map" :title="'方案详情：' + selectedOption.route.name" />
                 <AppTag :tone="roleTone(selectedOption.roleKey)" :label="selectedOption.role + ' · ' + selectedOption.score + ' 分'" />
               </view>
               <text class="detail-summary">{{ selectedOption.route.summary }}</text>
 
-              <view class="detail-tabs" role="tablist">
-                <view v-for="tab in detailTabs" :key="tab.key" class="detail-tab" :class="{ on: detailTab === tab.key }" role="tab" :aria-selected="detailTab === tab.key ? 'true' : 'false'" @click="detailTab = tab.key">
+              <view class="detail-tabs" role="tablist" aria-label="方案详情内容切换">
+                <view v-for="tab in detailTabs" :key="tab.key" class="detail-tab" :class="{ on: detailTab === tab.key }" role="tab" tabindex="0" :aria-selected="detailTab === tab.key ? 'true' : 'false'" @click="detailTab = tab.key">
                   <text>{{ tab.label }}</text>
                 </view>
               </view>
@@ -245,7 +252,7 @@
                     <AppButton variant="ghost" size="sm" icon="loop" @click="resetChecks">重置</AppButton>
                   </view>
                 </view>
-                <view v-for="item in selectedOption.checklist" :key="item.id" class="check-row" :class="{ done: isChecked(item.id) }" role="checkbox" :aria-checked="isChecked(item.id) ? 'true' : 'false'" @click="toggleCheck(item.id)">
+                <view v-for="item in selectedOption.checklist" :key="item.id" class="check-row" :class="{ done: isChecked(item.id) }" role="checkbox" tabindex="0" :aria-checked="isChecked(item.id) ? 'true' : 'false'" :aria-label="item.label" @click="toggleCheck(item.id)">
                   <view class="check-box" :class="{ on: isChecked(item.id) }"><text v-if="isChecked(item.id)">✓</text></view>
                   <view class="check-main">
                     <text class="check-label">{{ item.label }}</text>
@@ -294,6 +301,7 @@
                 <AppNotice v-else tone="warn" text="本次方案未返回天气窗口；请重新生成或出发前自行查询当地气象部门预报。" />
               </view>
             </AppCard>
+            </template>
 
             <AppCard v-if="planResult.plan.boundaries?.length" class="boundary-card">
               <SectionTitle icon="info" title="行前边界与数据声明" size="sm" />
@@ -317,7 +325,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import SectionTitle from '@/components/ui/SectionTitle.vue';
@@ -335,6 +343,7 @@ import AgentBox from '@/components/AgentBox.vue';
 import { createPlan, createTrip, getMeta, parseBrief } from '@/api';
 import { showConfirm, showToast } from '@/components/ui/feedback';
 import { navigateSafe } from '@/services/nav';
+import { planOptionsTitle, shouldShowOptionComparison } from '@/services/plan-copy';
 import { markDirty } from '@/store/dirty';
 import { resetPlanResult, uiState } from '@/store/ui-state';
 import type { ChecklistItem, GearItem, PlanOption, PlanResponse } from '@/types';
@@ -389,7 +398,10 @@ const dateInput = computed({
   get: () => form.date || '',
   set: (value: string) => { setManual('date', value); },
 });
-const selectedOption = computed<PlanOption | null>(() => planResult.plan?.options?.[planResult.selected] || null);
+const planOptions = computed<PlanOption[]>(() => planResult.plan?.options || []);
+const optionsTitle = computed(() => planOptionsTitle(planOptions.value.length));
+const showOptionComparison = computed(() => shouldShowOptionComparison(planOptions.value.length));
+const selectedOption = computed<PlanOption | null>(() => planOptions.value[planResult.selected] || null);
 const savedKey = computed(() => (selectedOption.value ? `${selectedOption.value.route.id}:${selectedOption.value.roleKey}` : ''));
 const savedCurrent = computed(() => Boolean(savedKey.value && planResult.savedTripIds.includes(savedKey.value)));
 const checkedCount = computed(() => {
@@ -699,26 +711,82 @@ async function saveTrip(): Promise<void> {
   }
 }
 
+/** 兼容 H5/小程序 query 解码差异与旧版二次编码链接：最多安全解码两次 */
+function decodeQueryValue(raw: unknown): string {
+  let value = String(raw || '');
+  for (let i = 0; i < 2 && /%[0-9a-fA-F]{2}/.test(value); i++) {
+    try {
+      const decoded = decodeURIComponent(value);
+      if (decoded === value) break;
+      value = decoded;
+    } catch {
+      break;
+    }
+  }
+  return value;
+}
+
+/** 上次已应用的路线预填签名：同一路线重复显示不覆盖用户已改内容，不同路线显式跳转则重新带入 */
+let lastPrefillKey = '';
+
+/** 应用路线详情/首页带入的预填参数（query 已按 URL 编码规则解码一次） */
+function applyRoutePrefill(query: Record<string, unknown> | undefined): void {
+  const rawName = query?.routeName;
+  if (!rawName) return;
+  const name = decodeQueryValue(rawName);
+  const region = decodeQueryValue(query?.region);
+  const activity = decodeQueryValue(query?.activity);
+  const key = `${name}|${activity}|${region}`;
+  // 同一路线再次显示（例如从其它页返回）保留用户在规划页的编辑，不重复覆盖
+  if (key === lastPrefillKey) return;
+  lastPrefillKey = key;
+  form.query = `${region ? region + ' ' : ''}${name}，${form.fitness || '进阶'}，${form.party || '朋友'}同行`;
+  if (activity && activities.includes(activity)) form.activity = activity;
+  draft.prefillNotice = `已从路线带入：${name}`;
+  draft.touched = true;
+  formError.value = '';
+  // query 变化会由 watch 触发 400ms 解析；立即解析避免等待
+  if (parseTimer) clearTimeout(parseTimer);
+  void parseQueryNow();
+}
+
+// #ifdef H5
+/** H5 从当前 hash 读取 query（页面实例被复用、onLoad 不再触发时由 onShow 兜底同步预填） */
+function readHashQuery(): Record<string, string> {
+  const result: Record<string, string> = {};
+  const hash = window.location.hash || '';
+  const queryIndex = hash.indexOf('?');
+  if (queryIndex < 0) return result;
+  hash.slice(queryIndex + 1).split('&').forEach((pair) => {
+    if (!pair) return;
+    const eq = pair.indexOf('=');
+    const rawKey = eq >= 0 ? pair.slice(0, eq) : pair;
+    const rawValue = eq >= 0 ? pair.slice(eq + 1) : '';
+    try {
+      result[decodeURIComponent(rawKey)] = rawValue;
+    } catch {
+      result[rawKey] = rawValue;
+    }
+  });
+  return result;
+}
+// #endif
+
 onLoad(async (query) => {
   try {
     const meta = await getMeta();
     version.value = meta.version;
   } catch { /* 保留默认版本 */ }
-  if (query?.routeName && !draft.touched) {
-    const name = String(query.routeName || '');
-    const region = String(query.region || '');
-    const activity = String(query.activity || '');
-    form.query = `${region ? region + ' ' : ''}${name}，${form.fitness || '进阶'}，${form.party || '朋友'}同行`;
-    if (activity && activities.includes(activity)) form.activity = activity;
-    draft.prefillNotice = `已从首页带入：${name}`;
-    draft.touched = true;
-    formError.value = '';
-    // query 变化会由 watch 触发 400ms 解析；立即解析避免等待
-    if (parseTimer) clearTimeout(parseTimer);
-    void parseQueryNow();
-  }
+  applyRoutePrefill(query);
   if (!planResult.savedTripIds) planResult.savedTripIds = [];
 });
+
+// #ifdef H5
+onShow(() => {
+  // 同源 hash 跳转进入规划页时，若页面实例被复用不会再次 onLoad，这里按当前 hash 补一次预填
+  applyRoutePrefill(readHashQuery());
+});
+// #endif
 
 onUnmounted(() => {
   if (parseTimer) clearTimeout(parseTimer);

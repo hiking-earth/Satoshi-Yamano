@@ -47,6 +47,12 @@
       "style": {
         "navigationBarTitleText": "账号与多端"
       }
+    },
+    {
+      "path": "pages/not-found/index",
+      "style": {
+        "navigationBarTitleText": "页面不存在"
+      }
     }
   ],
   "globalStyle": {

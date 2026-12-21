@@ -6,7 +6,7 @@
  * 小程序/App 无 DOM 焦点管理，降级为「打开时首个输入 auto-focus（由页面传入）、关闭不还原」（N32）。
  */
 
-const FOCUSABLE = 'input, textarea, button, [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'input, textarea, select, button, a[href], [role="button"]:not([aria-disabled="true"]), [role="tab"], [role="checkbox"], [tabindex]:not([tabindex="-1"])';
 
 /** 记录当前焦点元素（H5 返回 activeElement；其他端返回 null） */
 export function captureFocus(): unknown {
@@ -24,7 +24,9 @@ export function focusFirst(root: unknown): void {
   try {
     const el = root as HTMLElement | null;
     if (!el || !el.querySelector) return;
-    const target = el.querySelector(FOCUSABLE) as HTMLElement | null;
+    // 优先聚焦内容区首个输入控件；无输入时再落到关闭按钮/首个可聚焦元素
+    const body = el.querySelector('.app-modal-body, .app-sheet-body');
+    const target = (body?.querySelector('input, textarea, select') || el.querySelector(FOCUSABLE)) as HTMLElement | null;
     target?.focus?.();
   } catch {
     // DOM 不可用时静默降级

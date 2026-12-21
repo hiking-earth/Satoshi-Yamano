@@ -86,3 +86,13 @@
 - 双地球根因：`ExploreGlobe.vue` 交互预览时在 1024/224 间切换纹理 canvas 分辨率，Safari 下 `uni-canvas` 内层 canvas 未同步恢复导致旧图层残留；已改为 H5 固定 1024 画布 + 离屏 canvas 放大预览，WebKit 实测拖拽/缩放/复位无残影。
 - 图标：恢复旧版徒步地球山峦品牌图标（favicon / PWA / 导航栏品牌 / 桌面端图标），并给页头、区块标题、指标卡、按钮、错误态与弹层关闭统一补上本地 uni-icons 图标（离线随包，不请求外链字体）。
 - 验证：vue-tsc 0 错误；WebKit 交互实测通过；Chromium 8 页 × 4 视口无溢出、无 pageerror、无自身接口错误；H5 / mp-weixin 构建通过；随本次提交推送并部署到香港 ECS。
+
+## 9. 键盘/历史/未知路由/移动排版/规划计数/缩放/CSP/水合修复（2026-12-21 晚）
+
+- 键盘与语义：`AppNav.vue`（H5 原生 a + aria-current + 移动 active 自动滚入可视区）、`PageShell.vue`（role=main）、`AppButton/AppChip/AppCard/AppModal/AppSheet/DemoPanel`（role/tabindex/Enter-Space/焦点还原）、`popup-focus.ts`（内容区优先聚焦）、`services/a11y.ts`（wot 分段/密码显隐/清除键语义补强）、`styles/index.css`（统一 focus ring、nav-item 与 chip 布局）。
+- 路由：`services/nav.ts` 重写为 H5 `pushHash` + `history.state` 深度标记 + `replaceHash` 兜底，`withQuery` 一次编码；`services/route-guard.ts` + `pages/not-found/index.vue` 处理未知 hash（含 query、尾斜杠、旧链接）；`pages/plan/plan.vue` 用 `onShow` 读取 hash query 修复 SPA 复用预填丢失，并显示「已从路线带入」提示。
+- 规划计数：`services/plan-copy.ts` + `plan.vue` 按 `options.length` 输出 0 空态 / 1 方案详情 / ≥2 对比 N 套。
+- 缩放与 CSP：`index.html` 移除缩放限制与 `<!--app-html-->` 注释；`vite.config.ts` 自托管修正移除 wot 外链 `@font-face` 与 `cdn.dcloud.net.cn` shadow 图；CSP 未放宽。
+- 测试：`pc-web/tests/regression.test.mjs`（4 项单测）、`pc-web/tests/regression.e2e.py`（端到端回归）；`package.json` 增加 `test:web` 并接入 `check`。
+- 本地证据：`vue-tsc` 0 错误；node 单测 4/4；`pytest` 25 passed（`/tmp` venv）；8 页 × 5 视口零溢出/零 console error/零失败资源；纯键盘全流程、历史前进后退、NotFound、筛选计数、规划 0-3 套、装备空名校验、足垫 seed 42 复现与 -1 拦截、密码显隐保值、缩放与 720×450 弹窗均通过；H5、mp-weixin 构建通过。
+- 遗留：本机系统 `python3` 缺 pytest，`npm run check` 最后一步需在已装后端依赖的环境运行；微信小程序需开发者工具真机验收，桌面端安装包需重新执行 `build:desktop` 才带新图标。

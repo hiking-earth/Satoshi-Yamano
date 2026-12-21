@@ -82,7 +82,7 @@
       <view class="form-grid">
         <view class="field span-2">
           <text class="field-label">名称 <text class="required">*</text></text>
-          <wd-input v-model="form.name" placeholder="如：某品牌徒步鞋" :maxlength="80" clearable />
+          <wd-input v-model="form.name" aria-label="装备名称" placeholder="如：某品牌徒步鞋" :maxlength="80" clearable />
           <text v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</text>
         </view>
         <view class="field span-2">
@@ -93,15 +93,15 @@
         </view>
         <view class="field">
           <text class="field-label">品牌 / 型号</text>
-          <wd-input v-model="form.brand" placeholder="可选" :maxlength="60" clearable />
+          <wd-input v-model="form.brand" aria-label="品牌或型号" placeholder="可选" :maxlength="60" clearable />
         </view>
         <view class="field">
           <text class="field-label">尺码</text>
-          <wd-input v-model="form.size" placeholder="如 42 / M" :maxlength="30" clearable />
+          <wd-input v-model="form.size" aria-label="尺码" placeholder="如 42 / M" :maxlength="30" clearable />
         </view>
         <view class="field">
           <text class="field-label">购入日期</text>
-          <wd-input v-model="form.purchaseDate" placeholder="YYYY-MM-DD" :maxlength="10" clearable />
+          <wd-input v-model="form.purchaseDate" aria-label="购入日期" placeholder="YYYY-MM-DD" :maxlength="10" clearable />
         </view>
         <view class="field">
           <text class="field-label">购入价格（元）</text>
@@ -125,7 +125,7 @@
         </view>
         <view class="field span-2">
           <text class="field-label">备注</text>
-          <wd-input v-model="form.notes" placeholder="使用场景与状态（可选）" :maxlength="300" clearable />
+          <wd-input v-model="form.notes" aria-label="备注" placeholder="使用场景与状态（可选）" :maxlength="300" clearable />
         </view>
       </view>
       <text v-if="formError" class="field-error">{{ formError }}</text>
