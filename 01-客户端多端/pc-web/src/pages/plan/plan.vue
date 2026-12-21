@@ -732,7 +732,22 @@ let lastPrefillKey = '';
 /** 应用路线详情/首页带入的预填参数（query 已按 URL 编码规则解码一次） */
 function applyRoutePrefill(query: Record<string, unknown> | undefined): void {
   const rawName = query?.routeName;
-  if (!rawName) return;
+  if (!rawName) {
+    // 首页一句话输入直达规划：q 作为纯文本需求带入（不做路线预填，不触发解析前覆盖）
+    const rawText = query?.q;
+    if (!rawText) return;
+    const text = decodeQueryValue(rawText);
+    const textKey = 'q:' + text;
+    if (!text || textKey === lastPrefillKey) return;
+    lastPrefillKey = textKey;
+    form.query = text;
+    draft.prefillNotice = '已带入首页一句话需求，可继续补充条件';
+    draft.touched = true;
+    formError.value = '';
+    if (parseTimer) clearTimeout(parseTimer);
+    void parseQueryNow();
+    return;
+  }
   const name = decodeQueryValue(rawName);
   const region = decodeQueryValue(query?.region);
   const activity = decodeQueryValue(query?.activity);

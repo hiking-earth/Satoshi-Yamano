@@ -8,7 +8,7 @@
 <template>
   <view
     class="app-btn-wrap"
-    :class="{ block }"
+    :class="[{ block }, 'vb-' + variant, 'sz-' + size]"
     :style="wrapStyle"
     role="button"
     data-kbd-own="true"
@@ -83,10 +83,10 @@ const variantClass = computed(() => {
 });
 const iconSize = computed(() => (props.size === 'sm' ? 13 : props.size === 'lg' ? 16 : 14));
 const iconColor = computed(() => {
-  if (props.variant === 'primary') return '#061006';
-  if (props.variant === 'danger') return '#ff7b72';
-  if (props.variant === 'text') return '#b8f36b';
-  return '#f4f8f2';
+  if (props.variant === 'primary') return '#14261C';
+  if (props.variant === 'danger') return '#FFFDF7';
+  if (props.variant === 'text') return '#1D7A45';
+  return '#14261C';
 });
 
 /** 单飞事件守卫：请求未返回前重复触发直接忽略（disabled 属性 + 守卫双保险） */

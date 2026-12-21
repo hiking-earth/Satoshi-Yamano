@@ -28,11 +28,13 @@ export function globeTouchDistance(event:any):number {
  return [ax,ay,bx,by].every(Number.isFinite)?Math.hypot(ax-bx,ay-by):0;
 }
 
-/** Hit the visible pin body and prefer the marker painted last (topmost). */
+/** Hit the visible circular pin: choose nearest marker within 22px (44px touch target). */
 export function hitGlobePin<T extends Point>(hits:readonly T[],point:Point):T|null {
+ let best:T|null=null,bestD=22;
  for(let index=hits.length-1;index>=0;index--){
   const hit=hits[index];
-  if(Math.abs(hit.x-point.x)<=15&&point.y>=hit.y-35&&point.y<=hit.y+2)return hit;
+  const d=Math.hypot(hit.x-point.x,hit.y-point.y);
+  if(d<=bestD){best=hit;bestD=d;}
  }
- return null;
+ return best;
 }

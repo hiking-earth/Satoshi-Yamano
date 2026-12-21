@@ -1,211 +1,608 @@
-<!-- 探索地球（ExploreGlobe.vue）
-  职责：沿用旧版“徒步地球”的 3D 地球核心交互（拖拽旋转、双指缩放、路线锚点拾取）；
-  采用 NASA Blue Marble 纹理的逆正交投影 Canvas 渲染，H5 / App / 微信小程序多端可用（小程序自动降采样）。
-  说明：展示为示意地球，不是导航地图；航线与锚点仅用于路线选择。
--->
+<!-- 探索地球（components/globe/ExploreGlobe.vue · v5 山野汽水）
+  职责：首页 B 风格扁平卡通 3D 地球：Canvas 逆正交投影（alpine 扁平贴图）+ 第二 Canvas 矢量锚点/大圆虚线；
+  支持鼠标/单指拖拽（带惯性）、滚轮/双指缩放、点击锚点选中、键盘方向键旋转与 +/- 缩放、
+  4 秒空闲后约 0.05 rad/s 极慢自转（prefers-reduced-motion 或不可见时暂停）、DPR 上限 2 的离屏缓存。
+  复用 globe-projection / globe-input 的投影与命中数学，对外 props/emit 接口保持不变；
+  地球外轮廓 CSS 4px 墨线；球外透明由首页天空舞台（云/太阳/山丘）承接。 -->
 <template>
- <view class="globe-shell">
-  <!-- #ifdef H5 -->
-  <!-- H5 纹理层用原生 canvas 容器：uni-canvas 在 Retina(DPR=2) 会把 backing 放大 2 倍，
-       putImageData 却按 1x 写入，只填满左上 1/4，导致地球缩小并与锚点错位；原生 canvas 直接按 resolution 写入。 -->
-  <view :id="textureId" class="earth-photo" :style="photoStyle" aria-hidden="true"></view>
-  <!-- #endif -->
-  <!-- #ifndef H5 -->
-  <canvas :id="textureId" :canvas-id="textureId" class="earth-photo" :width="photoCanvasSize" :height="photoCanvasSize" :style="photoStyle" />
-  <!-- #endif -->
-  <canvas :id="id" :canvas-id="id" class="globe-canvas" :width="canvasWidth" :height="height" :style="{height:height+'px'}" @touchstart="start" @touchmove.stop.prevent="move" @touchend="end" @touchcancel="cancel" @longpress="reset" />
-  <view v-if="renderNotice" class="globe-render-notice" role="status"><text>{{ renderNotice }}</text><button @click="retryRender">重试</button></view>
-  <text class="globe-credit">NASA Earth Observatory Blue Marble（2004年6月历史合成，非实时）</text>
- </view>
+  <view class="globe-shell">
+    <!-- #ifdef H5 -->
+    <!-- 纹理层用原生 canvas（不走 uni-canvas 的 hidpi 2x backing，避免 Retina 下 putImageData 只写入 1/4） -->
+    <view :id="textureId" class="earth-photo" :style="photoStyle" aria-hidden="true"></view>
+    <!-- #endif -->
+    <!-- #ifndef H5 -->
+    <canvas :id="textureId" :canvas-id="textureId" class="earth-photo" :width="photoCanvasSize" :height="photoCanvasSize" :style="photoStyle" />
+    <!-- #endif -->
+    <canvas
+      :id="id"
+      :canvas-id="id"
+      class="globe-canvas"
+      :width="canvasWidth"
+      :height="height"
+      :style="{ height: height + 'px' }"
+      role="application"
+      aria-label="3D 地球：拖拽旋转，方向键旋转，加减键缩放，点击锚点选择路线"
+      @touchstart="start"
+      @touchmove.stop.prevent="move"
+      @touchend="end"
+      @touchcancel="cancel"
+    />
+    <view class="globe-tools" role="group" aria-label="地球缩放控制">
+      <view class="zoom-btn globe-zoom" role="button" data-kbd-own="true" tabindex="0" aria-label="放大地球" @click="zoomBy(1.12)" @keydown.enter.prevent="zoomBy(1.12)" @keydown.space.prevent="zoomBy(1.12)">
+        <UniIcons type="plus" :size="18" color="#14261C" />
+      </view>
+      <view class="zoom-btn globe-zoom" role="button" data-kbd-own="true" tabindex="0" aria-label="缩小地球" @click="zoomBy(0.89)" @keydown.enter.prevent="zoomBy(0.89)" @keydown.space.prevent="zoomBy(0.89)">
+        <UniIcons type="minus" :size="18" color="#14261C" />
+      </view>
+      <view class="zoom-btn globe-zoom" role="button" data-kbd-own="true" tabindex="0" aria-label="复位地球" @click="reset" @keydown.enter.prevent="reset" @keydown.space.prevent="reset">
+        <UniIcons type="refreshempty" :size="16" color="#14261C" />
+      </view>
+    </view>
+    <view class="globe-hint" aria-hidden="true"><text>拖拽旋转 · 滚轮/双指缩放 · 点击锚点选路线</text></view>
+    <text class="globe-credit">扁平示意地球 · 非精确地图</text>
+  </view>
 </template>
+
 <script setup lang="ts">
-import {getCurrentInstance,onMounted,onUnmounted,nextTick,watch,ref} from 'vue';
-import {renderEarth} from './earth-texture-renderer';
-import {projectGlobe,prioritizeSelectedGlobeRoute,rotateGlobe} from './globe-projection';
-import {globePoint,globeTouchDistance,hitGlobePin} from './globe-input';
-import {HE_PALETTE} from '@/theme/palette';
-import {globeZoomSignal,globeZoomFactor} from '@/services/globe-control';
-// 路线锚点数据：center=[经度,纬度]；risk 仅用于标记颜色（低=强调绿、中=路标黄、高=危险红）。
-const props=defineProps<{routes:{id:string;center:[number,number];risk?:string}[];selectedId?:string;pageScrollTop?:number;maxDiameter?:number}>();
-const emit=defineEmits<{(e:'select',id:string):void}>();
-const id='earth-'+Math.random().toString(36).slice(2,9),instance=getCurrentInstance();
-// Match the 1024px source texture on capable desktop/tablet screens while
-// keeping smaller and low-power devices on bounded raster sizes. Interaction
-// frames still use the lower previewResolution below.
-const windowInfo=uni.getWindowInfo();let lowPowerDevice=false;
+import { getCurrentInstance, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+// @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
+import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
+import { renderEarth } from './earth-texture-renderer';
+import { projectGlobe, prioritizeSelectedGlobeRoute, rotateGlobe } from './globe-projection';
+import { globePoint, globeTouchDistance, hitGlobePin } from './globe-input';
+import { globeZoomSignal, globeZoomFactor } from '@/services/globe-control';
+
+const props = withDefaults(defineProps<{
+  routes: { id: string; center: [number, number]; risk?: string }[];
+  selectedId?: string;
+  pageScrollTop?: number;
+  maxDiameter?: number;
+}>(), { selectedId: '', pageScrollTop: 0, maxDiameter: 560 });
+const emit = defineEmits<{ (e: 'select', id: string): void }>();
+
+const id = 'earth-' + Math.random().toString(36).slice(2, 9);
+const textureId = id + '-photo';
+const windowInfo = uni.getWindowInfo();
+let lowPower = false;
 // #ifdef H5
-const navigatorInfo=typeof navigator!=='undefined'?navigator as Navigator&{deviceMemory?:number}:undefined;
-lowPowerDevice=Boolean(navigatorInfo&&((navigatorInfo.deviceMemory||8)<=4||(navigatorInfo.hardwareConcurrency||8)<=4));
+const navInfo = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
+lowPower = Boolean(navInfo && ((navInfo.deviceMemory || 8) <= 4 || (navInfo.hardwareConcurrency || 8) <= 4));
 // #endif
-const narrowViewport=windowInfo.windowWidth<600;
-let resolution=narrowViewport?(lowPowerDevice?512:640):(lowPowerDevice?768:1024);
-// Mini Program canvasPutImageData serializes the full RGBA buffer across the
-// simulator/native bridge. A 256px raster keeps the initial transfer to 256 KiB
-// (about 56% less than the previous 384px payload); H5 and desktop retain their
-// higher-resolution adaptive path.
+const narrow = windowInfo.windowWidth < 600;
+// 纹理输出分辨率（DPR 上限 2 的视觉等效）：桌面 640 / 移动 384 / 小程序 256，交互预览用更低分辨率保帧率
+let resolution = narrow ? (lowPower ? 320 : 384) : (lowPower ? 448 : 640);
 // #ifdef MP-WEIXIN
-resolution=Math.min(resolution,256);
+resolution = Math.min(resolution, 256);
 // #endif
-const preferredResolution=resolution,renderNotice=ref('');
-const previewResolution=windowInfo.windowWidth<600?160:224;
-const textureId=id+'-photo',photoCanvasSize=ref(resolution),canvasWidth=ref(400),photoStyle=ref<Record<string,string>>({width:resolution+'px',height:resolution+'px',left:'0px',top:'0px'});
-const height=ref(400);let width=400,lon=105,lat=28,zoom=1,disposed=false,queued=false,interacting=false,textureGeneration=0;
-let wheelPreviewTimer:ReturnType<typeof setTimeout>|undefined;
-let touch:{x:number;y:number}|null=null,origin:{x:number;y:number}|null=null,moved=false,pinch=0;
-let hits:{id:string;x:number;y:number}[]=[];
-let canvasBounds={left:0,top:0};
-function point(e:any,ending=false){
- // #ifdef H5
- const rect=nativeCanvas?.getBoundingClientRect();if(rect)canvasBounds={left:rect.left,top:rect.top};
- // #endif
- return globePoint(e,{...canvasBounds,scrollTop:props.pageScrollTop||0},ending);
+const previewResolution = narrow ? 144 : 192;
+const photoCanvasSize = ref(resolution);
+const canvasWidth = ref(640);
+const height = ref(400);
+const photoStyle = ref<Record<string, string>>({ width: resolution + 'px', height: resolution + 'px', left: '0px', top: '0px' });
+let width = 640;
+let lon = 105;
+let lat = 28;
+let zoom = 1;
+let disposed = false;
+let queued = false;
+let interacting = false;
+let autoSpinning = false;
+let textureGeneration = 0;
+let visible = true;
+let lastInteract = Date.now();
+let lastAutoDraw = 0;
+let inertiaRaf = 0;
+let pulseRaf = 0;
+let idleRaf = 0;
+let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+let velX = 0;
+let velY = 0;
+let lastDx = 0;
+let lastDy = 0;
+let touch: { x: number; y: number } | null = null;
+let origin: { x: number; y: number } | null = null;
+let moved = false;
+let pinch = 0;
+let hits: { id: string; x: number; y: number }[] = [];
+let canvasBounds = { left: 0, top: 0 };
+let pulseAt = 0;
+
+const reduceMotion = (): boolean => {
+  // #ifdef H5
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // #endif
+  return false;
+};
+
+function point(e: any, ending = false) {
+  // #ifdef H5
+  const rect = nativeCanvas?.getBoundingClientRect();
+  if (rect) canvasBounds = { left: rect.left, top: rect.top };
+  // #endif
+  return globePoint(e, { ...canvasBounds, scrollTop: props.pageScrollTop || 0 }, ending);
 }
-function distance(e:any){return globeTouchDistance(e);}
-function start(e:any){if(wheelPreviewTimer)clearTimeout(wheelPreviewTimer);wheelPreviewTimer=undefined;touch=point(e);origin=touch;moved=false;pinch=distance(e);interacting=true;schedule();}
-function move(e:any){if(!touch)return;const p=point(e),d=distance(e);if(!p)return;if(d&&pinch){zoom=Math.max(.8,Math.min(3,zoom*d/pinch));moved=true;}else{const v=rotateGlobe(lon,lat,p.x-touch.x,p.y-touch.y,Math.min(width,height.value)/2);lon=v.lon;lat=v.lat;if(origin&&Math.hypot(p.x-origin.x,p.y-origin.y)>5)moved=true;}touch=p;pinch=d;schedule();}
-function mouseStart(e:any){start(e);}
-function mouseMove(e:any){if(e.buttons===1)move(e);}
-function cancel(){touch=null;origin=null;pinch=0;interacting=false;schedule();}
-function end(e:any){if(!moved&&touch){const p=point(e,true),hit=p&&hitGlobePin(hits,p);if(hit)emit('select',hit.id);}cancel();}
-function wheel(e:any){e.preventDefault?.();zoom=Math.max(.8,Math.min(3,zoom*(e.deltaY>0?.92:1.08)));interacting=true;if(wheelPreviewTimer)clearTimeout(wheelPreviewTimer);wheelPreviewTimer=setTimeout(()=>{wheelPreviewTimer=undefined;interacting=false;schedule();},120);schedule();}
-function zoomBy(f:number){zoom=Math.max(.8,Math.min(3,zoom*f));schedule();}
-function reset(){lon=105;lat=28;zoom=1;schedule();}
-// 顶栏按钮发请求，这里消费；factor=0 为复位信号（ux I04），复用已有 reset()，其余维持乘法缩放。
-watch(globeZoomSignal, () => { if (globeZoomFactor.value === 0) reset(); else zoomBy(globeZoomFactor.value); });
-function retryRender(){resolution=preferredResolution;renderNotice.value='';schedule();}
-function schedule(){if(queued||disposed)return;queued=true;setTimeout(()=>{queued=false;if(!disposed)draw();},16);}
-function lowerRenderResolution(size:number,generation:number){
- // #ifdef H5
- // H5 固定纹理画布尺寸，渲染失败时只提示重试，不再动态降分辨率（避免 Safari 画布残影）
- if(disposed||generation!==textureGeneration)return;
- renderNotice.value='地球暂时无法显示，请重试';
- // #endif
- // #ifndef H5
- if(painted)return;
- if(disposed||generation!==textureGeneration||interacting)return;
- if(size>192){resolution=Math.max(192,Math.floor(size/2));renderNotice.value='当前设备渲染资源有限，已降低地球清晰度';schedule();}
- else renderNotice.value='地球暂时无法显示，请重试';
- // #endif
-}
-function drawRouteMarker(ctx:any,x:number,y:number,route:{id:string;risk?:string}){
- const selected=route.id===props.selectedId;
- if(selected){ctx.beginPath();ctx.arc(x,y-21,16,0,Math.PI*2);ctx.setStrokeStyle(HE_PALETTE.accent);ctx.setLineWidth(2);ctx.stroke();}
- ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x-4,y-5,x-13,y-12,x-13,y-21);ctx.bezierCurveTo(x-13,y-35,x+13,y-35,x+13,y-21);ctx.bezierCurveTo(x+13,y-12,x+4,y-5,x,y);ctx.closePath();
- ctx.setFillStyle(route.risk==='高'?HE_PALETTE.danger:route.risk==='中'?HE_PALETTE.routeMarker:HE_PALETTE.accent);ctx.fill();ctx.setStrokeStyle('rgba(255,255,255,.85)');ctx.setLineWidth(1.6);ctx.stroke();
- ctx.beginPath();ctx.arc(x,y-21,3.5,0,Math.PI*2);ctx.setFillStyle('#132014');ctx.fill();
-}
-function nativePin(ctx:any,x:number,y:number,route:{id:string;risk?:string}){
- const selected=route.id===props.selectedId,color=route.risk==='高'?HE_PALETTE.danger:route.risk==='中'?HE_PALETTE.routeMarker:HE_PALETTE.accent;
- if(selected){ctx.beginPath();ctx.arc(x,y-21,16,0,Math.PI*2);ctx.strokeStyle=HE_PALETTE.accent;ctx.lineWidth=2;ctx.stroke();}
- ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x-4,y-5,x-13,y-12,x-13,y-21);ctx.bezierCurveTo(x-13,y-35,x+13,y-35,x+13,y-21);ctx.bezierCurveTo(x+13,y-12,x+4,y-5,x,y);ctx.closePath();
- ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.6;ctx.stroke();
- ctx.beginPath();ctx.arc(x,y-21,3.5,0,Math.PI*2);ctx.fillStyle='#132014';ctx.fill();
-}
-let painted=false;
-// #ifdef H5
-let photoCanvasEl:HTMLCanvasElement|null=null;
-let photoCtx:CanvasRenderingContext2D|null=null;
-let previewCanvas:HTMLCanvasElement|null=null;
-let previewCtx:CanvasRenderingContext2D|null=null;
-function ensurePhotoCanvas():CanvasRenderingContext2D|null{
- if(photoCtx&&photoCanvasEl&&photoCanvasEl.isConnected)return photoCtx;
- const host:any=document.getElementById(textureId);
- let el:any=host?.tagName==='CANVAS'?host:host?.querySelector?host.querySelector('canvas'):null;
- // H5 纹理层由本函数创建原生 canvas 并挂到 .earth-photo 容器；不走 uni-canvas 的 hidpi 放大，
- // 保证 backing store 恒为 resolution×resolution，putImageData 与 CSS 缩放一一对应（Retina 下不再缩成 1/4）。
- if(!el&&host&&typeof document!=='undefined'){
-  el=document.createElement('canvas');
-  el.className='earth-photo-native';
-  host.appendChild(el);
- }
- if(!el||typeof el.getContext!=='function')return null;
- if(el.width!==resolution||el.height!==resolution){el.width=resolution;el.height=resolution;}
- photoCanvasEl=el;
- photoCtx=el.getContext('2d');
- return photoCtx;
-}
-// #endif
-function draw(){
- const ctx=uni.createCanvasContext(id,instance?.proxy),h=height.value,cx=width/2,cy=h*0.5,r=Math.min(width*(width<600?.23:.43),h*(width<600?.40:.29),width<600?120:280,(props.maxDiameter??560)/2)*zoom;
- const generation=++textureGeneration;
- ctx.clearRect(0,0,width,h);
- let rgba:Uint8ClampedArray|undefined;
- // #ifdef H5
- // H5 纹理画布尺寸固定为 resolution；交互预览用 previewResolution 渲染后经离屏画布放大到固定画布，
- // 既保留拖拽流畅度，也规避 Safari 动态改 canvas 宽高导致的双地球/残影。
- photoStyle.value={width:resolution+'px',height:resolution+'px',left:(cx-r)+'px',top:(cy-r)+'px',transform:'scale('+2*r/resolution+')'};
- const renderSize=interacting?previewResolution:resolution;
- try{rgba=renderEarth(renderSize,lon,lat);}catch{lowerRenderResolution(renderSize,generation);}
- if(rgba){painted=true;renderNotice.value='';}
- if(rgba){
-  try{
-   const target=ensurePhotoCanvas();
-   if(!target)throw new Error('canvas missing');
-   if(renderSize===resolution){
-    target.putImageData(new ImageData(rgba,resolution,resolution),0,0);
-   }else{
-    if(!previewCanvas||!previewCtx){
-     previewCanvas=document.createElement('canvas');previewCanvas.width=previewResolution;previewCanvas.height=previewResolution;
-     previewCtx=previewCanvas.getContext('2d');
-    }
-    if(!previewCtx)throw new Error('preview canvas missing');
-    previewCtx.putImageData(new ImageData(rgba,previewResolution,previewResolution),0,0);
-    target.imageSmoothingEnabled=true;target.imageSmoothingQuality='high';
-    target.drawImage(previewCanvas,0,0,previewResolution,previewResolution,0,0,resolution,resolution);
-   }
-  }catch{lowerRenderResolution(renderSize,generation);}
- }
- // #endif
- // #ifndef H5
- const size=interacting?previewResolution:resolution;
- photoCanvasSize.value=size;
- photoStyle.value={width:size+'px',height:size+'px',left:(cx-r)+'px',top:(cy-r)+'px',transform:'scale('+2*r/size+')'};
- try{rgba=renderEarth(size,lon,lat);}catch{lowerRenderResolution(size,generation);}
- if(rgba){painted=true;renderNotice.value='';}
- if(rgba)void nextTick(()=>{
-  if(disposed||generation!==textureGeneration)return;
-  try{uni.canvasPutImageData({canvasId:textureId,x:0,y:0,width:size,height:size,data:rgba!,success:()=>{if(!disposed)renderNotice.value='';},fail:()=>lowerRenderResolution(size,generation)},instance?.proxy);}
-  catch{lowerRenderResolution(size,generation);}
- });
- // #endif
- const markers:{route:{id:string;center:[number,number];risk?:string};x:number;y:number}[]=[],cells=new Set<string>();for(const route of prioritizeSelectedGlobeRoute(props.routes,props.selectedId)){const v=projectGlobe(route.center[0],route.center[1],lon,lat);if(v.z<.04)continue;const x=cx+v.x*r,y=cy-v.y*r,key=Math.floor(x/18)+':'+Math.floor(y/18);if(cells.has(key)&&route.id!==props.selectedId)continue;cells.add(key);if(markers.length>=240)break;markers.push({route,x,y});}
- const drawOrder=markers.filter(item=>item.route.id!==props.selectedId).concat(markers.filter(item=>item.route.id===props.selectedId));hits=drawOrder.map(({route,x,y})=>({id:route.id,x,y}));
- // H5 使用原生 Canvas2D 绘制路线锚点；延迟到 nextTick 之后，避免 uni-canvas 响应式更新属性时清空画布。
- // #ifdef H5
- void nextTick(()=>setTimeout(()=>{
-  if(disposed)return;
-  const host:any=document.getElementById(id);
-  const canvasEl:any=host?.querySelector?host.querySelector('canvas'):host;
-  const nativeCtx:any=canvasEl?.getContext?.('2d');
-  if(!nativeCtx)return;
-  nativeCtx.clearRect(0,0,width,height.value);
-  for(const marker of drawOrder)nativePin(nativeCtx,marker.x,marker.y,marker.route);
-   },0));
- // #endif
- // #ifndef H5
- // 小程序与 App 继续使用 uni Canvas 旧接口，保证多端行为一致。
- for(const marker of drawOrder)drawRouteMarker(ctx,marker.x,marker.y,marker.route);
- ctx.draw();
- // #endif
+function distance(e: any) { return globeTouchDistance(e); }
+
+function markInteract(): void {
+  lastInteract = Date.now();
+  if (autoSpinning) { autoSpinning = false; schedule(); }
 }
 
-async function measure(){await nextTick();uni.createSelectorQuery().in(instance?.proxy).select('#'+id).boundingClientRect((v:any)=>{if(v?.width){width=v.width;canvasWidth.value=Math.max(1,Math.round(v.width));canvasBounds={left:v.left,top:v.top};void nextTick(schedule);}}).exec();}
-function resize(){const w=uni.getWindowInfo();height.value=w.windowWidth>=960?w.windowHeight:w.windowWidth>=768?Math.round(w.windowHeight*0.62):Math.max(320,Math.round(w.windowHeight*0.48));void measure();}
+function start(e: any): void {
+  if (wheelTimer) clearTimeout(wheelTimer);
+  wheelTimer = undefined;
+  stopInertia();
+  markInteract();
+  touch = point(e);
+  origin = touch;
+  moved = false;
+  pinch = distance(e);
+  interacting = true;
+}
+function move(e: any): void {
+  if (!touch) return;
+  const p = point(e);
+  const d = distance(e);
+  if (!p) return;
+  if (d && pinch) {
+    zoom = Math.max(0.8, Math.min(3, zoom * (d / pinch)));
+    moved = true;
+  } else {
+    const dx = p.x - touch.x;
+    const dy = p.y - touch.y;
+    const v = rotateGlobe(lon, lat, dx, dy, Math.min(width, height.value) / 2);
+    lon = v.lon; lat = v.lat;
+    lastDx = dx; lastDy = dy;
+    if (origin && Math.hypot(p.x - origin.x, p.y - origin.y) > 5) moved = true;
+  }
+  touch = p; pinch = d;
+  markInteract();
+  schedule();
+}
+function cancel(): void {
+  touch = null; origin = null; pinch = 0;
+  finishGesture();
+}
+function end(e: any): void {
+  if (!moved && touch) {
+    const p = point(e, true);
+    const hit = p && hitGlobePin(hits, p);
+    if (hit) emit('select', hit.id);
+  }
+  cancel();
+}
+function finishGesture(): void {
+  // 松手惯性：速度随帧衰减，reduced-motion 时直接停下
+  if (moved && !reduceMotion() && (Math.abs(lastDx) > 0.4 || Math.abs(lastDy) > 0.4)) {
+    velX = lastDx * 0.55; velY = lastDy * 0.55; lastDx = 0; lastDy = 0;
+    interacting = true;
+    const step = () => {
+      if (disposed || reduceMotion()) { stopInertia(); interacting = false; schedule(); return; }
+      const v = rotateGlobe(lon, lat, velX, velY, Math.min(width, height.value) / 2);
+      lon = v.lon; lat = v.lat;
+      velX *= 0.9; velY *= 0.9;
+      schedule();
+      if (Math.abs(velX) + Math.abs(velY) > 0.18) {
+        inertiaRaf = frame(step);
+      } else {
+        stopInertia(); interacting = false; schedule();
+      }
+    };
+    inertiaRaf = frame(step);
+    return;
+  }
+  interacting = false;
+  schedule();
+}
+function stopInertia(): void {
+  if (inertiaRaf) { cancelFrame(inertiaRaf); inertiaRaf = 0; }
+  velX = 0; velY = 0;
+}
+function mouseStart(e: any): void { start(e); }
+function mouseMove(e: any): void { if (e.buttons === 1) move(e); }
+function wheel(e: any): void {
+  e.preventDefault?.();
+  markInteract();
+  zoom = Math.max(0.8, Math.min(3, zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+  interacting = true;
+  if (wheelTimer) clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => { wheelTimer = undefined; interacting = false; schedule(); }, 130);
+  schedule();
+}
+function zoomBy(factor: number): void { markInteract(); zoom = Math.max(0.8, Math.min(3, zoom * factor)); schedule(); }
+function reset(): void { markInteract(); lon = 105; lat = 28; zoom = 1; schedule(); }
+function onKey(e: KeyboardEvent): void {
+  const step = 14;
+  if (e.key === 'ArrowLeft') lon = ((lon + step / 1.6 + 540) % 360) - 180;
+  else if (e.key === 'ArrowRight') lon = ((lon - step / 1.6 + 540) % 360) - 180;
+  else if (e.key === 'ArrowUp') lat = Math.max(-80, lat - 4);
+  else if (e.key === 'ArrowDown') lat = Math.min(80, lat + 4);
+  else if (e.key === '+' || e.key === '=') zoom = Math.min(3, zoom * 1.1);
+  else if (e.key === '-' || e.key === '_') zoom = Math.max(0.8, zoom / 1.1);
+  else if (e.key === '0') { lon = 105; lat = 28; zoom = 1; }
+  else return;
+  e.preventDefault();
+  markInteract();
+  schedule();
+}
+watch(globeZoomSignal, () => { if (globeZoomFactor.value === 0) reset(); else zoomBy(globeZoomFactor.value); });
+
+function frame(fn: FrameRequestCallback): number {
+  // #ifdef H5
+  if (typeof requestAnimationFrame === 'function') return requestAnimationFrame(fn);
+  // #endif
+  return setTimeout(() => fn(Date.now()), 16) as unknown as number;
+}
+function cancelFrame(handle: number): void {
+  // #ifdef H5
+  if (typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(handle); return; }
+  // #endif
+  clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
+}
+let rafHandle = 0;
+function schedule(): void {
+  if (queued || disposed) return;
+  queued = true;
+  // #ifdef H5
+  rafHandle = frame(() => { queued = false; if (!disposed) draw(); });
+  // #endif
+  // #ifndef H5
+  setTimeout(() => { queued = false; if (!disposed) draw(); }, 16);
+  // #endif
+}
+
+/* —— 离屏纹理写入（H5 原生 canvas，backing = resolution；预览帧经离屏放大） —— */
+let photoCanvasEl: HTMLCanvasElement | null = null;
+let photoCtx: CanvasRenderingContext2D | null = null;
+let previewCanvas: HTMLCanvasElement | null = null;
+let previewCtx: CanvasRenderingContext2D | null = null;
+function ensurePhotoCanvas(): CanvasRenderingContext2D | null {
+  // #ifdef H5
+  if (photoCtx && photoCanvasEl && photoCanvasEl.isConnected) return photoCtx;
+  const host: any = document.getElementById(textureId);
+  let el: any = host?.tagName === 'CANVAS' ? host : host?.querySelector ? host.querySelector('canvas') : null;
+  if (!el && host && typeof document !== 'undefined') {
+    el = document.createElement('canvas');
+    el.className = 'earth-photo-native';
+    host.appendChild(el);
+  }
+  if (!el || typeof el.getContext !== 'function') return null;
+  if (el.width !== resolution || el.height !== resolution) { el.width = resolution; el.height = resolution; }
+  photoCanvasEl = el;
+  photoCtx = el.getContext('2d');
+  return photoCtx;
+  // #endif
+  // #ifndef H5
+  return null;
+  // #endif
+}
+
+function geometry() {
+  const h = height.value;
+  const cx = width / 2;
+  const cy = h * 0.47;
+  const r = Math.min(width * 0.215, h * 0.3, 170) * zoom;
+  return { cx, cy, r, h };
+}
+
+function draw(): void {
+  const { cx, cy, r, h } = geometry();
+  const generation = ++textureGeneration;
+  const spinning = interacting || autoSpinning;
+  const renderSize = spinning ? previewResolution : resolution;
+  let rgba: Uint8ClampedArray | undefined;
+  try { rgba = renderEarth(renderSize, lon, lat); } catch { rgba = undefined; }
+  // #ifdef H5
+  photoStyle.value = {
+    width: resolution + 'px', height: resolution + 'px',
+    left: (cx - r) + 'px', top: (cy - r) + 'px',
+    transform: 'scale(' + (2 * r / resolution) + ')',
+  };
+  if (rgba) {
+    try {
+      const target = ensurePhotoCanvas();
+      if (!target) throw new Error('photo canvas missing');
+      if (renderSize === resolution) {
+        target.putImageData(new ImageData(rgba, resolution, resolution), 0, 0);
+      } else {
+        if (!previewCanvas || !previewCtx) {
+          previewCanvas = document.createElement('canvas');
+          previewCanvas.width = previewResolution; previewCanvas.height = previewResolution;
+          previewCtx = previewCanvas.getContext('2d');
+        }
+        if (!previewCtx) throw new Error('preview canvas missing');
+        previewCtx.putImageData(new ImageData(rgba, previewResolution, previewResolution), 0, 0);
+        target.imageSmoothingEnabled = true; target.imageSmoothingQuality = 'high';
+        target.drawImage(previewCanvas, 0, 0, previewResolution, previewResolution, 0, 0, resolution, resolution);
+      }
+    } catch { /* 忽略单帧写入失败，下一帧重试 */ }
+  }
+  // #endif
+  // #ifndef H5
+  photoCanvasSize.value = renderSize;
+  photoStyle.value = {
+    width: renderSize + 'px', height: renderSize + 'px',
+    left: (cx - r) + 'px', top: (cy - r) + 'px',
+    transform: 'scale(' + (2 * r / renderSize) + ')',
+  };
+  if (rgba) {
+    const ctx = uni.createCanvasContext(textureId, instance?.proxy);
+    ctx.clearRect(0, 0, renderSize, renderSize);
+    for (let y = 0; y < renderSize; y++) for (let x = 0; x < renderSize; x++) {
+      const o = (y * renderSize + x) * 4;
+      if (rgba[o + 3] > 8) { ctx.setFillStyle(`rgb(${rgba[o]},${rgba[o + 1]},${rgba[o + 2]})`); ctx.fillRect(x, y, 1, 1); }
+    }
+    ctx.draw();
+  }
+  void generation;
+  // #endif
+  drawOverlay();
+}
+
+/* —— 锚点与大圆航线覆盖层 —— */
+const instance = getCurrentInstance();
+
+function unit(lonDeg: number, latDeg: number): [number, number, number] {
+  const a = (latDeg * Math.PI) / 180; const d = ((lonDeg - lon) * Math.PI) / 180; const b = (lat * Math.PI) / 180;
+  return [Math.cos(a) * Math.sin(d), Math.sin(a) * Math.cos(b) - Math.cos(a) * Math.cos(d) * Math.sin(b), Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(d) * Math.cos(b)];
+}
+
+function drawOverlay(): void {
+  const { cx, cy, r } = geometry();
+  const scale = Math.max(0.6, Math.min(1.15, r / 146));
+  const visibleRoutes = Array.from(prioritizeSelectedGlobeRoute(props.routes, props.selectedId)).filter((route) => {
+    const v = projectGlobe(route.center[0], route.center[1], lon, lat);
+    return v.z >= 0.04;
+  });
+  const points = visibleRoutes.map((route) => {
+    const v = projectGlobe(route.center[0], route.center[1], lon, lat);
+    return { route, x: cx + v.x * r, y: cy - v.y * r };
+  });
+  // 屏幕空间去重：选中项必画；其余与已放置锚点 <18px 才跳过，保留多个可点击锚点且不糊成一团
+  const kept: typeof points = [];
+  const selectedPoint = points.find((p) => p.route.id === props.selectedId);
+  if (selectedPoint) kept.push(selectedPoint);
+  for (const item of points) {
+    if (item.route.id === props.selectedId) continue;
+    if (kept.some((q) => Math.hypot(q.x - item.x, q.y - item.y) < 18 * scale)) continue;
+    kept.push(item);
+  }
+  const drawOrder = kept.filter((p) => p.route.id !== props.selectedId).concat(kept.filter((p) => p.route.id === props.selectedId));
+  hits = drawOrder.map(({ route, x, y }) => ({ id: route.id, x, y }));
+  // #ifdef H5
+  void nextTick(() => setTimeout(() => {
+    if (disposed) return;
+    const host: any = document.getElementById(id);
+    const canvasEl: any = host?.querySelector ? host.querySelector('canvas') : host;
+    const ctx: any = canvasEl?.getContext?.('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height.value);
+    // 大圆虚线：从选中路线到可见的其他路线（背面点跳过，按段绘制）
+    const selected = props.routes.find((route) => route.id === props.selectedId);
+    if (selected) {
+      const a = unit(selected.center[0], selected.center[1]);
+      let added = 0;
+      for (const item of drawOrder) {
+        if (item.route.id === selected.id || added >= 4) continue;
+        added++;
+        const b = unit(item.route.center[0], item.route.center[1]);
+        const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+        const omega = Math.acos(dot);
+        if (omega < 0.08) continue;
+        const so = Math.sin(omega);
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(255,253,247,0.92)';
+        ctx.lineWidth = 3 * scale;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([3 * scale, 11 * scale]);
+        let pen = false;
+        for (let i = 0; i <= 24; i++) {
+          const t = i / 24;
+          const w1 = Math.sin((1 - t) * omega) / so; const w2 = Math.sin(t * omega) / so;
+          const vx = w1 * a[0] + w2 * b[0]; const vy = w1 * a[1] + w2 * b[1]; const vz = w1 * a[2] + w2 * b[2];
+          if (vz < 0.03) { pen = false; continue; }
+          const sx = cx + vx * r; const sy = cy - vy * r;
+          if (!pen) { ctx.moveTo(sx, sy); pen = true; } else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    // 锚点：圆点 + 白色 3–4px 描边 + 墨线外圈；选中项加脉动/静态光环
+    const now = Date.now();
+    for (const { route, x, y } of drawOrder) {
+      const selected = route.id === props.selectedId;
+      const color = selected ? '#C6F36B' : route.risk === '高' ? '#E5484D' : '#FF6B3A';
+      const rad = (selected ? 9 : 7.5) * scale;
+      if (selected) {
+        const elapsed = now - pulseAt;
+        if (pulseAt && elapsed < 1000 && !reduceMotion()) {
+          const t = elapsed / 1000;
+          ctx.beginPath();
+          ctx.arc(x, y, rad + 8 * scale + t * 14 * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255,107,58,${0.75 * (1 - t)})`;
+          ctx.lineWidth = 3 * scale;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(x, y, rad + 6 * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(198,243,107,0.9)';
+        ctx.lineWidth = 2 * scale;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, rad + 2 * scale, 0, Math.PI * 2);
+      ctx.fillStyle = '#14261C'; ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+      ctx.lineWidth = 2.2 * scale;
+      ctx.strokeStyle = '#FFFDF7'; ctx.stroke();
+    }
+  }, 0));
+  // #endif
+  // #ifndef H5
+  const ctx = uni.createCanvasContext(id, instance?.proxy);
+  ctx.clearRect(0, 0, width, height.value);
+  for (const { route, x, y } of drawOrder) {
+    const selected = route.id === props.selectedId;
+    ctx.beginPath();
+    ctx.arc(x, y, (selected ? 8 : 6.5) * scale, 0, Math.PI * 2);
+    ctx.setFillStyle(selected ? '#C6F36B' : '#FF6B3A');
+    ctx.fill();
+    ctx.setStrokeStyle('#FFFDF7');
+    ctx.setLineWidth(2);
+    ctx.stroke();
+  }
+  ctx.draw();
+  // #endif
+}
+
+function startPulse(): void {
+  // 仅选中变化后 1 秒内重画锚点光环，静止后不再持续呼吸
+  if (pulseRaf) cancelFrame(pulseRaf);
+  if (reduceMotion()) { drawOverlay(); return; }
+  const started = Date.now();
+  const tick = () => {
+    if (disposed || Date.now() - started > 1050) { pulseRaf = 0; drawOverlay(); return; }
+    drawOverlay();
+    pulseRaf = frame(tick);
+  };
+  pulseRaf = frame(tick);
+}
+
+function resize(): void {
+  // #ifdef H5
+  const host: any = document.getElementById(id);
+  const shell = host?.closest ? host.closest('.globe-shell') : null;
+  const rect = shell?.getBoundingClientRect?.();
+  if (rect && rect.width > 10 && rect.height > 10) {
+    width = rect.width; height.value = rect.height;
+    canvasWidth.value = Math.max(1, Math.round(rect.width));
+    canvasBounds = { left: rect.left, top: rect.top };
+    schedule();
+    return;
+  }
+  // #endif
+  const w = uni.getWindowInfo();
+  width = Math.min(w.windowWidth, 720);
+  height.value = w.windowWidth >= 960 ? Math.min(520, Math.round(w.windowHeight * 0.56)) : w.windowWidth >= 600 ? 280 : 228;
+  canvasWidth.value = Math.round(width);
+  schedule();
+}
+
 // #ifdef H5
-let nativeCanvas:HTMLElement|null=null;
-const mouseBindings=[['mousedown',mouseStart],['mousemove',mouseMove],['mouseup',end],['mouseleave',cancel],['wheel',wheel]] as const;
+let nativeCanvas: HTMLElement | null = null;
+let observer: IntersectionObserver | null = null;
+const mouseBindings = [['mousedown', mouseStart], ['mousemove', mouseMove], ['mouseup', end], ['mouseleave', cancel], ['wheel', wheel]] as const;
 // #endif
-onMounted(async()=>{resize();uni.onWindowResize(resize);
- // #ifdef H5
- await nextTick();nativeCanvas=document.getElementById(id);for(const [name,handler] of mouseBindings)nativeCanvas?.addEventListener(name,handler as EventListener,{passive:false});
- // #endif
-});onUnmounted(()=>{disposed=true;if(wheelPreviewTimer)clearTimeout(wheelPreviewTimer);wheelPreviewTimer=undefined;uni.offWindowResize(resize);
- // #ifdef H5
- for(const [name,handler] of mouseBindings)nativeCanvas?.removeEventListener(name,handler as EventListener);nativeCanvas=null;
- // #endif
-});watch(()=>props.routes,schedule,{deep:false});watch(()=>props.selectedId,()=>{const route=props.routes.find(r=>r.id===props.selectedId);if(route){lon=route.center[0];lat=route.center[1];}schedule();});
+
+function idleLoop(_ts: number): void {
+  if (disposed) return;
+  const now = Date.now();
+  const shouldSpin = visible && !interacting && !inertiaRaf && !reduceMotion() && now - lastInteract > 4000;
+  // #ifdef H5
+  // #endif
+  if (shouldSpin) {
+    if (!autoSpinning) { autoSpinning = true; lastAutoDraw = now; }
+    if (now - lastAutoDraw > 90) {
+      const dt = Math.min(0.2, (now - lastAutoDraw) / 1000);
+      lastAutoDraw = now;
+      // 约 0.05 rad/s ≈ 2.86°/s 极慢自转
+      lon = ((lon + (2.86 * dt) + 540) % 360) - 180;
+      schedule();
+    }
+  } else if (autoSpinning) {
+    autoSpinning = false; schedule();
+  }
+  idleRaf = frame(idleLoop);
+}
+
+onMounted(async () => {
+  resize();
+  uni.onWindowResize(resize);
+  // #ifdef H5
+  await nextTick();
+  nativeCanvas = document.getElementById(id);
+  if (nativeCanvas) {
+    nativeCanvas.setAttribute('tabindex', '0');
+    nativeCanvas.addEventListener('keydown', onKey as EventListener);
+    for (const [name, handler] of mouseBindings) nativeCanvas.addEventListener(name, handler as EventListener, { passive: false });
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver((entries) => {
+        visible = entries[0]?.isIntersecting !== false;
+        if (!visible) { if (autoSpinning) { autoSpinning = false; } }
+      }, { threshold: 0.05 });
+      observer.observe(nativeCanvas);
+    }
+  }
+  idleRaf = frame(idleLoop);
+  // #endif
+});
+
+onUnmounted(() => {
+  disposed = true;
+  if (wheelTimer) clearTimeout(wheelTimer);
+  if (inertiaRaf) cancelFrame(inertiaRaf);
+  if (pulseRaf) cancelFrame(pulseRaf);
+  if (idleRaf) cancelFrame(idleRaf);
+  if (rafHandle) cancelFrame(rafHandle);
+  uni.offWindowResize(resize);
+  // #ifdef H5
+  if (nativeCanvas) {
+    nativeCanvas.removeEventListener('keydown', onKey as EventListener);
+    for (const [name, handler] of mouseBindings) nativeCanvas.removeEventListener(name, handler as EventListener);
+  }
+  observer?.disconnect();
+  nativeCanvas = null;
+  // #endif
+});
+
+watch(() => props.routes, schedule, { deep: false });
+watch(() => props.selectedId, () => {
+  const route = props.routes.find((item) => item.id === props.selectedId);
+  if (route) { lon = route.center[0]; lat = route.center[1]; }
+  pulseAt = Date.now();
+  markInteract();
+  startPulse();
+  schedule();
+});
 </script>
+
 <style scoped>
-.globe-shell{position:relative;width:100%;overflow:hidden;background:var(--he-bg, var(--he-color-background));border-radius:24px}.earth-photo{position:absolute;z-index:1;transform-origin:top left;pointer-events:none;border-radius:50%;box-shadow:0 15px 45px rgba(1,3,10,.38)}.earth-photo .earth-photo-native,.earth-photo canvas{width:100%;height:100%;display:block;border-radius:50%}.globe-canvas{position:relative;z-index:2;width:100%;touch-action:none}.globe-tools{position:absolute;right:12px;top:calc(var(--he-status-bar, 0px) + 84px);bottom:auto;display:flex;gap:6px}.globe-tool{width:36px;height:36px;line-height:34px;padding:0;margin:0;background:var(--he-overlay, rgba(5,12,18,.84));color:var(--he-text, var(--he-color-text));border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);font-size:20px;backdrop-filter:blur(12px)}.reset{width:52px;font-size:12px}.globe-credit{position:absolute;bottom:16px;left:20px;font-size:11px;color:var(--he-muted, var(--he-color-muted))}.globe-render-notice{position:absolute;z-index:2;top:calc(var(--he-status-bar, 0px) + 76px);left:12px;right:12px;min-height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--he-overlay-border, rgba(255,255,255,.12));border-radius:var(--he-control-radius, 12px);background:rgba(5,12,18,.97);color:var(--he-text, var(--he-color-text));font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);backdrop-filter:blur(8px)}.globe-render-notice button{flex:none;margin:0;padding:0 10px;min-height:24px;height:24px;line-height:22px;border-radius:999px;background:var(--he-color-accent);color:var(--he-color-on-accent);font-size:11px}
-@media(max-width:900px){.globe-tools{top:calc(var(--he-status-bar, 0px) + 124px);right:12px;bottom:auto}.globe-credit{bottom:calc(var(--he-home-mobile-panel-height, 49vh) + 132px);left:14px;text-shadow:0 1px 4px rgba(0,0,0,.85)}}
+.globe-shell { position: relative; width: 100%; height: 100%; overflow: visible; background: transparent; border-radius: 0; }
+.earth-photo {
+  position: absolute; z-index: 1; transform-origin: top left; pointer-events: none;
+  box-sizing: border-box; border: 4px solid #14261C; border-radius: 50%;
+  background: transparent; overflow: hidden;
+  box-shadow: 0 6px 0 rgba(20, 38, 28, .16);
+  transition: left 90ms linear, top 90ms linear, transform 90ms linear;
+}
+.earth-photo :deep(canvas), .earth-photo .earth-photo-native { width: 100%; height: 100%; display: block; }
+.globe-canvas { position: relative; z-index: 2; display: block; width: 100%; height: 100%; touch-action: none; outline: none; cursor: grab; }
+.globe-canvas:active { cursor: grabbing; }
+.globe-canvas:focus-visible { outline: 3px solid #FF6B3A !important; outline-offset: -3px; }
+.globe-tools { position: absolute; z-index: 6; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+.globe-zoom {
+  width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+  background: #FFFDF7; border: 2px solid #14261C; border-radius: 50%;
+  box-shadow: 2px 2px 0 #14261C; cursor: pointer;
+}
+.globe-zoom:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #14261C; }
+.globe-hint {
+  position: absolute; z-index: 5; left: 50%; bottom: 12px; transform: translateX(-50%);
+  padding: 5px 12px; border-radius: 999px; background: rgba(255, 253, 247, .92);
+  border: 1.5px solid #14261C; box-shadow: 2px 2px 0 #14261C;
+  font-size: 11px; font-weight: 700; color: #14261C; white-space: nowrap; pointer-events: none;
+}
+.globe-credit { position: absolute; z-index: 5; left: 14px; top: 12px; font-size: 10px; font-weight: 700; color: #33483C; background: rgba(255, 253, 247, .82); border: 1.5px solid #14261C; border-radius: 999px; padding: 3px 9px; pointer-events: none; }
+@media (max-width: 900px) {
+  .globe-tools { right: 10px; bottom: 10px; flex-direction: row; gap: 6px; }
+  .globe-zoom { width: 40px; height: 40px; }
+  .globe-hint { bottom: 8px; left: 10px; transform: none; font-size: 9px; padding: 3px 8px; max-width: calc(100% - 150px); overflow: hidden; text-overflow: ellipsis; }
+  .globe-credit { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .earth-photo { transition: none; }
+}
 </style>

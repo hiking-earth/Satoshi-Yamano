@@ -107,3 +107,9 @@
 
 - `earth-texture-renderer.ts` 去掉外圈大气光晕（`fade²*34` 蓝色 rgba）与球内边缘大气混色（`pow(1-nz,4)*0.42`），只保留地表色×光照与 1px 抗锯齿；`ExploreGlobe.vue` 去掉 `.earth-photo` 的 accent 外发光阴影。
 - WebKit DPR=2 复验边缘像素为纯地表色，无蓝圈；E2E、单测、H5/mp-weixin 构建通过。
+## 12. 前端重构为风格 B「山野汽水 Alpine Pop」（2026-12-22，未提交待审）
+
+- 完成：`styles/index.css` 全量 B 令牌（沿用 `--he-*`）+ `--ap-*` + 全局覆盖层（圆点奶油底、右上柠檬黄大圆、墨线卡片/胶囊按钮/硬投影、橙色 3px focus ring、wot 浅色映射与 segmented/notice/input 覆盖）；`theme/wot-theme.ts` 浅色；`AppNav.vue` 桌面单行顶栏（品牌/导航/版本与演示胶囊/天气/登录/头像）与手机底部悬浮 nav；首页重写为左 hero + 右天空舞台（云/太阳/山丘 SVG + 贴纸 + 三方案卡 + 当前路线条），手机首页含问候/舞台/推荐路线卡/天气卡；路线库新增 16:9 SVG 山景封面；`plan.vue` 支持首页 `q` 一句话预填。
+- 地球：新增 `components/globe/alpine-globe-texture.ts` 程序化扁平贴图；重写 `earth-texture-renderer.ts`（扁平采样+高光+1px 抗锯齿，无星空/大气蓝光）与 `ExploreGlobe.vue`（4px 墨线轮廓、Canvas2D 圆点锚点+选中 1s 脉动光环、大圆白虚线、拖拽惯性、滚轮/双指缩放、点击最近锚点 44px 命中、键盘方向键/+-/0、空闲 4 秒后约 0.05 rad/s 自转、reduced-motion/不可见时暂停、纹理 640/384 与预览 192/144 离屏缓存）；小程序保留 uni-canvas 分支；`globe-input.ts` 命中改为 22px 最近锚点。
+- 验证证据：`npx vue-tsc --noEmit` 0 错误；后端 pytest 25 passed（`/tmp/syz-test-venv`）；`npm run build:web` 成功（3.7MB）；`npm run build:mp-weixin` 成功（project.config.json appid=`wx73248e013d48b534`）；node 单测 4/4、E2E 回归全部通过；8 页 × 5 视口（320/360/390/768/1440）零横向溢出、零 pageerror；Chromium 1440 桌面：地球拖拽前后纹理哈希变化（`3726305580→1540389445`）、滚轮放大 286→308px、复位、方向键纹理变化、`+` 缩放至 314px、点击“日月湾”锚点从“嵩山三皇寨—少林寺穿越”切换成功、空闲 5.5s 纹理变化（自转生效）、`reduced_motion=reduce` 下 5.2s 纹理静止；键盘 Tab 焦点环 computed `3px solid rgb(255,107,58)`；墨绿/奶油对比度 14.06:1；截图 `/tmp/syz-b-{index,plan,routes,detail,gear,insole,trips,account}-{1440,390}.png`。
+- 已知限制：其余 7 页已完成浅色 B 主题、通用组件与关键控件迁移，但保留 v4 信息架构（未逐页重排为 mock 的专属布局，如规划页三段选项卡大卡、足垫 BI 大卡布局）；首页三方案卡 92/84/78 为视觉示例分（真实评分以规划页后端返回为准）；微信小程序与真机手势需开发者工具/真机复核；未提交/推送、未部署线上。

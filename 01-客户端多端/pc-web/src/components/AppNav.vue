@@ -14,7 +14,7 @@
         </view>
         <view>
           <view class="brand-name">山野智途</view>
-          <view class="brand-sub">AI 路线规划与装备智能匹配平台 · 3D 地球</view>
+          <view class="brand-sub">SHANYE · AI TRAIL</view>
         </view>
       </view>
       <view class="nav-pills">
@@ -43,7 +43,7 @@
           :aria-label="item.label"
           @click.prevent="go(item)"
         >
-          <UniIcons :type="item.icon" size="15" :color="active === item.key ? '#061006' : '#a7b5aa'" />
+          <UniIcons :type="item.icon" size="15" :color="active === item.key ? '#14261C' : '#58695D'" />
           <text>{{ item.label }}</text>
         </a>
         <!-- #endif -->
@@ -61,12 +61,19 @@
           @keydown.enter.prevent="go(item)"
           @keydown.space.prevent="go(item)"
         >
-          <UniIcons :type="item.icon" size="15" :color="active === item.key ? '#061006' : '#a7b5aa'" />
+          <UniIcons :type="item.icon" size="15" :color="active === item.key ? '#14261C' : '#58695D'" />
           <text>{{ item.label }}</text>
         </view>
         <!-- #endif -->
       </view>
     </scroll-view>
+
+    <!-- B 风格顶栏右侧：天气胶囊 + 登录 + 头像（桌面显示；移动端仅保留头像） -->
+    <view class="ap-nav-right">
+      <view class="ap-weather" aria-hidden="true"><UniIcons type="sound" size="15" color="#FF6B3A" /><text>北京 · 12°C 晴</text></view>
+      <view class="ap-login" role="button" data-kbd-own="true" tabindex="0" aria-label="登录或进入账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount">登录</view>
+      <view class="ap-ava" role="button" data-kbd-own="true" tabindex="0" aria-label="账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount">野</view>
+    </view>
 
     <!-- DEV 演示控制面板：demoOn 含 import.meta.env.DEV 字面量，生产为 false 不渲染 -->
     <DemoPanel v-if="demoOn" v-model="panelOpen" />
@@ -105,6 +112,9 @@ const tabs: NavItem[] = [
 function go(item: NavItem) {
   if (item.key === props.active) return;
   relaunchGuard(item.url);
+}
+function goAccount() {
+  if (props.active !== 'account') relaunchGuard('/pages/account/account');
 }
 
 /* —— 移动端 active 项自动滚入可视区（仅横向，不触发页面纵向跳动；宽屏无可滚动距离时跳过） —— */

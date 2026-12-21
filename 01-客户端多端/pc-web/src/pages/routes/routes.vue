@@ -20,6 +20,17 @@
     <AppEmpty v-else-if="!filtered.length" title="该筛选暂无路线" desc="当前筛选条件下没有匹配路线，可清除筛选查看全部 11 条示例档案。" cta-text="清除筛选" @cta="clearFilters" />
     <view v-else class="route-grid">
       <AppCard v-for="route in filtered" :key="route.id" hoverable clickable class="route-card" @click="openDetail(route.id)">
+        <view class="ap-cover" aria-hidden="true">
+          <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
+            <rect width="320" height="120" fill="#BFE9F7" />
+            <circle cx="262" cy="26" r="17" fill="#FFD43B" stroke="#14261C" stroke-width="3" />
+            <path d="M60 34c6-8 20-8 24 0 8-2 14 4 14 9H52c0-6 6-10 12-9Z" fill="#FFFDF7" stroke="#14261C" stroke-width="2.5" />
+            <path d="M0 98 66 40l30 30 38-42 54 54 32-24v62H0Z" fill="#6FD084" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
+            <path d="M0 112 60 82l46 18 52-14 62 20 100-12v26H0Z" fill="#2F9E57" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
+            <path d="M28 116c30-20 58-8 84-26s52-12 92-6 56 4 88-6" fill="none" stroke="#FFFDF7" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" />
+            <path d="M214 70V40" stroke="#14261C" stroke-width="3" stroke-linecap="round" /><path d="M214 40l20 7-20 8Z" fill="#FF6B3A" stroke="#14261C" stroke-width="2.5" />
+          </svg>
+        </view>
         <view class="chip-row">
           <AppTag tone="accent" :label="route.type" />
           <AppTag tone="neutral" :label="route.region" />
