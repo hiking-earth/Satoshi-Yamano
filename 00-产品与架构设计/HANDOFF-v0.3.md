@@ -103,3 +103,7 @@
 - 根因：uni-canvas 在 DPR=2 把 canvas backing 放大为 2048×2048，但 `putImageData` 不走 hidpi 坐标补丁，1024×1024 纹理只写入左上 1/4。
 - 修复：`ExploreGlobe.vue` H5 纹理层改为 H5 分支自建原生 canvas（`.earth-photo` 容器 + `.earth-photo-native`），backing 固定为 resolution；小程序/App 保留原 canvas。锚点层继续走 uni-canvas（hidpi 补丁按 CSS 坐标缩放正确）。
 - 验证：WebKit DPR=2 桌面（1470×830）与 DPR=3 移动（390×844）纹理内容包围盒覆盖整个画布、地球与 pin 均落在中国区域；拖拽/缩放/复位无残影；E2E 回归、8 页 × 5 视口、node 单测全部通过。
+## 11. 去除地球边缘蓝色光晕（2026-12-22 01:40）
+
+- `earth-texture-renderer.ts` 去掉外圈大气光晕（`fade²*34` 蓝色 rgba）与球内边缘大气混色（`pow(1-nz,4)*0.42`），只保留地表色×光照与 1px 抗锯齿；`ExploreGlobe.vue` 去掉 `.earth-photo` 的 accent 外发光阴影。
+- WebKit DPR=2 复验边缘像素为纯地表色，无蓝圈；E2E、单测、H5/mp-weixin 构建通过。

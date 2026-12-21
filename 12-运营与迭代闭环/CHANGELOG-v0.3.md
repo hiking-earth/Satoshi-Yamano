@@ -23,6 +23,10 @@
 - **修复**：`ExploreGlobe.vue` 的 H5 纹理层改为 `.earth-photo` 容器 + 代码创建的原生 `<canvas>`（`earth-photo-native`），backing 恒为 `resolution×resolution`，不经过 `uni-canvas` 的 hidpi 放大；预览帧仍由离屏 canvas 放大写入，路线锚点层保持原 `uni-canvas` 路径（其上下文补丁在 DPR=1/2/3 均按 CSS 坐标正确缩放）。小程序/App 端保持原 `<canvas>` 分支。
 - **验证**：WebKit `device_scale_factor=2`（1470×830）与 `=3`（390×844）下纹理 backing 均为 1024/640、内容包围盒覆盖 0..1020/0..636，地球与 pin 对齐；拖拽、缩放、复位后无残影、无 pageerror；Chromium 8 页 × 5 视口、E2E 回归与 node 单测全部通过；H5 / mp-weixin 重建通过。
 
+## v0.0.3 · 去除地球边缘蓝色光晕（2026-12-22，测试版）
+
+- 按反馈去掉地球边缘的蓝色大气光晕：`earth-texture-renderer.ts` 移除球体外 4.5% 半径的蓝色外晕与球内边缘最多 42% 的蓝色大气混色，仅保留原地表色 × 球面光照及 1px 边缘抗锯齿；`ExploreGlobe.vue` 去掉 `.earth-photo` 的绿色主题外发光 box-shadow（保留深色投影）。
+- 验证：WebKit DPR=2 下纹理边缘像素已为纯地表色，无蓝圈/光晕、无 pageerror；E2E 回归与 node 单测通过；H5 / mp-weixin 重建通过。
 ## v0.0.3（2026-12-21，测试版）
 
 ### 新增与变更
