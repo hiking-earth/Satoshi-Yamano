@@ -109,6 +109,7 @@ function go(item: NavItem) {
 
 /* —— 移动端 active 项自动滚入可视区（仅横向，不触发页面纵向跳动；宽屏无可滚动距离时跳过） —— */
 const scrollRef = ref<unknown>(null);
+let navDisposed = false;
 
 function resolveScroller(): HTMLElement | null {
   // #ifdef H5
@@ -128,6 +129,7 @@ function resolveScroller(): HTMLElement | null {
 function revealActiveNav(behavior: ScrollBehavior = 'auto'): void {
   // #ifdef H5
   nextTick(() => {
+    if (navDisposed) return;
     const scroller = resolveScroller();
     if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return;
     const items = Array.from(scroller.querySelectorAll('.nav-item')) as HTMLElement[];
@@ -156,15 +158,23 @@ function revealActiveNav(behavior: ScrollBehavior = 'auto'): void {
 watch(() => props.active, () => revealActiveNav('smooth'));
 onMounted(() => {
   revealActiveNav('auto');
+  // #ifdef H5
   // 字体/样式加载完成后布局可能变化，再校正一次（仍只在超出可视区时滚动）
   setTimeout(() => revealActiveNav('auto'), 120);
-  // #ifdef H5
   window.addEventListener('resize', onWindowResize);
+  window.addEventListener('load', onWindowResize);
+  // 图标字体异步加载完成后导航项宽度会变化：等字体就绪再校正，避免 active 仍被部分裁切
+  const fonts = (document as unknown as { fonts?: { ready?: Promise<unknown> } }).fonts;
+  if (fonts?.ready?.then) {
+    fonts.ready.then(() => revealActiveNav('auto')).catch(() => undefined);
+  }
   // #endif
 });
 onUnmounted(() => {
+  navDisposed = true;
   // #ifdef H5
   window.removeEventListener('resize', onWindowResize);
+  window.removeEventListener('load', onWindowResize);
   // #endif
 });
 function onWindowResize(): void {
