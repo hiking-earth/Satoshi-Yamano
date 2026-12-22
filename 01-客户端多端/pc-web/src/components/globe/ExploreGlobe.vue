@@ -1,5 +1,5 @@
 <!-- 探索地球（components/globe/ExploreGlobe.vue · v5 山野汽水）
-  职责：首页 B 风格扁平卡通 3D 地球：Canvas 逆正交投影（alpine 扁平贴图）+ 第二 Canvas 矢量锚点/大圆虚线；
+  职责：首页 B 风格扁平卡通 3D 地球：Canvas 逆正交投影（alpine 扁平贴图）+ 第二 Canvas 矢量锚点/点选反馈；
   支持鼠标/单指拖拽（带惯性）、滚轮/双指缩放、点击锚点选中、键盘方向键旋转与 +/- 缩放、
   4 秒空闲后约 0.05 rad/s 极慢自转（prefers-reduced-motion 或不可见时暂停）、DPR 上限 2 的离屏缓存。
   复用 globe-projection / globe-input 的投影与命中数学，对外 props/emit 接口保持不变；
@@ -38,7 +38,7 @@
         <UniIcons type="refreshempty" :size="16" color="#14261C" />
       </view>
     </view>
-    <view class="globe-hint" aria-hidden="true"><text>拖拽旋转 · 滚轮/双指缩放 · 点击锚点选路线</text></view>
+    <view class="globe-hint" aria-hidden="true"><text>拖动地球 · 点选路线</text></view>
     <text class="globe-credit">扁平示意地球 · 非精确地图</text>
   </view>
 </template>
@@ -74,7 +74,7 @@ let resolution = narrow ? (lowPower ? 320 : 384) : (lowPower ? 448 : 640);
 // #ifdef MP-WEIXIN
 resolution = Math.min(resolution, 256);
 // #endif
-const previewResolution = narrow ? 144 : 192;
+const previewResolution = narrow || lowPower ? 144 : 224;
 const photoCanvasSize = ref(resolution);
 const canvasWidth = ref(640);
 const height = ref(400);
@@ -94,7 +94,39 @@ let lastAutoDraw = 0;
 let inertiaRaf = 0;
 let pulseRaf = 0;
 let idleRaf = 0;
-let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+let flight = 0;
+let hoverId = '';
+let targetZoom = 1;
+
+const born = Date.now();
+function interrupt() {
+  if (flight) cancelFrame(flight);
+  flight = 0;
+  targetZoom = zoom;
+}
+// 经度差归一到 ±180°，避免从日界线附近绕行一整圈。
+function glide(x: number, y: number, scale: number, locate = false) {
+  stopInertia();
+  interrupt();
+  markInteract();
+  const fromX = lon, fromY = lat, fromZ = zoom;
+  const delta = ((x - lon + 540) % 360) - 180;
+  const startTime = Date.now();
+  targetZoom = Math.max(.8, Math.min(3, scale));
+  const duration = reduceMotion() ? 0 : locate ? 800 : 220;
+  const step = () => {
+    if (disposed) return;
+    const t = duration ? Math.min(1, (Date.now() - startTime) / duration) : 1;
+    const p = t * t * (3 - 2 * t);
+    lon = ((fromX + delta * p + 540) % 360) - 180;
+    lat = fromY + (y - fromY) * p;
+    zoom = fromZ + (targetZoom - fromZ) * p;
+    flight = t < 1 ? frame(step) : 0;
+    if (!flight && locate) { pulseAt = Date.now(); startPulse(); }
+    schedule();
+  };
+  step();
+}
 let velX = 0;
 let velY = 0;
 let lastDx = 0;
@@ -129,8 +161,8 @@ function markInteract(): void {
 }
 
 function start(e: any): void {
-  if (wheelTimer) clearTimeout(wheelTimer);
-  wheelTimer = undefined;
+  interrupt();
+  lastDx = lastDy = 0;
   stopInertia();
   markInteract();
   touch = point(e);
@@ -160,6 +192,7 @@ function move(e: any): void {
   schedule();
 }
 function cancel(): void {
+  hoverId = '';
   touch = null; origin = null; pinch = 0;
   finishGesture();
 }
@@ -167,7 +200,10 @@ function end(e: any): void {
   if (!moved && touch) {
     const p = point(e, true);
     const hit = p && hitGlobePin(hits, p);
-    if (hit) emit('select', hit.id);
+    if (hit && hit.id === props.selectedId) {
+      const route = props.routes.find(item => item.id === hit.id);
+      if (route) glide(...route.center, 1.05, true);
+    } else if (hit) emit('select', hit.id);
   }
   cancel();
 }
@@ -199,19 +235,20 @@ function stopInertia(): void {
   velX = 0; velY = 0;
 }
 function mouseStart(e: any): void { start(e); }
-function mouseMove(e: any): void { if (e.buttons === 1) move(e); }
+function mouseMove(e: any): void {
+  if (e.buttons === 1) { move(e); return; }
+  const pt = point(e);
+  const id = pt && hitGlobePin(hits, pt)?.id || '';
+  if (id !== hoverId) { hoverId = id; drawOverlay(); }
+}
 function wheel(e: any): void {
   e.preventDefault?.();
-  markInteract();
-  zoom = Math.max(0.8, Math.min(3, zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
-  interacting = true;
-  if (wheelTimer) clearTimeout(wheelTimer);
-  wheelTimer = setTimeout(() => { wheelTimer = undefined; interacting = false; schedule(); }, 130);
-  schedule();
+  zoomBy(e.deltaY > 0 ? .92 : 1.08);
 }
-function zoomBy(factor: number): void { markInteract(); zoom = Math.max(0.8, Math.min(3, zoom * factor)); schedule(); }
-function reset(): void { markInteract(); lon = 105; lat = 28; zoom = 1; schedule(); }
+function zoomBy(factor: number): void { glide(lon, lat, (flight ? targetZoom : zoom) * factor); }
+function reset(): void { glide(105, 28, 1, true); }
 function onKey(e: KeyboardEvent): void {
+  interrupt();
   const step = 14;
   if (e.key === 'ArrowLeft') lon = ((lon + step / 1.6 + 540) % 360) - 180;
   else if (e.key === 'ArrowRight') lon = ((lon - step / 1.6 + 540) % 360) - 180;
@@ -247,7 +284,7 @@ function schedule(): void {
   rafHandle = frame(() => { queued = false; if (!disposed) draw(); });
   // #endif
   // #ifndef H5
-  setTimeout(() => { queued = false; if (!disposed) draw(); }, 16);
+  rafHandle = frame(() => { queued = false; if (!disposed) draw(); });
   // #endif
 }
 
@@ -281,14 +318,15 @@ function geometry() {
   const h = height.value;
   const cx = width / 2;
   const cy = h * 0.47;
-  const r = Math.min(width * 0.215, h * 0.3, 170) * zoom;
+  // 纹理与锚点共用半径，底部预留缩放控件空间。
+  const r = Math.min(width * 0.39, h * 0.405, props.maxDiameter / 2) * zoom;
   return { cx, cy, r, h };
 }
 
 function draw(): void {
   const { cx, cy, r, h } = geometry();
   const generation = ++textureGeneration;
-  const spinning = interacting || autoSpinning;
+  const spinning = interacting || autoSpinning || flight !== 0;
   const renderSize = spinning ? previewResolution : resolution;
   let rgba: Uint8ClampedArray | undefined;
   try { rgba = renderEarth(renderSize, lon, lat); } catch { rgba = undefined; }
@@ -339,13 +377,8 @@ function draw(): void {
   drawOverlay();
 }
 
-/* —— 锚点与大圆航线覆盖层 —— */
+/* —— 路线锚点覆盖层 —— */
 const instance = getCurrentInstance();
-
-function unit(lonDeg: number, latDeg: number): [number, number, number] {
-  const a = (latDeg * Math.PI) / 180; const d = ((lonDeg - lon) * Math.PI) / 180; const b = (lat * Math.PI) / 180;
-  return [Math.cos(a) * Math.sin(d), Math.sin(a) * Math.cos(b) - Math.cos(a) * Math.cos(d) * Math.sin(b), Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(d) * Math.cos(b)];
-}
 
 function drawOverlay(): void {
   const { cx, cy, r } = geometry();
@@ -370,50 +403,27 @@ function drawOverlay(): void {
   const drawOrder = kept.filter((p) => p.route.id !== props.selectedId).concat(kept.filter((p) => p.route.id === props.selectedId));
   hits = drawOrder.map(({ route, x, y }) => ({ id: route.id, x, y }));
   // #ifdef H5
-  void nextTick(() => setTimeout(() => {
+  {
     if (disposed) return;
     const host: any = document.getElementById(id);
     const canvasEl: any = host?.querySelector ? host.querySelector('canvas') : host;
     const ctx: any = canvasEl?.getContext?.('2d');
     if (!ctx) return;
+    // uni-canvas 首次挂载可能保留默认 400px 缓冲高度。按容器与像素比同步，保证绘制、投影和触摸共用 CSS 坐标。
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(width * ratio), h = Math.round(height.value * ratio);
+    if (canvasEl.width !== w) canvasEl.width = w;
+    if (canvasEl.height !== h) canvasEl.height = h;
+    ctx.setTransform(w / width, 0, 0, h / height.value, 0, 0);
     ctx.clearRect(0, 0, width, height.value);
-    // 大圆虚线：从选中路线到可见的其他路线（背面点跳过，按段绘制）
-    const selected = props.routes.find((route) => route.id === props.selectedId);
-    if (selected) {
-      const a = unit(selected.center[0], selected.center[1]);
-      let added = 0;
-      for (const item of drawOrder) {
-        if (item.route.id === selected.id || added >= 4) continue;
-        added++;
-        const b = unit(item.route.center[0], item.route.center[1]);
-        const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
-        const omega = Math.acos(dot);
-        if (omega < 0.08) continue;
-        const so = Math.sin(omega);
-        ctx.beginPath();
-        ctx.strokeStyle = 'rgba(255,253,247,0.92)';
-        ctx.lineWidth = 3 * scale;
-        ctx.lineCap = 'round';
-        ctx.setLineDash([3 * scale, 11 * scale]);
-        let pen = false;
-        for (let i = 0; i <= 24; i++) {
-          const t = i / 24;
-          const w1 = Math.sin((1 - t) * omega) / so; const w2 = Math.sin(t * omega) / so;
-          const vx = w1 * a[0] + w2 * b[0]; const vy = w1 * a[1] + w2 * b[1]; const vz = w1 * a[2] + w2 * b[2];
-          if (vz < 0.03) { pen = false; continue; }
-          const sx = cx + vx * r; const sy = cy - vy * r;
-          if (!pen) { ctx.moveTo(sx, sy); pen = true; } else ctx.lineTo(sx, sy);
-        }
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
+    // 档案是局部短线，全球视图只绘制真实锚点，避免将不同路线连成虚构轨迹。
     // 锚点：圆点 + 白色 3–4px 描边 + 墨线外圈；选中项加脉动/静态光环
     const now = Date.now();
     for (const { route, x, y } of drawOrder) {
       const selected = route.id === props.selectedId;
       const color = selected ? '#C6F36B' : route.risk === '高' ? '#E5484D' : '#FF6B3A';
-      const rad = (selected ? 9 : 7.5) * scale;
+      const intro = reduceMotion() ? 1 : Math.min(1, (now - born) / 360);
+      const rad = (selected ? 9 : 7.5) * scale * (route.id === hoverId ? 1.32 : 1) * (.65 + .35 * intro);
       if (selected) {
         const elapsed = now - pulseAt;
         if (pulseAt && elapsed < 1000 && !reduceMotion()) {
@@ -439,7 +449,7 @@ function drawOverlay(): void {
       ctx.lineWidth = 2.2 * scale;
       ctx.strokeStyle = '#FFFDF7'; ctx.stroke();
     }
-  }, 0));
+  }
   // #endif
   // #ifndef H5
   const ctx = uni.createCanvasContext(id, instance?.proxy);
@@ -486,8 +496,23 @@ function resize(): void {
   // #endif
   const w = uni.getWindowInfo();
   width = Math.min(w.windowWidth, 720);
-  height.value = w.windowWidth >= 960 ? Math.min(520, Math.round(w.windowHeight * 0.56)) : w.windowWidth >= 600 ? 280 : 228;
+  height.value = w.windowWidth > 1180 ? 508 : w.windowWidth > 900 ? 440 : 280;
   canvasWidth.value = Math.round(width);
+  // #ifndef H5
+  // 小程序的窗口宽度包含外侧边距，按实际容器尺寸校正投影与触摸坐标。
+  nextTick(() => {
+    if (disposed) return;
+    uni.createSelectorQuery().in(instance?.proxy).select('.globe-shell').boundingClientRect((value) => {
+      const rect = Array.isArray(value) ? value[0] : value;
+      if (disposed || !rect?.width || !rect.height) return;
+      width = rect.width;
+      canvasWidth.value = Math.round(width);
+      height.value = Math.round(rect.height);
+      canvasBounds = { left: rect.left || 0, top: rect.top || 0 };
+      schedule();
+    }).exec();
+  });
+  // #endif
   schedule();
 }
 
@@ -500,16 +525,16 @@ const mouseBindings = [['mousedown', mouseStart], ['mousemove', mouseMove], ['mo
 function idleLoop(_ts: number): void {
   if (disposed) return;
   const now = Date.now();
-  const shouldSpin = visible && !interacting && !inertiaRaf && !reduceMotion() && now - lastInteract > 4000;
+  const shouldSpin = visible && !document.hidden && !flight && !interacting && !inertiaRaf && !reduceMotion() && now - lastInteract > 4000;
   // #ifdef H5
   // #endif
   if (shouldSpin) {
     if (!autoSpinning) { autoSpinning = true; lastAutoDraw = now; }
-    if (now - lastAutoDraw > 90) {
+    if (now - lastAutoDraw > (lowPower ? 100 : 48)) {
       const dt = Math.min(0.2, (now - lastAutoDraw) / 1000);
       lastAutoDraw = now;
-      // 约 0.05 rad/s ≈ 2.86°/s 极慢自转
-      lon = ((lon + (2.86 * dt) + 540) % 360) - 180;
+      // 约 1.6°/s 极慢自转
+      lon = ((lon + (1.6 * dt) + 540) % 360) - 180;
       schedule();
     }
   } else if (autoSpinning) {
@@ -536,13 +561,14 @@ onMounted(async () => {
       observer.observe(nativeCanvas);
     }
   }
+  startPulse();
   idleRaf = frame(idleLoop);
   // #endif
 });
 
 onUnmounted(() => {
   disposed = true;
-  if (wheelTimer) clearTimeout(wheelTimer);
+  interrupt();
   if (inertiaRaf) cancelFrame(inertiaRaf);
   if (pulseRaf) cancelFrame(pulseRaf);
   if (idleRaf) cancelFrame(idleRaf);
@@ -561,11 +587,7 @@ onUnmounted(() => {
 watch(() => props.routes, schedule, { deep: false });
 watch(() => props.selectedId, () => {
   const route = props.routes.find((item) => item.id === props.selectedId);
-  if (route) { lon = route.center[0]; lat = route.center[1]; }
-  pulseAt = Date.now();
-  markInteract();
-  startPulse();
-  schedule();
+  if (route) glide(route.center[0], route.center[1], Math.max(1.04, Math.min(zoom, 1.45)), true);
 });
 </script>
 
@@ -573,10 +595,10 @@ watch(() => props.selectedId, () => {
 .globe-shell { position: relative; width: 100%; height: 100%; overflow: visible; background: transparent; border-radius: 0; }
 .earth-photo {
   position: absolute; z-index: 1; transform-origin: top left; pointer-events: none;
-  box-sizing: border-box; border: 4px solid #14261C; border-radius: 50%;
+  box-sizing: border-box; border: 3px solid #14261C; border-radius: 50%;
   background: transparent; overflow: hidden;
   box-shadow: 0 6px 0 rgba(20, 38, 28, .16);
-  transition: left 90ms linear, top 90ms linear, transform 90ms linear;
+  will-change: transform;
 }
 .earth-photo :deep(canvas), .earth-photo .earth-photo-native { width: 100%; height: 100%; display: block; }
 .globe-canvas { position: relative; z-index: 2; display: block; width: 100%; height: 100%; touch-action: none; outline: none; cursor: grab; }
@@ -599,7 +621,7 @@ watch(() => props.selectedId, () => {
 @media (max-width: 900px) {
   .globe-tools { right: 10px; bottom: 10px; flex-direction: row; gap: 6px; }
   .globe-zoom { width: 40px; height: 40px; }
-  .globe-hint { bottom: 8px; left: 10px; transform: none; font-size: 9px; padding: 3px 8px; max-width: calc(100% - 150px); overflow: hidden; text-overflow: ellipsis; }
+  .globe-hint { bottom: 14px; left: 8px; transform: none; font-size: 9px; padding: 3px 8px; max-width: calc(100% - 160px); overflow: hidden; text-overflow: ellipsis; }
   .globe-credit { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -12,7 +12,7 @@
     </view>
     <view class="metric-tile-value-row">
       <text v-if="alert" class="metric-tile-alert" aria-hidden="true">▲</text>
-      <text class="metric-tile-value" :class="[`tone-${effTone}`, { lg: size === 'lg' }]">{{ value }}</text>
+      <text class="metric-tile-value" :class="[`tone-${effTone}`, { lg: size === 'lg' }]"><text v-if="alert">{{ value }}</text><AnimatedNumber v-else :value="value" /></text>
       <text v-if="unit" class="metric-tile-unit">{{ unit }}</text>
     </view>
     <slot />
@@ -20,6 +20,7 @@
 </template>
 
 <script setup lang="ts">
+import AnimatedNumber from './AnimatedNumber.vue';
 import { computed } from 'vue';
 // @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
 import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';

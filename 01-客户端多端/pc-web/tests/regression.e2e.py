@@ -80,7 +80,7 @@ def main():
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.goto(BASE + "/", wait_until="networkidle")
         page.wait_for_timeout(400)
-        page.locator(".app-btn-wrap", has_text="用此路线生成方案").first.click()
+        page.locator(".app-btn-wrap", has_text="带入规划").first.click()
         page.wait_for_timeout(700)
         check("首页→规划", "#/pages/plan/plan?" in page.url and "routeName=" in page.url, page.url)
         check("规划 URL 查询参数未被二次编码", "%25" not in page.url, page.url)
@@ -88,6 +88,44 @@ def main():
         check("规划预填路线名正确（无乱码）", "嵩山" in prefill and "%E5" not in prefill, prefill)
         page.go_back(); page.wait_for_timeout(600)
         check("规划后退回首页", page.url.endswith("/#/") or "#/pages/index/index" in page.url, page.url)
+        page.close()
+
+        # 断点切换和底部导航应同时适配，详情操作不能被其他元素截获。
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.goto(BASE + "/", wait_until="networkidle")
+        page.set_viewport_size({"width": 320, "height": 720})
+        page.wait_for_selector(".ap-m-rec")
+        check("首页切换手机布局", page.locator(".ap-hero").count() == 0)
+        check("七个入口全部可见", page.evaluate("""() => {
+            const items = [...document.querySelectorAll('.nav-item')];
+            return items.length === 7 && items.every(e => {
+                const r = e.getBoundingClientRect();
+                return r.left >= 0 && r.right <= innerWidth && e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+            });
+        }"""))
+        page.locator(".ap-m-rec").click()
+        page.wait_for_selector(".sticky-cta")
+        check("手机详情按钮可点击", page.evaluate("""() => {
+            const items = [...document.querySelectorAll('.sticky-cta .app-btn-wrap')];
+            return items.length === 2 && items.every(e => {
+                const r = e.getBoundingClientRect();
+                return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+            });
+        }"""))
+        page.close()
+
+        # 首页提交只触发一次规划，刷新不会再次提交。
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        requests = []
+        page.on("request", lambda req: requests.append(req.post_data_json.get("hours")) if req.url.endswith("/api/plan") else None)
+        page.goto(BASE + "/", wait_until="networkidle")
+        page.locator(".ap-ask-input input").fill("周末徒步半天，新手，预算500")
+        page.locator(".ap-go").click()
+        page.wait_for_selector(".result-flow")
+        check("周末半天按 4 小时规划", requests == [4], str(requests))
+        page.reload(wait_until="networkidle")
+        check("首页生成一次且刷新不重发", len(requests) == 1, str(requests))
+        check("手机仅显示一个生成按钮", page.locator(".app-btn-wrap:visible", has_text="生成方案").count() == 1)
         page.close()
 
         # 2) 未知路由兜底：query、尾斜杠、旧链接；真实详情 404 空态不被破坏
@@ -108,7 +146,7 @@ def main():
         page.wait_for_timeout(500)
         check("NotFound 进入路线库可用", "#/pages/routes/routes" in page.url, page.url)
         page.goto(BASE + "/#/pages/route/detail?id=__missing__", wait_until="networkidle")
-        page.wait_for_timeout(700)
+        page.locator(".app-empty").wait_for(state="visible")
         body = page.inner_text("body")
         check("路线详情无效 id 仍显示详情空态", "路线不存在或已下线" in body and "页面不存在" not in body)
         page.close()
@@ -153,6 +191,8 @@ def main():
             pg = ctx.new_page()
             pg.goto(BASE + "/#/pages/routes/routes", wait_until="networkidle")
             pg.wait_for_timeout(600)
+            pg.get_by_text("展开筛选", exact=True).click()
+            pg.wait_for_selector(".filter-row .app-chip")
             chips = pg.evaluate("""() => [...document.querySelectorAll('.filter-row .app-chip')].map(e => {
                 const r = e.getBoundingClientRect();
                 const cs = getComputedStyle(e);
@@ -183,6 +223,42 @@ def main():
         }""")
         check("390px 账号页 active 导航自动进入可视区且 aria-current=page", bool(nav and nav["visible"] and nav["current"] == "page"), str(nav))
         ctx.close()
+        # 从绘制结果反查实际点击位置，避免只验证数学投影却漏掉画布缩放偏差。
+        for width in (390, 1440):
+            mobile = width == 390
+            ctx = browser.new_context(viewport={"width": width, "height": 900},
+                                      has_touch=mobile, reduced_motion="reduce")
+            pg = ctx.new_page()
+            pg.goto(BASE + "/", wait_until="networkidle")
+            pg.wait_for_timeout(500)
+            name = pg.locator(".hud-name,.ap-m-rec-title")
+            previous = name.inner_text()
+            point = pg.evaluate("""() => {
+                const c = document.querySelector('.globe-canvas canvas'), r = c.getBoundingClientRect();
+                const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                for (let i = 0; i < pixels.length; i += 4) {
+                    if (pixels[i] === 255 && pixels[i+1] === 107 && pixels[i+2] === 58 && pixels[i+3] > 240)
+                        return [r.x + i/4 % c.width * r.width / c.width,
+                                r.y + Math.floor(i/4 / c.width) * r.height / c.height + 3];
+                }
+            }""")
+            if point:
+                (pg.touchscreen.tap if mobile else pg.mouse.click)(*point)
+                pg.wait_for_timeout(350)
+            check(f"{width}px 地球锚点切换路线", bool(point and previous != name.inner_text()))
+            pg.goto(BASE + "/#/pages/route/detail?id=songshan-sanhuangzhai", wait_until="networkidle")
+            plot = pg.locator(".elevation")
+            plot.evaluate("el => el.scrollIntoView({block:'center'})")
+            pg.wait_for_timeout(400)
+            rect = plot.bounding_box()
+            (pg.touchscreen.tap if mobile else pg.mouse.move)(rect["x"] + 25, rect["y"] + 75)
+            pg.wait_for_timeout(200)
+            check(f"{width}px 海拔图可选起点", plot.inner_text().strip().startswith("0 km"))
+            plot.focus()
+            pg.keyboard.press("ArrowRight")
+            pg.wait_for_timeout(150)
+            check(f"{width}px 方向键切换海拔节点", plot.inner_text().strip().startswith("3 km"))
+            ctx.close()
         browser.close()
 
     if failures:

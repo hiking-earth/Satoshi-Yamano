@@ -140,3 +140,15 @@ export function navigateBackSafe(fallbackUrl = '/pages/index/index'): void {
   });
   // #endif
 }
+
+// 一次性传递首页明确提交的需求，不把用户输入写进链接，刷新或返回时不重复请求。
+let pendingQuery = '';
+export function startPlanning(text: string): void {
+  pendingQuery = text.trim();
+  navigateSafe('/pages/plan/plan');
+}
+export function takePlanningQuery(): string {
+  const text = pendingQuery;
+  pendingQuery = '';
+  return text;
+}

@@ -5,31 +5,33 @@
   删除二次确认（取消 0 DELETE），失败内联提示。 -->
 <template>
   <PageShell active="gear" :version="version">
-    <PageHeader icon="gear" eyebrow="GEAR LEDGER" title="装备账本" desc="记录购入价格、使用次数、累计里程与洗涤次数，自动计算次均成本与每公里成本，并按阈值提示检查或更换；清单与健康提示为通用参考，不替代专业要求。">
+    <PageHeader icon="gear" eyebrow="GEAR LEDGER" title="装备账本" desc="记录使用成本与维护进度，检查和更换提示仅供参考。">
       <template #actions>
         <AppButton variant="primary" size="md" icon="plus" @click="openCreate">登记装备</AppButton>
       </template>
     </PageHeader>
 
-    <view class="summary-bar">
+    <view v-if="loadedOnce" class="summary-bar">
       <AppCard padding="sm" class="summary-card"><MetricTile icon="list" label="已登记装备" :value="summary.count" unit="件" /></AppCard>
       <AppCard padding="sm" class="summary-card"><MetricTile icon="wallet" label="累计投入" :value="'¥' + summary.totalCost" /></AppCard>
       <AppCard padding="sm" class="summary-card"><MetricTile icon="notification" label="需要关注 / 更换" :value="summary.attention" unit="件" :tone="summary.attention > 0 ? 'warn' : 'accent'" :alert="summary.attention > 0" /></AppCard>
     </view>
-    <text class="summary-note">关注/更换阈值：鞋靴 450/650km · 鞋垫 70/100 次 · 匹配袜 30/45 洗 · 其他 200 次；次均成本=购入价/使用次数，每公里成本=购入价/累计里程。</text>
+    <text v-if="items.length" class="summary-note">关注/更换阈值：鞋靴 450/650km · 鞋垫 70/100 次 · 匹配袜 30/45 洗 · 其他 200 次；次均成本=购入价/使用次数，每公里成本=购入价/累计里程。</text>
 
-    <view class="filter-row">
+    <view v-if="items.length" class="filter-row">
+      <AppChip :label="listMode ? '卡片视图' : '列表视图'" @change="listMode=!listMode" />
       <AppChip label="全部" :selected="categoryFilter === ''" @change="categoryFilter = ''" />
       <AppChip v-for="c in categories" :key="c" :label="c" :selected="categoryFilter === c" @change="categoryFilter = c" />
     </view>
 
     <AppSkeleton v-if="loading" variant="card" :loading="true" />
     <AppError v-else-if="error && !items.length" :message="error" title="装备账本加载失败" @retry="load" />
-    <AppEmpty v-else-if="!filteredItems.length" :title="categoryFilter ? '该分类暂无装备' : '还没有装备记录'" :desc="categoryFilter ? '切换分类或登记一件新装备。' : '登记鞋靴、鞋垫或匹配袜后，这里会显示成本与健康更换提示。'" :cta-text="categoryFilter ? '' : '登记第一件装备'" @cta="openCreate" />
+    <AppEmpty v-else-if="!filteredItems.length" pack :title="categoryFilter ? '该分类暂无装备' : '还没有装备记录'" :desc="categoryFilter ? '切换分类或登记一件新装备。' : '登记鞋靴、鞋垫或匹配袜后，这里会显示成本与健康更换提示。'" :cta-text="categoryFilter ? '' : '登记第一件装备'" @cta="openCreate" />
 
-    <view v-else class="gear-grid">
+    <view v-else class="gear-grid" :class="{ rows:listMode }">
       <AppCard v-for="item in filteredItems" :key="item.id" class="gear-card" :class="{ attention: item.health.level !== '良好' }" padding="sm">
         <view class="gear-head">
+          <view class="gear-icon"><UniIcons :type="icons[item.category] || 'gear'" size="22" color="#23412A" /></view>
           <view class="gear-title-wrap">
             <text class="gear-name">{{ item.name }}</text>
             <text class="gear-sub">{{ [item.brand, item.size ? '尺码 ' + item.size : '', item.purchaseDate ? '购入 ' + item.purchaseDate : ''].filter(Boolean).join(' · ') || '未填写品牌与尺码' }}</text>
@@ -134,6 +136,8 @@
 </template>
 
 <script setup lang="ts">
+// @ts-ignore 由 uni-app 编译器解析图标
+import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
@@ -158,6 +162,8 @@ const items = ref<GearRecord[]>([]);
 const summary = reactive({ count: 0, totalCost: 0, attention: 0 });
 const categories = ref<string[]>(['鞋靴', '鞋垫', '匹配袜', '背负', '服装', '照明', '导航', '急救', '露营', '其他']);
 const categoryFilter = ref('');
+const listMode = ref(false);
+const icons:Record<string,string> = { '鞋靴':'navigate','鞋垫':'heart','匹配袜':'loop','背负':'wallet','服装':'person','照明':'light','导航':'map','急救':'plus','露营':'home' };
 const loading = ref(true);
 const error = ref('');
 const loadedOnce = ref(false);
@@ -377,4 +383,13 @@ onShow(() => {
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .span-2 { grid-column: span 1; }
 }
+.gear-grid.rows { grid-template-columns:1fr; }
+.gear-title-wrap { flex:1; }
+.gear-icon { width:40px; height:40px; display:grid; place-items:center; background:#E4F5CE; border-radius:14px; flex:none; }
+.gear-card.attention .gear-icon { background:#FFEDC2; }
+.summary-bar { margin-bottom:16px; }
+.summary-bar .summary-card { padding:12px !important; box-shadow:none !important; }
+.summary-note { font-size:12px; }
+@media(min-width:960px){.rows :deep(.gear-card) { display:grid; grid-template-columns:2fr 1fr 2fr; gap:16px; align-items:center; }}
+@media(max-width:560px){.summary-bar { grid-template-columns:repeat(2,minmax(0,1fr)); } .summary-card:nth-child(2) { grid-row:1; grid-column:span 2; }}
 </style>

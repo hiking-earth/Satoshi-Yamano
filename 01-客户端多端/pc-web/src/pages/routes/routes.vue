@@ -4,29 +4,36 @@
   筛选无结果等高线空态 + 清除筛选、加载失败中文错误 + 重试；整卡点击进入路线详情。 -->
 <template>
   <PageShell active="routes" :version="version">
-    <PageHeader icon="map-pin" eyebrow="TRAIL LIBRARY" title="路线库 · 七类户外运动示例档案" desc="每条路线包含难度、风险等级、补给与撤离线、来源与不确定项。示例数据仅用于产品演示，真实出行前请以属地管理方与气象部门公告为准。" />
+    <PageHeader icon="map-pin" eyebrow="TRAIL LIBRARY" title="路线库" desc="示例路线仅供探索。出发前请核对当地开放、预约和天气公告。" />
 
-    <view class="filter-bar">
-      <scroll-view v-for="group in filterGroups" :key="group.key" class="filter-scroll" scroll-x :show-scrollbar="false">
-        <view class="filter-row">
+    <view class="filter-tools">
+      <text aria-live="polite">{{ filtered.length }} / {{ routes.length }} 条路线</text>
+      <view class="filter-actions">
+        <view v-if="hasFilters" role="button" tabindex="0" @click="clearFilters">清除筛选</view>
+        <view role="button" tabindex="0" @click="filtersOpen=!filtersOpen" :aria-expanded="filtersOpen">{{ filtersOpen ? '收起筛选' : '展开筛选' }}</view>
+      </view>
+    </view>
+    <view v-show="filtersOpen" class="filter-bar">
+      <view v-for="group in filterGroups" :key="group.key" class="filter-row">
           <text class="filter-label">{{ group.label }}</text>
           <FilterChip v-for="opt in group.options" :key="opt.value" :label="opt.label" :selected="filter[group.key] === opt.value" @change="setFilter(group.key, opt.value)" />
-        </view>
-      </scroll-view>
+      </view>
     </view>
 
     <AppSkeleton v-if="loading" variant="card" :loading="true" />
     <AppError v-else-if="error" :message="error" title="路线库加载失败" @retry="load" />
     <AppEmpty v-else-if="!filtered.length" title="该筛选暂无路线" desc="当前筛选条件下没有匹配路线，可清除筛选查看全部 11 条示例档案。" cta-text="清除筛选" @cta="clearFilters" />
-    <view v-else class="route-grid">
+    <view v-else class="route-grid" :key="listKey">
       <AppCard v-for="route in filtered" :key="route.id" hoverable clickable class="route-card" @click="openDetail(route.id)">
-        <view class="ap-cover" aria-hidden="true">
+        <view class="ap-cover" :class="{ snowy:route.type==='滑雪'||route.ascentM>1000, lake:route.type==='水上', rolling:route.type==='骑行'||route.type==='自驾' }" aria-hidden="true">
           <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
             <rect width="320" height="120" fill="#BFE9F7" />
-            <circle cx="262" cy="26" r="17" fill="#FFD43B" stroke="#14261C" stroke-width="3" />
+            <circle :cx="route.center.lon > 110 ? 262 : 62" cy="26" r="17" fill="#FFD43B" stroke="#14261C" stroke-width="3" />
             <path d="M60 34c6-8 20-8 24 0 8-2 14 4 14 9H52c0-6 6-10 12-9Z" fill="#FFFDF7" stroke="#14261C" stroke-width="2.5" />
-            <path d="M0 98 66 40l30 30 38-42 54 54 32-24v62H0Z" fill="#6FD084" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
-            <path d="M0 112 60 82l46 18 52-14 62 20 100-12v26H0Z" fill="#2F9E57" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
+            <path v-if="route.type==='水上'" d="M0 80 Q40 34 130 66 T320 60 V120 H0Z" fill="#55A886" stroke="#14261C" stroke-width="3" />
+            <path v-else-if="route.type==='骑行'||route.type==='自驾'" d="M0 78 Q120 20 210 75 T320 55 V120 H0Z" fill="#DBE89E" stroke="#14261C" stroke-width="3" />
+            <path v-else d="M0 98 66 40l30 30 38-42 54 54 32-24v62H0Z" :fill="route.type==='滑雪'||route.ascentM>1000 ? '#FDFDF9' : '#6FD084'" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
+            <path d="M0 112 60 82l46 18 52-14 62 20 100-12v26H0Z" :fill="route.type==='水上' ? '#55BEDB' : route.type==='滑雪' ? '#B0D2EA' : '#2F9E57'" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
             <path d="M28 116c30-20 58-8 84-26s52-12 92-6 56 4 88-6" fill="none" stroke="#FFFDF7" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" />
             <path d="M214 70V40" stroke="#14261C" stroke-width="3" stroke-linecap="round" /><path d="M214 40l20 7-20 8Z" fill="#FF6B3A" stroke="#14261C" stroke-width="2.5" />
           </svg>
@@ -73,6 +80,7 @@ import type { Route } from '@/types';
 
 const version = ref('v0.0.3');
 const routes = ref<Route[]>([]);
+const filtersOpen = ref(uni.getWindowInfo().windowWidth > 560);
 const loading = ref(true);
 const error = ref('');
 const loadedOnce = ref(false);
@@ -108,6 +116,8 @@ const filtered = computed(() => routes.value.filter((route) => (
   && (!filter.difficulty || route.difficulty === filter.difficulty)
 )));
 
+const hasFilters = computed(() => Object.values(filter).some(Boolean));
+const listKey = computed(() => filtered.value.map(r=>r.id).join(','));
 function setFilter(key: FilterKey, value: string): void {
   filter[key] = value;
 }
@@ -146,9 +156,8 @@ onShow(() => {
 </script>
 
 <style scoped>
-.filter-bar { position: sticky; top: 0; z-index: 6; min-width: 0; margin: 0 calc(-1 * var(--he-page-gutter)) 16px; padding: 8px var(--he-page-gutter); background: rgba(5, 12, 18, 0.92); border-bottom: 1px solid rgba(255, 255, 255, 0.06); backdrop-filter: var(--he-glass-filter); display: flex; flex-direction: column; gap: 6px; }
-.filter-scroll { width: 100%; white-space: nowrap; }
-.filter-row { display: inline-flex; width: max-content; min-width: 100%; align-items: center; gap: 6px; padding-right: 12px; }
+.filter-bar { position: relative; z-index: 6; min-width: 0; margin: 0 calc(-1 * var(--he-page-gutter)) 16px; padding: 8px var(--he-page-gutter); background: rgba(5, 12, 18, 0.92); border-bottom: 1px solid rgba(255, 255, 255, 0.06); backdrop-filter: var(--he-glass-filter); display: flex; flex-direction: column; gap: 6px; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .filter-row :deep(.app-chip) { flex: 0 0 auto; min-width: max-content; white-space: nowrap; }
 .filter-label { flex: 0 0 auto; font-size: var(--he-fs-11); color: var(--he-color-muted); min-width: 28px; white-space: nowrap; }
 .route-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
@@ -170,4 +179,17 @@ onShow(() => {
   .route-grid { grid-template-columns: minmax(0, 1fr); }
   .filter-bar { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; }
 }
+.filter-tools,.filter-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.filter-tools { font-size:14px; margin:0 0 12px; font-weight:650; }
+.filter-actions { color:#22633C; cursor:pointer; font-size:13px; }
+.filter-actions > view { padding:10px 0; }
+.route-grid { animation:trail-in .26s var(--pop-enter); }
+.route-card .ap-cover { height:clamp(108px,10vw,164px); border:0; border-radius:14px; }
+.route-card .ap-cover.snowy { background:#D8E8FF; }
+.route-card .ap-cover.rolling { background:#FFF1C4; }
+.route-card .ap-cover svg { transition:transform .4s var(--pop-enter); }
+@media(hover:hover){.route-card:hover .ap-cover svg { transform:scale(1.04); }}
+.route-card .route-name { font-size:18px; line-height:1.4; }
+.route-card .route-source { font-size:12px; margin-top:auto; padding-top:12px; }
+.filter-row { gap:8px; }
 </style>

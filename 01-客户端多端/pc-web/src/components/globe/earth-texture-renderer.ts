@@ -47,9 +47,11 @@ export function renderEarth(size: number, longitude: number, latitude: number) {
         b = b + (255 - b) * a;
       }
       const o = (y * size + x) * 4;
-      data[o] = r;
-      data[o + 1] = g;
-      data[o + 2] = b;
+      // 球面法线与左上光源的简化漫反射，边缘降低亮度并保留海洋色。
+      const light = .76 + .23 * nz + .075 * (ny - nx);
+      data[o] = r * light;
+      data[o + 1] = g * light;
+      data[o + 2] = b * light + 9 * (1 - nz);
       // 1px 边缘抗锯齿：半径用像素距离
       data[o + 3] = Math.min(255, Math.max(0, (1 - Math.sqrt(d)) * half * 255));
     }

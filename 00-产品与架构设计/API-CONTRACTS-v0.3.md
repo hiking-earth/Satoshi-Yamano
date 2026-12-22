@@ -44,8 +44,10 @@
 | GET | `/api/routes` | 路线列表摘要（省略 `elevationProfile`/`track`） |
 | GET | `/api/routes/{id}` | 路线详情（含海拔剖面、轨迹点、来源与不确定项） |
 | POST | `/api/brief/parse` | `{text}` → `{brief, hints, followUps}` 自然语言规则解析 |
-| POST | `/api/plan` | 规划请求 → 三套方案（含 `gear/checklist/emergencyCard`）、`weather`、`ai`、`boundaries`、`version` |
+| POST | `/api/plan` | 规划请求 → 按匹配结果返回 0–3 套方案（含 `gear/checklist/emergencyCard`）、`weather`、`ai`、`boundaries`、`version` |
 | GET | `/api/weather?lat=&lon=&date=` | Open-Meteo 7 天窗口；失败返回 `available:false, reason, uncertainty` |
+
+首页直接提交时，客户端依次使用 `POST /api/brief/parse` 和 `POST /api/plan`。路线档案仅供选线，客户端不自行计算评分或判断是否适宜出发。已有接口字段保持不变。
 
 `POST /api/plan` 请求字段（均可选）：`query, activity, hours, fitness, date, party, budget, riskTolerance, ownedGear[], emergencyContact`。
 评分：体能 25 + 时间 25 + 季节 15 + 风险 20 + 补给/下撤/信号 15 = 100；角色 `steady 稳妥方案 / challenge 挑战方案 / bailout 保底撤退方案`；`preliminary=true` 表示条件不全并返回 `followUps`。
@@ -115,3 +117,7 @@
 - `trace`：`[{tool,args,summary}]`，记录意图路由与工具执行（`parse_brief/search_routes/build_plan/fetch_weather/gear_advice/build_checklist/insole_simulate/gear_ledger/llm_summarize`）；`llm_summarize` 标注 sdk/模型或回退原因。
 - LLM 仅摘要规则工具结果，不改变结论；超时/失败自动回退 `rule-agent`。
 - `/api/plan` 响应 `ai`：`{mode, enabled, model?, summary?, note}`，携带登录态时同样优先使用自定义模型。
+
+## 2026-12-22 可视化字段说明
+
+无新增接口。路线详情读取 track 的 lat、lon 与 elevationProfile 的 km、elev。各自不足两个有效节点时独立降级。足垫读取 metrics.pressureByZone 的 zone、label、leftAvg 与 rightAvg，单位 kPa。分区图只用于本次模拟会话比较。

@@ -77,19 +77,20 @@ def parse_brief_text(text: str) -> dict[str, Any]:
             draft["activity"] = value
             hints.append(f"运动类型识别为「{value}」")
             break
-    if re.search(r"半天|半日", raw):
-        draft["hours"] = 4
-        hints.append("时长识别为半天（约 4 小时）")
-    if re.search(r"一日|一天|单日|当日", raw):
-        draft["hours"] = 8
-        hints.append("时长识别为一日（约 8 小时）")
-    if re.search(r"周末|两天|2\s*天|两日", raw):
-        draft["hours"] = 16
-        hints.append("时长识别为周末两日（约 16 小时）")
+    # 用户明确的小时数或天数优先，“周末”只在没有具体时长时作为默认值。
     hours_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:个)?小时", raw)
     if hours_match:
         draft["hours"] = min(72.0, float(hours_match.group(1)))
         hints.append(f"时长识别为 {draft['hours']:g} 小时")
+    elif re.search(r"半天|半日", raw):
+        draft["hours"] = 4
+        hints.append("时长识别为半天（约 4 小时）")
+    elif re.search(r"一日|一天|单日|当日", raw):
+        draft["hours"] = 8
+        hints.append("时长识别为一日（约 8 小时）")
+    elif re.search(r"周末|两天|2\s*天|两日", raw):
+        draft["hours"] = 16
+        hints.append("时长识别为周末两日（约 16 小时）")
     if re.search(r"新手|小白|第一次|零基础|没经验", raw):
         draft["fitness"] = "新手"
         hints.append("体能自评识别为「新手」")

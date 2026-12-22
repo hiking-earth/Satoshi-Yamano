@@ -5,19 +5,19 @@
   0 网络请求；复制应急卡 500ms 去重；保存行程单飞并置「已保存 · 查看行程」；Agent 对话结果需确认后应用。 -->
 <template>
   <PageShell active="plan" :version="version">
-    <PageHeader icon="compose" eyebrow="PLAN / 行前决策" title="问清楚这次出行，再给出可解释方案" desc="先用一句话或条件描述出行；系统按条件匹配可解释方案（通常 1–3 套，取决于路线库匹配结果），并给出装备缺口、出发检查单与应急卡，所有结论附依据、来源与不确定项。">
+    <PageHeader icon="compose" eyebrow="PLAN / 行前决策" title="路线规划" desc="说说想去哪、走多久、和谁一起。匹配后可查看路线、装备和出发检查单。">
       <template #actions>
         <AppButton v-if="planResult.plan" variant="ghost" size="md" icon="down" @click="scrollToResults">查看结果</AppButton>
       </template>
     </PageHeader>
 
-    <view class="plan-layout">
+    <view class="plan-layout" :class="{ drafting: !planResult.plan && !loading && !generateError }">
       <!-- 左栏：需求卡 + Agent 卡 -->
       <view class="plan-left">
         <AppCard>
-          <SectionTitle icon="compose" title="第一步 · 问清楚这次出行" />
+          <SectionTitle icon="compose" title="出行条件" />
           <view class="field">
-            <text class="field-label">用一句话描述（自动识别条件，仍可修改）</text>
+            <text class="field-label">你的出行想法</text>
             <textarea
               v-model="form.query"
               class="he-textarea"
@@ -50,6 +50,7 @@
             </view>
           </view>
 
+          <view class="plan-conditions">
           <view class="field">
             <text class="field-label">可支配时长{{ manualMark('hours') }}</text>
             <view class="chip-row">
@@ -83,8 +84,9 @@
             <input v-model="budgetText" class="he-input" type="digit" aria-label="装备预算（元）" placeholder="用于评估装备缺口预算" />
           </view>
 
+          </view>
           <view class="more-toggle" role="button" tabindex="0" :aria-expanded="moreOpen ? 'true' : 'false'" @click="moreOpen = !moreOpen">
-            <text class="small">{{ moreOpen ? '收起更多条件' : '展开更多（日期 / 已有装备 / 紧急联系人）' }}</text>
+            <text class="small">{{ moreOpen ? '收起更多条件' : '日期、已有装备与紧急联系人' }}</text>
           </view>
           <view v-if="moreOpen" class="more-fields">
             <view class="field">
@@ -108,8 +110,8 @@
           </view>
 
           <view v-if="formError" class="field-error">{{ formError }}</view>
-          <view class="form-actions">
-            <AppButton variant="primary" size="lg" block icon="paperplane" :loading="loading" loading-text="正在匹配路线与装备…" @click="generate">生成可解释方案</AppButton>
+          <view class="form-actions" :class="{ initial: !planResult.plan || !selectedOption }">
+            <AppButton variant="primary" size="lg" block icon="paperplane" :loading="loading" loading-text="正在生成方案…" @click="generate">生成方案</AppButton>
             <AppButton variant="ghost" size="sm" icon="loop" :disabled="loading" @click="resetAll">重置条件</AppButton>
           </view>
         </AppCard>
@@ -120,12 +122,11 @@
       </view>
 
       <!-- 右栏：结果区 -->
-      <view class="plan-right">
+      <view v-if="planResult.plan || loading || generateError" class="plan-right">
         <view id="plan-results">
-          <AppSkeleton v-if="loading && !planResult.plan" variant="detail" :loading="true" />
+          <view v-if="loading && !planResult.plan" role="status"><text>正在生成路线方案…</text><view class="pending-line" /><AppSkeleton variant="detail" :loading="true" /></view>
           <AppError v-else-if="generateError" :message="generateError" title="生成方案失败" @retry="generate" />
-          <AppEmpty v-else-if="!planResult.plan" title="还没有生成方案" desc="在左侧填写一句需求或点击快捷条件，然后生成可解释方案。" />
-          <view v-else class="result-flow">
+          <view v-else-if="planResult.plan" class="result-flow">
             <view v-if="planResult.stale" class="stale-bar">
               <AppNotice tone="warn" text="条件已修改，重新生成以更新方案。下方结果仍基于旧条件，仅供参考。" />
             </view>
@@ -180,7 +181,7 @@
                   <view class="option-top">
                     <AppTag :tone="roleTone(item.roleKey)" :label="item.role" />
                     <view class="option-score-box">
-                      <text class="option-score" :class="'tone-' + roleTone(item.roleKey)">{{ item.score }}</text>
+                      <text class="option-score" :class="'tone-' + roleTone(item.roleKey)"><AnimatedNumber :value="item.score" /></text>
                       <text class="tiny muted">匹配分 / 100</text>
                     </view>
                   </view>
@@ -208,7 +209,7 @@
               </view>
             </view>
 
-            <AppCard v-if="selectedOption" class="detail-card">
+            <AppCard v-if="selectedOption" class="detail-card" :key="selectedOption.route.id">
               <view class="detail-head">
                 <SectionTitle icon="map" :title="'方案详情：' + selectedOption.route.name" />
                 <AppTag :tone="roleTone(selectedOption.roleKey)" :label="selectedOption.role + ' · ' + selectedOption.score + ' 分'" />
@@ -325,6 +326,9 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import AnimatedNumber from '@/components/ui/AnimatedNumber.vue';
+import { motionOff } from '@/services/motion';
+import { takePlanningQuery } from '@/services/nav';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
@@ -575,7 +579,7 @@ function applyPlan(result: PlanResponse): void {
 function scrollToResults(): void {
   // #ifdef H5
   try {
-    document.getElementById('plan-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('plan-results')?.scrollIntoView({ behavior: motionOff() ? 'auto' : 'smooth', block: 'start' });
     return;
   } catch { /* 降级 pageScrollTo */ }
   // #endif
@@ -787,12 +791,28 @@ function readHashQuery(): Record<string, string> {
 }
 // #endif
 
+// 只有主动提交才生成。解析期间若用户修改条件或手动生成，放弃自动提交。
+async function submitHomeQuery(text: string) {
+  resetAll();
+  form.query = text;
+  await nextTick();
+  if (parseTimer) clearTimeout(parseTimer);
+  const request = parseQueryNow();
+  const seq = parseSeq;
+  await request;
+  if (seq === parseSeq && form.query === text && !draft.manualFields.length && !planResult.plan && !generateError.value) {
+    await generate();
+  }
+}
+
 onLoad(async (query) => {
+  const submitted = takePlanningQuery();
+  if (submitted) void submitHomeQuery(submitted);
+  else applyRoutePrefill(query);
   try {
     const meta = await getMeta();
     version.value = meta.version;
   } catch { /* 保留默认版本 */ }
-  applyRoutePrefill(query);
   if (!planResult.savedTripIds) planResult.savedTripIds = [];
 });
 
@@ -804,6 +824,7 @@ onShow(() => {
 // #endif
 
 onUnmounted(() => {
+  parseSeq++;
   if (parseTimer) clearTimeout(parseTimer);
 });
 </script>
@@ -890,6 +911,14 @@ onUnmounted(() => {
 .weather-temp, .weather-rain, .weather-wind { font-family: var(--he-font-mono); color: var(--he-color-body-soft); }
 .boundary-line { display: block; font-size: var(--he-fs-12); line-height: 1.6; color: var(--he-color-muted); }
 .plan-mobile-bar { display: none; }
+.plan-layout.drafting { display: block; }
+.drafting .plan-left { position: static; }
+@media (min-width: 960px) {
+  .drafting .plan-left { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+}
+@media (max-width: 959px) {
+  .form-actions.initial :deep(.vb-primary) { display: none !important; }
+}
 
 @media (max-width: 1199px) and (min-width: 960px) {
   .plan-layout { grid-template-columns: 340px minmax(0, 1fr); gap: 16px; }
@@ -902,4 +931,16 @@ onUnmounted(() => {
   .plan-mobile-bar { display: flex; align-items: center; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: rgba(5, 12, 18, 0.94); border-top: 1px solid var(--he-color-border); backdrop-filter: blur(16px); }
   #plan-results { padding-bottom: 78px; }
 }
+.pending-line { height:4px; border-radius:4px; overflow:hidden; margin:12px 0; background:#DEDFCF; }
+.pending-line::before { content:""; display:block; background:#27764C; width:35%; height:100%; animation:trail-pending 1.2s ease-in-out infinite; }
+@media(min-width:640px) {
+  .drafting .plan-conditions { display:grid; grid-template-columns:1fr 1fr; gap:4px 20px; }
+  .drafting .plan-conditions .field { min-width:0; margin:8px 0; }
+}
+.drafting .plan-left > :deep(.app-card:last-child) { border-top:4px solid #77AA4A !important; }
+.option-card.selected { outline:2px solid #287746; outline-offset:2px; }
+.detail-card { animation:trail-in .28s var(--pop-enter); }
+#plan-results { scroll-margin-top:16px; }
+.more-toggle { color:#155C3C; }
+.followup-row { flex-wrap:wrap; }
 </style>

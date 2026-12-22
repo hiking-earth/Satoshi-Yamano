@@ -4,6 +4,12 @@
 > 前端改为 uni-app 多端（以 3D 地球为核心，沿用徒步地球视觉与技术实现），后端改为 FastAPI + Agent，
 > Cloudflare / CloudBase 不再使用，账号与邮箱验证码一并迁移到阿里云香港服务器。
 
+## 界面渲染与数据边界（2026-12-22）
+
+ExploreGlobe 共享地球投影与点选算法。H5 将画布缓冲尺寸与容器对齐，像素比上限为 2。低配设备和交互过程降低纹理采样，静止后恢复清晰度。小程序用 uni Canvas。页面动效由 services/motion.ts 与公共样式控制。
+
+TrailProfile 按连续经差展开短线，局部等距投影绘制档案轨迹。按里程比例联动海拔，位置仅为估算。PressureMap 映射左右足四区均值，图例最大值取同一会话的最大压力。两者均复用旧接口，缺数据时不补造。
+
 ## 1. 总体架构
 
 ```text
@@ -11,7 +17,7 @@
 │  H5 / PC Web     桌面端（后续 Tauri 包裹 H5）     移动 App（app-plus）     微信小程序         │
 │  Vue 3 + TypeScript + Vite + uni-ui                                                    │
 │  ├─ 首页：3D 地球（ExploreGlobe.vue + earth-texture-renderer.ts，NASA Blue Marble 纹理）   │
-│  ├─ 规划：追问表单 + AgentBox + 三套可解释方案 + 装备/检查单/应急卡/天气 + 保存行程          │
+│  ├─ 规划：追问表单 + AgentBox + 最多三套匹配方案 + 装备/检查单/应急卡/天气 + 保存行程          │
 │  ├─ 路线库/详情、装备账本、足垫数据（特征帧演示）、行程与复盘、账号与多端                   │
 │  └─ 统一请求层：X-Client-Id / X-Client-Platform / Bearer Token；H5 专属代码条件编译          │
 └──────────────────────────────────────┬──────────────────────────────────────────────────┘
@@ -126,3 +132,9 @@
 - 阿里云邮件推送 DirectMail：平台主发信域名 `shanyezhitu.nanyuai.top`（已验证 DomainStatus=0，MX/SPF/DKIM/DMARC 全部验证通过），发信地址 `verify@shanyezhitu.nanyuai.top`（MailAddressId 551688），SMTP `smtpdm.aliyun.com:465` SSL。`mail.yipu.nanyuai.top`（DomainId 595886）与发信地址 `noreply@mail.yipu.nanyuai.top`（551687）已恢复，重新生成 DKIM 并补齐 MX/SPF/DKIM/DMARC；`mail.nanyuai.top` 与 `verify@mail.nanyuai.top` 保持原样。
 - 线上 `AUTH_DEV_MODE=0`，`verification-code` 不再返回 `devCode`，真实验证码通过 SMTP 发送。
 - 微信小程序正式 AppID `wx73248e013d48b534`（沿用徒步地球 ID），写入 `pc-web/src/manifest.json` 并重新构建 `dist/build/mp-weixin`。
+
+
+## 首页与规划页交互（2026-12-22 本地修订）
+
+首页展示路线档案、数据来源与更新时间。档案顺序不代表适合程度，评分和天气只使用规划结果中的数据。
+用户主动提交文字后，首页通过内存传递一次需求。规划页先解析条件，再请求方案。刷新页面或打开带参数的路线链接只预填，不自动提交。移动端在 900px 及以下使用七个短标签，详情操作区独立位于导航上方。

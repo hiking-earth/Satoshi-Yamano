@@ -21,6 +21,13 @@ def test_parse_brief_text_weekend_songshan():
     assert len(parsed["hints"]) >= 4
 
 
+def test_explicit_duration_overrides_weekend():
+    for text, hours in [("周末徒步半天", 4), ("周末一天", 8), ("周末半日走3小时", 3)]:
+        parsed = parse_brief_text(text)
+        assert parsed["draft"]["hours"] == hours
+        assert sum(hint.startswith("时长识别") for hint in parsed["hints"]) == 1
+
+
 def test_normalize_brief_safe_fallback_and_followups():
     brief = normalize_brief({"activity": "未知运动", "hours": -3, "fitness": "超人", "date": "2026-13-99", "ownedGear": ["鞋靴", 123, "鞋靴"]})
     assert brief["activity"] in ("不限", "")

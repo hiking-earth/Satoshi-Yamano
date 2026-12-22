@@ -7,7 +7,7 @@
   首页舞台模式传 fluid（去掉 max 宽容器，3b 使用）。 -->
 <template>
   <wd-config-provider theme="dark" :theme-vars="wotThemeVars">
-    <view class="page-shell" :class="{ 'app-page': !fluid }">
+    <view class="page-shell" :class="[motion, { 'app-page': !fluid }]">
       <view class="star-layer"></view>
       <view :class="fluid ? 'page-shell-fluid' : 'page-body'" :style="!fluid && maxWidth ? { maxWidth: maxWidth + 'px' } : undefined" role="main" aria-label="页面主内容">
         <AppNav v-if="showNav" :active="active || ''" :version="version" />
@@ -22,13 +22,14 @@
 </template>
 
 <script setup lang="ts">
+import { pageMotion } from '@/services/motion';
 import { onMounted, onUnmounted } from 'vue';
 import { useToast, useMessage, useNotify } from 'wot-design-uni';
 import { wotThemeVars } from '@/theme/wot-theme';
 import AppNav from '@/components/AppNav.vue';
 import { registerFeedback, unregisterFeedback, type FeedbackHandlers } from './feedback';
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   /** 导航高亮 key（index/plan/routes/gear/insole/trips/account） */
   active?: string;
   version?: string;
@@ -46,6 +47,7 @@ withDefaults(defineProps<{
   showNav: true,
 });
 
+const motion = pageMotion(getCurrentPages().slice(-1)[0]?.route === 'pages/route/detail' ? 'detail' : props.active || 'other');
 // useToast/useMessage/useNotify 走 provide/inject：在 setup 调用即向子树提供选项 ref
 const toast = useToast();
 const message = useMessage();

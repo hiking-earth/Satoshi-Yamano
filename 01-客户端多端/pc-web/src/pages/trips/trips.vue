@@ -5,7 +5,7 @@
   就地替换并重算报告；删除二次确认（取消 0 DELETE）；空态 CTA 去规划页。 -->
 <template>
   <PageShell active="trips" :version="version">
-    <PageHeader icon="flag" eyebrow="TRIP REVIEW" title="行程与复盘" desc="管理由规划页保存的行程；回来后补充实际里程、爬升、耗时与体感反馈，系统按规则重新生成计划对比与改进建议。报告为个人复盘参考，不构成安全承诺或医疗建议。">
+    <PageHeader icon="flag" eyebrow="TRIP REVIEW" title="行程与复盘" desc="保存计划，回来后对比实际里程、爬升和耗时。复盘仅供个人参考。">
       <template #actions>
         <AppButton variant="primary" size="md" icon="paperplane" @click="goPlan">去规划新行程</AppButton>
       </template>
@@ -16,7 +16,8 @@
     <AppEmpty v-else-if="!items.length" title="还没有行程" desc="先在规划页生成方案并保存，回来补充实际数据即可生成复盘报告。" cta-text="去规划新行程" @cta="goPlan" />
 
     <view v-else class="trip-grid">
-      <AppCard v-for="trip in items" :key="trip.id" class="trip-card" padding="sm">
+      <view class="trip-count">已保存 <AnimatedNumber :value="items.length" /> · 已完成 <AnimatedNumber :value="finished" /></view>
+      <AppCard v-for="trip in items" :key="trip.id" class="trip-card" :class="{ finished: trip.status==='completed' }" padding="sm">
         <view class="trip-head" role="button" tabindex="0" :aria-expanded="isExpanded(trip.id) ? 'true' : 'false'" @click="toggle(trip.id)">
           <view class="trip-head-main">
             <view class="chip-row">
@@ -31,6 +32,13 @@
 
         <view v-if="isExpanded(trip.id)" class="trip-body">
           <view v-if="trip.report" class="report-block">
+            <view v-if="bands(trip).length" class="bars">
+              <text class="tiny">计划（灰）与实际（绿）· 按项对比</text>
+              <view class="band" v-for="pair in bands(trip)" :key="pair.label">
+                <text>{{ pair.label }}</text>
+                <view class="pair"><view :style="{width:pair.plan+'%'}" /><view :style="{width:pair.actual+'%'}" /></view>
+              </view>
+            </view>
             <DataTable :columns="columns" :rows="rowsOf(trip)">
               <template #cell="{ row, column, value }">
                 <text v-if="column.key === 'diff'" class="diff-text" :class="'tone-' + row.tone">{{ value }}</text>
@@ -109,6 +117,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
+import AnimatedNumber from '@/components/ui/AnimatedNumber.vue';
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import AppCard from '@/components/ui/AppCard.vue';
@@ -128,6 +137,15 @@ import type { Trip } from '@/types';
 
 const version = ref('v0.0.3');
 const items = ref<Trip[]>([]);
+const finished = computed(() => items.value.filter(item => item.status === 'completed').length);
+const measures = ['distanceKm','ascentM','durationHours'] as const;
+function bands(trip:Trip) {
+  return measures.map((key,i) => {
+    const planned = trip.plan?.[key], actual = trip.actual?.[key];
+    const top = Math.max(Number(planned)||0, Number(actual)||0, 0.01);
+    return { label:['里程','爬升','耗时'][i], plan:Number(planned)/top*100, actual:Number(actual)/top*100, ready:planned!=null && actual!=null };
+  }).filter(row=>row.ready);
+}
 const loading = ref(true);
 const error = ref('');
 const loadedOnce = ref(false);
@@ -305,7 +323,7 @@ onShow(() => {
 </script>
 
 <style scoped>
-.trip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.trip-grid { display: grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start; }
 .trip-card { min-width: 0; }
 .trip-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; cursor: pointer; }
 .trip-head-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -317,14 +335,14 @@ onShow(() => {
 .trip-body { margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.07); padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
 .report-block { display: flex; flex-direction: column; gap: 8px; }
 .diff-text { font-family: var(--he-font-mono); font-variant-numeric: tabular-nums; font-size: var(--he-fs-12); font-weight: 600; }
-.diff-text.tone-ok { color: var(--he-color-accent); }
-.diff-text.tone-warn { color: var(--he-color-warning); }
-.diff-text.tone-caution { color: var(--he-color-caution); }
+.diff-text.tone-ok { color: #21623A; }
+.diff-text.tone-warn { color: #865012; }
+.diff-text.tone-caution { color: #A43817; }
 .diff-text.tone-neutral, .mini { color: var(--he-color-muted); }
 .report-box { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(var(--he-color-info-rgb), 0.28); background: rgba(var(--he-color-info-rgb), 0.06); display: flex; flex-direction: column; gap: 3px; }
 .report-label { font-size: var(--he-fs-11); font-weight: 700; color: var(--he-color-info); letter-spacing: 0.02em; }
 .report-line { font-size: var(--he-fs-13); line-height: var(--he-leading-zh); color: var(--he-color-body-soft); }
-.suggest-line { font-size: var(--he-fs-13); line-height: var(--he-leading-zh); color: var(--he-color-accent); }
+.suggest-line { font-size: var(--he-fs-13); line-height: var(--he-leading-zh); color: #21623A; }
 .report-boundary { font-size: var(--he-fs-11); line-height: 1.55; color: var(--he-color-muted); margin-top: 4px; }
 .trip-actions { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .inline-error { margin-top: 10px; font-size: var(--he-fs-12); color: var(--he-color-danger); }
@@ -340,4 +358,15 @@ onShow(() => {
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .span-2 { grid-column: span 1; }
 }
+.trip-grid { max-width:940px; margin:auto; padding-left:20px; border-left:2px dashed #89A28A; }
+.trip-count { font-weight:700; }
+.trip-card { position:relative; }
+.trip-card::before { content:""; position:absolute; top:24px; left:-30px; width:12px; height:12px; background:#FFD43B; border:2px solid #14261C; border-radius:50%; }
+.trip-card.finished::before { background:#91D46A; }
+.band { display:flex; align-items:center; gap:12px; font-size:13px; margin:12px 0; }
+.pair { flex:1; }
+.pair > view { background:#C7CDC2; height:7px; border-radius:7px; transform-origin:left; animation:trail-width .72s var(--pop-enter); }
+.pair > view + view { background:#278158; margin-top:3px; }
+.report-block { min-width:0; }
+@media(max-width:560px){.trip-grid {padding-left:12px;} .trip-card::before{left:-21px;} }
 </style>

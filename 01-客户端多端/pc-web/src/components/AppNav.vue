@@ -36,22 +36,22 @@
         <a
           v-for="item in tabs"
           :key="item.key"
-          class="nav-item"
+          class="nav-item" :data-tab="item.key"
           :class="{ on: active === item.key }"
           :href="'#' + item.url"
           :aria-current="active === item.key ? 'page' : undefined"
           :aria-label="item.label"
           @click.prevent="go(item)"
         >
-          <UniIcons :type="item.icon" size="15" :color="active === item.key ? '#14261C' : '#58695D'" />
-          <text>{{ item.label }}</text>
+          <view v-if="item.key === active" class="nav-slider" aria-hidden="true" /><UniIcons :type="item.icon" size="15" :color="active === item.key ? '#14261C' : '#58695D'" />
+          <text class="nav-full">{{ item.label }}</text><text class="nav-short">{{ item.short }}</text>
         </a>
         <!-- #endif -->
         <!-- #ifndef H5 -->
         <view
           v-for="item in tabs"
           :key="item.key"
-          class="nav-item"
+          class="nav-item" :data-tab="item.key"
           :class="{ on: active === item.key }"
           role="link"
           tabindex="0"
@@ -61,18 +61,16 @@
           @keydown.enter.prevent="go(item)"
           @keydown.space.prevent="go(item)"
         >
-          <UniIcons :type="item.icon" size="15" :color="active === item.key ? '#14261C' : '#58695D'" />
-          <text>{{ item.label }}</text>
+          <view v-if="item.key === active" class="nav-slider" aria-hidden="true" /><UniIcons :type="item.icon" size="15" :color="active === item.key ? '#14261C' : '#58695D'" />
+          <text class="nav-full">{{ item.label }}</text><text class="nav-short">{{ item.short }}</text>
         </view>
         <!-- #endif -->
       </view>
     </scroll-view>
 
-    <!-- B 风格顶栏右侧：天气胶囊 + 登录 + 头像（桌面显示；移动端仅保留头像） -->
     <view class="ap-nav-right">
-      <view class="ap-weather" aria-hidden="true"><UniIcons type="sound" size="15" color="#FF6B3A" /><text>北京 · 12°C 晴</text></view>
-      <view class="ap-login" role="button" data-kbd-own="true" tabindex="0" aria-label="登录或进入账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount">登录</view>
-      <view class="ap-ava" role="button" data-kbd-own="true" tabindex="0" aria-label="账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount">野</view>
+      <view class="ap-login" role="button" data-kbd-own="true" tabindex="0" aria-label="登录或进入账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount">{{ session.token ? '我的账号' : '登录' }}</view>
+      <view class="ap-ava" role="button" data-kbd-own="true" tabindex="0" aria-label="账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount"><text v-if="session.token">{{ session.user?.nickname?.slice(0, 1) || '我' }}</text><UniIcons v-else type="person" size="18" color="#14261C" /></view>
     </view>
 
     <!-- DEV 演示控制面板：demoOn 含 import.meta.env.DEV 字面量，生产为 false 不渲染 -->
@@ -87,9 +85,11 @@ import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import VersionPill from './ui/VersionPill.vue';
 import DemoPanel from './DemoPanel.vue';
 import { detectPlatform, PLATFORM_LABELS } from '@/config/platforms';
+import { moveSelection } from '@/services/motion';
+import { session } from '@/store/session';
 import { relaunchGuard } from '@/services/nav';
 
-interface NavItem { key: string; label: string; icon: string; url: string }
+interface NavItem { short: string; key: string; label: string; icon: string; url: string }
 
 const props = defineProps<{ active: string; version?: string }>();
 const platformLabel = computed(() => PLATFORM_LABELS[detectPlatform()] || 'H5 / PC Web');
@@ -99,13 +99,13 @@ const demoOn = import.meta.env.DEV && import.meta.env.VITE_DEMO !== '0';
 const panelOpen = ref(false);
 
 const tabs: NavItem[] = [
-  { key: 'index', label: '地球', icon: 'map', url: '/pages/index/index' },
-  { key: 'plan', label: '规划', icon: 'paperplane', url: '/pages/plan/plan' },
-  { key: 'routes', label: '路线库', icon: 'map-pin', url: '/pages/routes/routes' },
-  { key: 'gear', label: '装备账本', icon: 'gear', url: '/pages/gear/gear' },
-  { key: 'insole', label: '足垫数据', icon: 'heart', url: '/pages/insole/insole' },
-  { key: 'trips', label: '行程报告', icon: 'flag', url: '/pages/trips/trips' },
-  { key: 'account', label: '账号与多端', icon: 'person', url: '/pages/account/account' },
+  { key: 'index', short: '地球', label: '地球', icon: 'map', url: '/pages/index/index' },
+  { key: 'plan', short: '规划', label: '规划', icon: 'paperplane', url: '/pages/plan/plan' },
+  { key: 'routes', short: '路线', label: '路线库', icon: 'map-pin', url: '/pages/routes/routes' },
+  { key: 'gear', short: '装备', label: '装备账本', icon: 'gear', url: '/pages/gear/gear' },
+  { key: 'insole', short: '足垫', label: '足垫数据', icon: 'heart', url: '/pages/insole/insole' },
+  { key: 'trips', short: '行程', label: '行程报告', icon: 'flag', url: '/pages/trips/trips' },
+  { key: 'account', short: '我的', label: '账号与多端', icon: 'person', url: '/pages/account/account' },
 ];
 
 /** 一级导航切换：统一走 relaunchGuard（H5 推送 hash 历史；300ms 防重复） */
@@ -120,6 +120,7 @@ function goAccount() {
 /* —— 移动端 active 项自动滚入可视区（仅横向，不触发页面纵向跳动；宽屏无可滚动距离时跳过） —— */
 const scrollRef = ref<unknown>(null);
 let navDisposed = false;
+let layoutTimer: ReturnType<typeof setTimeout> | undefined;
 
 function resolveScroller(): HTMLElement | null {
   // #ifdef H5
@@ -170,7 +171,9 @@ onMounted(() => {
   revealActiveNav('auto');
   // #ifdef H5
   // 字体/样式加载完成后布局可能变化，再校正一次（仍只在超出可视区时滚动）
-  setTimeout(() => revealActiveNav('auto'), 120);
+  const root = resolveScroller();
+  if (root) moveSelection(root, props.active || '');
+  layoutTimer = setTimeout(() => revealActiveNav('auto'), 120);
   window.addEventListener('resize', onWindowResize);
   window.addEventListener('load', onWindowResize);
   // 图标字体异步加载完成后导航项宽度会变化：等字体就绪再校正，避免 active 仍被部分裁切
@@ -182,6 +185,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
   navDisposed = true;
+  clearTimeout(layoutTimer);
   // #ifdef H5
   window.removeEventListener('resize', onWindowResize);
   window.removeEventListener('load', onWindowResize);

@@ -5,7 +5,8 @@
   与 AppSkeleton/AppError 共用版式位置，切换不跳动（A09）。 -->
 <template>
   <view class="app-empty">
-    <view class="contour-art" aria-hidden="true">
+    <view v-if="pack" class="pack-art" aria-hidden="true"><view class="flap" /></view>
+    <view v-else class="contour-art" aria-hidden="true">
       <view class="c1" />
       <view class="c2" />
       <view class="c3" />
@@ -22,6 +23,7 @@
 import AppButton from './AppButton.vue';
 
 withDefaults(defineProps<{
+  pack?: boolean;
   title: string;
   desc?: string;
   ctaText?: string;
@@ -36,6 +38,11 @@ const emit = defineEmits<{
 </script>
 
 <style scoped>
+.pack-art { width:56px; height:64px; margin:10px 0 12px; position:relative; background:#9DDB77; border:2px solid #14261C; border-radius:24px 24px 14px 14px; box-shadow:3px 3px #14261C; }
+.pack-art::before,.pack-art::after,.flap { content:""; position:absolute; border:2px solid #14261C; }
+.pack-art::before { left:16px; top:-10px; width:16px; height:7px; border-radius:8px 8px 0 0; background:#FFD443; }
+.pack-art::after { inset:32px 6px 5px; background:#FFF1C4; border-radius:8px; border-top:5px solid #14261C; }
+.flap { inset:5px 4px auto; height:21px; background:#FF8957; border-radius:20px 20px 8px 8px; }
 .app-empty {
   display: flex;
   flex-direction: column;

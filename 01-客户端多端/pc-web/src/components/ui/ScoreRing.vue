@@ -7,14 +7,15 @@
     :model-value="pct"
     :size="size"
     :color="ringColor"
-    layer-color="rgba(255, 255, 255, 0.08)"
+    layer-color="#E4E9DD"
     :stroke-width="strokeWidth"
     :text="text ?? String(value)"
-    :speed="100"
+    :speed="motionOff() ? 0 : 125"
   />
 </template>
 
 <script setup lang="ts">
+import { motionOff } from '@/services/motion';
 import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{
@@ -39,7 +40,7 @@ const pct = computed(() => {
 });
 
 const COLORS: Record<string, string> = {
-  accent: '#b8f36b',
+  accent: '#268450',
   warn: '#ffd166',
   caution: '#ff9a62',
   danger: '#ff7b72',

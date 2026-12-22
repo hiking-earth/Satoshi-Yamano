@@ -9,9 +9,9 @@
         <!-- #ifndef APP-NVUE -->
         <UniIcons type="chat" :size="16" color="#b8f36b" />
         <!-- #endif -->
-        <text class="agent-title">Agent 助手</text>
+        <text class="agent-title">出行助手</text>
       </view>
-      <text class="agent-sub">规则工具编排 · LLM 仅作摘要</text>
+      <text class="agent-sub">AI 仅总结规则结果</text>
     </view>
 
     <view v-if="chat.messages.length" class="agent-messages">
@@ -49,14 +49,14 @@
       <textarea
         v-model="chat.draft"
         class="he-textarea agent-textarea"
-        aria-label="向 Agent 提问（1–500 字）"
+        aria-label="向出行助手提问（1–500 字）"
         :maxlength="500"
         placeholder="例如：周末想去嵩山徒步，我是新手，和朋友一起"
         @keydown="onKeydown"
       />
       <view class="agent-submit">
         <text class="tiny muted">{{ chat.draft.trim().length }}/500</text>
-        <AppButton variant="primary" size="md" icon="paperplane" :disabled="!canSend" :loading="busy" loading-text="思考中…" @click="send()">问 Agent</AppButton>
+        <AppButton variant="primary" size="md" icon="paperplane" :disabled="!canSend" :loading="busy" loading-text="思考中…" @click="send()">提问</AppButton>
       </view>
     </view>
   </view>

@@ -1,11 +1,11 @@
 <!-- 足垫数据（pages/insole/insole.vue）
   职责：v4 足垫数据（I08）——顶部常驻非医疗器械/演示特征帧声明（取 meta.insoleDisclaimer）；
-  模拟卡（wd-segmented 徒步/越野跑、时长档 300/600/900/1800 秒、seed 输入 + 换种子 + 生成单飞锁宽）；
+  模拟卡（wd-segmented 徒步/越野跑、时长档 300/600/900/1800 秒、seed 输入 + 换一组 + 生成单飞锁宽）；
   历史会话行高 ≥44 选中绿描边；详情 4 指标格 + BI 平衡条（左绿右蓝 ±0.1 阈值刻度）+ 四区压力左右两列条
   （顺序固定 足跟/足弓/前掌/趾区 kPa）+ 后半程步频变化告警 + 提示（全部由后端 metrics 驱动，不在前端改判）。 -->
 <template>
   <PageShell active="insole" :version="version">
-    <PageHeader icon="heart" eyebrow="INSOLE TELEMETRY" title="足垫数据 · 特征帧演示" desc="按「鞋垫采集与缓存 — BLE 传输 — 端侧解算」分体式思路，当前先打通 insole-feature-frame-v1 特征帧协议与指标解算，后续接入真实硬件即可复用同一数据管线。" />
+    <PageHeader icon="heart" eyebrow="INSOLE TELEMETRY" title="足垫数据 · 模拟体验" desc="选择运动和时长，查看模拟步态、左右平衡和足底压力。数据并非硬件实测。" />
 
     <AppNotice tone="warn" :text="disclaimer" />
 
@@ -30,15 +30,15 @@
             </view>
           </view>
           <view class="field">
-            <text class="field-label">随机种子（非负整数，同 seed 结果可复现）</text>
+            <text class="field-label">模拟编号（相同编号可重现）</text>
             <view class="seed-row">
               <wd-input v-model="seedText" type="number" aria-label="随机种子（非负整数）" placeholder="如 42" clearable />
-              <AppButton variant="ghost" size="md" icon="refresh" @click="randomSeed">换种子</AppButton>
+              <AppButton variant="ghost" size="md" icon="refresh" @click="randomSeed">换一组</AppButton>
             </view>
             <text v-if="paramError" class="field-error">{{ paramError }}</text>
           </view>
           <view class="gen-actions">
-            <AppButton variant="primary" size="lg" block icon="paperplane" :loading="busy" loading-text="解算中…" @click="generate">生成模拟会话</AppButton>
+            <AppButton variant="primary" size="lg" block icon="paperplane" :loading="busy" loading-text="生成中…" @click="generate">生成模拟会话</AppButton>
             <AppNotice v-if="error" tone="danger" :text="error" />
             <AppButton v-if="error" variant="ghost" size="sm" icon="loop" :disabled="busy" @click="generate">重试</AppButton>
           </view>
@@ -68,9 +68,9 @@
             <view class="detail-head">
               <view class="detail-title-wrap">
                 <text class="detail-title">{{ currentSession.name }}</text>
-                <text class="tiny muted">{{ currentSession.activity === 'run' ? '越野跑' : '徒步' }} · 特征帧 {{ currentSession.metrics.frames }} 帧 / {{ currentSession.metrics.durationSec }} 秒</text>
+                <text class="tiny muted">{{ currentSession.activity === 'run' ? '越野跑' : '徒步' }} · {{ currentSession.metrics.durationSec }} 秒</text>
               </view>
-              <AppTag tone="info" :label="currentSession.metrics.protocol" />
+              <AppTag tone="info" label="模拟数据" />
             </view>
 
             <view class="metric-grid">
@@ -91,31 +91,15 @@
           </AppCard>
 
           <AppCard>
-            <SectionTitle icon="loop" title="左右平衡指数（BI）" size="sm" />
+            <SectionTitle icon="bars" title="足底四区平均压力" size="sm" />
+            <PressureMap :zones="currentSession.metrics.pressureByZone" />
+          </AppCard>
+          <AppCard>
+            <SectionTitle icon="loop" title="左右负荷分布" size="sm" />
             <BalanceBar :left="currentSession.metrics.loadShare.left" :right="currentSession.metrics.loadShare.right" :threshold="0.1" />
             <text class="tiny muted balance-note">告警阈值 |BI| ≥ 0.1；BI=(L−R)/(L+R)，仅呈现趋势，不作诊断。</text>
           </AppCard>
 
-          <AppCard>
-            <SectionTitle icon="bars" title="足底四区平均压力" size="sm" />
-            <view class="zone-head">
-              <text class="zone-col-title">左足 kPa</text>
-              <text class="zone-col-title">右足 kPa</text>
-            </view>
-            <view v-for="zone in currentSession.metrics.pressureByZone" :key="zone.zone" class="zone-row">
-              <view class="zone-col">
-                <ProgressBar :value="zone.leftAvg" :max="zoneMax" tone="green" :height="8" :label="zone.label">
-                  <template #right><text class="zone-val">{{ fmt(zone.leftAvg, 1) }}</text></template>
-                </ProgressBar>
-              </view>
-              <view class="zone-col">
-                <ProgressBar :value="zone.rightAvg" :max="zoneMax" tone="blue" :height="8" label="右足">
-                  <template #right><text class="zone-val">{{ fmt(zone.rightAvg, 1) }}</text></template>
-                </ProgressBar>
-              </view>
-            </view>
-            <text class="tiny muted">四区顺序固定：[足跟, 足弓, 前掌, 趾区]；单位 kPa，当前为模拟特征帧演示值。</text>
-          </AppCard>
 
           <AppCard>
             <SectionTitle icon="info" title="指标提示与边界" size="sm" />
@@ -145,7 +129,7 @@ import AppNotice from '@/components/ui/AppNotice.vue';
 import AppSkeleton from '@/components/ui/AppSkeleton.vue';
 import AppEmpty from '@/components/ui/AppEmpty.vue';
 import MetricTile from '@/components/ui/MetricTile.vue';
-import ProgressBar from '@/components/ui/ProgressBar.vue';
+import PressureMap from '@/components/ui/PressureMap.vue';
 import BalanceBar from '@/components/ui/BalanceBar.vue';
 import { getMeta, listInsole, simulateInsole } from '@/api';
 import { showToast } from '@/components/ui/feedback';
@@ -154,7 +138,7 @@ import { uiState } from '@/store/ui-state';
 import type { InsoleSession } from '@/types';
 
 const version = ref('v0.0.3');
-const disclaimer = ref('演示特征帧：智能足垫为运动辅助与安全提示硬件，不是医疗器械，不用于疾病的诊断、治疗、监护或预防；当前数据为确定性模拟的特征帧，用于产品展示与算法回归，不代表真实硬件实测。');
+const disclaimer = ref('模拟数据：智能足垫为运动辅助与安全提示硬件，不是医疗器械，不用于疾病的诊断、治疗、监护或预防；当前数据为确定性模拟的特征帧，用于产品展示与算法回归，不代表真实硬件实测。');
 const sessions = ref<InsoleSession[]>([]);
 const loading = ref(true);
 const busy = ref(false);
@@ -167,12 +151,6 @@ const seedText = ref(String(state.seed ?? 42));
 const currentId = computed(() => state.selectedId || '');
 
 const currentSession = computed<InsoleSession | null>(() => sessions.value.find((s) => s.id === currentId.value) || sessions.value[0] || null);
-const zoneMax = computed(() => {
-  const zones = currentSession.value?.metrics.pressureByZone || [];
-  const max = Math.max(0, ...zones.map((z) => Math.max(z.leftAvg, z.rightAvg)));
-  return max > 0 ? Math.ceil(max * 1.2) : 100;
-});
-
 function fmt(value: number, digits: number): string {
   return Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : '—';
 }
@@ -236,7 +214,7 @@ async function load(): Promise<void> {
   try {
     const [meta, res] = await Promise.all([getMeta(), listInsole()]);
     version.value = meta.version;
-    if (meta.insoleDisclaimer) disclaimer.value = '演示特征帧：' + meta.insoleDisclaimer;
+    if (meta.insoleDisclaimer) disclaimer.value = '模拟数据：' + meta.insoleDisclaimer;
     sessions.value = res.items || [];
     if (!state.selectedId || !sessions.value.some((s) => s.id === state.selectedId)) {
       state.selectedId = sessions.value[0]?.id || '';
@@ -282,11 +260,6 @@ onShow(() => {
 .secondary-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .metric-sub { display: block; font-size: var(--he-fs-11); color: var(--he-color-muted); line-height: 1.45; margin-top: 2px; }
 .balance-note { display: block; margin-top: 6px; }
-.zone-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
-.zone-col-title { font-size: var(--he-fs-11); color: var(--he-color-muted); flex: 1; }
-.zone-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 5px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.06); }
-.zone-col { min-width: 0; }
-.zone-val { font-family: var(--he-font-mono); font-size: var(--he-fs-11); color: var(--he-color-muted); }
 .hint-list { display: flex; flex-direction: column; gap: 6px; }
 .disclaimer-text { display: block; font-size: var(--he-fs-11); line-height: 1.6; color: var(--he-color-muted); margin-top: 8px; }
 @media (max-width: 1199px) and (min-width: 960px) {
@@ -299,7 +272,9 @@ onShow(() => {
 @media (max-width: 767px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .secondary-metrics { grid-template-columns: minmax(0, 1fr); }
-  .zone-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .zone-head { display: none; }
 }
+.detail-head { gap:12px; flex-wrap:wrap; }
+.secondary-metrics .metric-sub { font-size:12px; color:#3B5540; }
+.session-row { transition:background-color .2s; }
+.session-row.on { background:#EAF8CE !important; }
 </style>

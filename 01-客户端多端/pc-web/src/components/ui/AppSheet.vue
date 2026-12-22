@@ -12,7 +12,7 @@
     :safe-area-inset-bottom="true"
     :lock-scroll="true"
     :lazy-render="true"
-    :duration="180"
+    :duration="motionOff() ? 0 : 280"
     custom-class="app-sheet-popup"
     :custom-style="popupStyle"
     @click-modal="requestClose"
@@ -38,6 +38,7 @@
 </template>
 
 <script setup lang="ts">
+import { motionOff } from '@/services/motion';
 // @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
 import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';

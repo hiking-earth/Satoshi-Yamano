@@ -6,13 +6,14 @@
 <template>
   <view class="balance-bar">
     <view class="balance-bar-head">
-      <text class="balance-num left">{{ leftText }}</text>
+      <text class="balance-num left"><AnimatedNumber :value="leftText" /></text>
       <text class="balance-status" :class="statusClass">{{ statusText }}</text>
-      <text class="balance-num right">{{ rightText }}</text>
+      <text class="balance-num right"><AnimatedNumber :value="rightText" /></text>
     </view>
     <view class="balance-track">
       <view class="balance-left" :style="{ width: leftPct + '%' }" />
       <view class="balance-right" :style="{ width: 100 - leftPct + '%' }" />
+      <view class="balance-marker" :style="{ left: leftPct + '%' }" aria-hidden="true" />
       <view class="balance-tick" :style="{ left: lowerTick + '%' }" aria-hidden="true" />
       <view class="balance-tick" :style="{ left: upperTick + '%' }" aria-hidden="true" />
     </view>
@@ -24,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import AnimatedNumber from './AnimatedNumber.vue';
 import { computed } from 'vue';
 
 const props = withDefaults(defineProps<{
@@ -117,4 +119,5 @@ const rightText = computed(() => `${(100 - leftPct.value).toFixed(1)}%`);
   color: var(--he-color-muted);
   line-height: var(--he-leading-zh);
 }
+.balance-marker { position:absolute; width:4px; background:#14261C; top:0; bottom:0; transform:translateX(-50%); transition:left .48s ease; }
 </style>

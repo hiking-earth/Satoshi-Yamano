@@ -1,8 +1,4 @@
-<!-- 路线详情（pages/route/detail.vue）
-  职责：v4 路线详情（I06）——PageHeader（芯片/名称/摘要 + 主 CTA）+ 4 指标格 + 跨端 CSS 海拔剖面
-  （含 min/max 刻度、总里程刻度、最高点标记与「示意剖面，非实测」说明）+ 亮点/风险点/补给/撤离线/
-  信号与许可/最近救援 + 来源卡（来源/核验/更新/置信度/不确定项全部可读不折叠）+ 吸底 CTA；
-  404/缺参显示等高线空态「路线不存在或已下线」+ 返回路线库。 -->
+<!-- 路线详情展示档案指标、联动轨迹与海拔、来源与风险边界，允许将路线预填至规划页。 -->
 <template>
   <PageShell active="routes" :version="version">
     <template v-if="loading">
@@ -23,7 +19,7 @@
     <template v-else-if="route">
       <PageHeader icon="location" eyebrow="ROUTE DOSSIER" :title="route.name" :desc="route.summary">
         <template #actions>
-          <AppButton variant="primary" size="md" icon="paperplane" @click="goPlan">用此路线生成规划</AppButton>
+          <AppButton variant="primary" size="md" icon="paperplane" @click="goPlan">带入规划</AppButton>
         </template>
       </PageHeader>
       <view class="chip-row lead-chips">
@@ -52,27 +48,8 @@
         </AppCard>
 
         <AppCard>
-          <SectionTitle icon="top" title="海拔剖面" size="sm" />
-          <view class="elev-box">
-            <view class="elev-yaxis">
-              <text class="elev-tick">{{ elevMax }} m</text>
-              <text class="elev-tick">{{ elevMin }} m</text>
-            </view>
-            <view class="elev-main">
-              <view class="elev-bars" role="img" :aria-label="`海拔剖面示意，最低 ${elevMin} 米，最高 ${elevMax} 米`">
-                <view v-for="(bar, index) in elevBars" :key="index" class="elev-bar" :class="{ peak: index === peakIndex }" :style="{ height: bar + '%' }" />
-              </view>
-              <view v-if="peakPoint" class="elev-peak" :style="{ left: peakPct + '%' }">
-                <text class="peak-dot" aria-hidden="true" />
-                <text class="peak-text">{{ peakPoint.elev }} m</text>
-              </view>
-              <view class="elev-axis">
-                <text class="elev-tick">0 km</text>
-                <text class="elev-tick">{{ route.distanceKm }} km</text>
-              </view>
-            </view>
-          </view>
-          <text class="tiny muted">示意剖面，非实测：由路线海拔节点生成，用于判断起伏与体能匹配，不代表现场地形。</text>
+          <SectionTitle icon="top" title="路线轨迹与海拔" size="sm" />
+          <TrailProfile :route="route" :key="route.id" />
         </AppCard>
 
         <view class="two-col">
@@ -108,14 +85,15 @@
 
       <view class="sticky-cta">
         <AppButton variant="ghost" size="md" icon="back" @click="goBack">返回路线库</AppButton>
-        <AppButton variant="primary" size="lg" icon="paperplane" @click="goPlan">用此路线生成规划</AppButton>
+        <AppButton variant="primary" size="md" icon="paperplane" @click="goPlan">带入规划</AppButton>
       </view>
     </template>
   </PageShell>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import TrailProfile from '@/components/ui/TrailProfile.vue';
+import { ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
@@ -143,27 +121,6 @@ const notFound = ref(false);
 function riskTone(level: string): 'accent' | 'warn' | 'danger' {
   return level === '高' ? 'danger' : level === '中' ? 'warn' : 'accent';
 }
-
-const elevMin = computed(() => Math.min(...(route.value?.elevationProfile || [{ km: 0, elev: 0 }]).map((p) => p.elev)));
-const elevMax = computed(() => Math.max(...(route.value?.elevationProfile || [{ km: 0, elev: 0 }]).map((p) => p.elev)));
-const elevBars = computed(() => {
-  const profile = route.value?.elevationProfile || [];
-  if (!profile.length) return [];
-  const span = (elevMax.value - elevMin.value) || 1;
-  return profile.map((p) => Math.max(10, Math.round(((p.elev - elevMin.value) / span) * 86 + 14)));
-});
-const peakIndex = computed(() => {
-  const profile = route.value?.elevationProfile || [];
-  let best = 0;
-  profile.forEach((p, i) => { if (p.elev > profile[best].elev) best = i; });
-  return profile.length ? best : 0;
-});
-const peakPoint = computed(() => route.value?.elevationProfile?.[peakIndex.value] || null);
-const peakPct = computed(() => {
-  const profile = route.value?.elevationProfile || [];
-  if (profile.length <= 1) return 50;
-  return Math.max(6, Math.min(94, (peakIndex.value / (profile.length - 1)) * 100));
-});
 
 function goPlan(): void {
   const current = route.value;
@@ -211,22 +168,15 @@ onLoad((query) => {
 .sub-metrics { margin-top: 12px; display: flex; flex-direction: column; gap: 2px; }
 .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 .two-col > :deep(.app-card) { min-width: 0; }
-.elev-box { display: flex; gap: 8px; margin: 4px 0 6px; }
-.elev-yaxis { display: flex; flex-direction: column; justify-content: space-between; padding: 2px 0 18px; flex: none; width: 54px; text-align: right; }
-.elev-tick { font-family: var(--he-font-mono); font-variant-numeric: tabular-nums; font-size: var(--he-fs-11); color: var(--he-color-muted); }
-.elev-main { flex: 1; min-width: 0; position: relative; }
-.elev-bars { display: flex; align-items: flex-end; gap: 2px; height: 132px; padding: 6px 2px 0; border-radius: 10px; background: linear-gradient(160deg, rgba(var(--he-color-accent-rgb), 0.06), rgba(var(--he-color-accent-rgb), 0.01)); border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
-.elev-bar { flex: 1; min-width: 3px; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, #b8f36b, #7fd13f); opacity: 0.78; }
-.elev-bar.peak { background: linear-gradient(180deg, #ffd166, #f3c763); opacity: 1; }
-.elev-peak { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
-.peak-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--he-color-warning); }
-.peak-text { font-family: var(--he-font-mono); font-size: var(--he-fs-11); color: var(--he-color-warning); white-space: nowrap; }
-.elev-axis { display: flex; justify-content: space-between; margin-top: 5px; }
 .bullet-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .bullet-line { display: block; font-size: var(--he-fs-13); line-height: var(--he-leading-zh); color: var(--he-color-body-soft); }
 .uncertainty { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
-.uncertainty-label { font-size: var(--he-fs-12); color: var(--he-color-warning); }
-.sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(5, 12, 18, 0.94); border-top: 1px solid var(--he-color-border); backdrop-filter: var(--he-glass-filter); }
+.uncertainty-label { font-size: var(--he-fs-12); color: #854400; }
+.sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #FFFDF7; border-top: 1px solid var(--he-color-border); backdrop-filter: var(--he-glass-filter); }
+@media (max-width: 900px) {
+  /* 固定操作位于导航上方，安全区只计算一次。 */
+  .sticky-cta { bottom: calc(86px + env(safe-area-inset-bottom)); left: 10px; right: 10px; padding: 6px; gap: 6px; border: 2px solid #14261C; border-radius: 24px; background: #FFFDF7; }
+}
 @media (max-width: 767px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .two-col { grid-template-columns: minmax(0, 1fr); }

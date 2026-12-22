@@ -14,7 +14,7 @@
       icon="person"
       eyebrow="ACCOUNT & MULTI-END"
       title="账号与多端"
-      desc="账号体系由本平台 FastAPI + SQLite 提供：支持真实邮箱验证码注册/登录、密码登录、重置密码、多端设备会话管理与注销。登录后装备账本、行程、足垫记录与 AI 模型配置按账号跨端同步；未登录时按端匿名标识隔离。"
+      desc="登录后可在不同设备上同步装备、行程和足垫记录。"
     >
       <template #actions>
         <template v-if="loggedIn">
@@ -34,16 +34,9 @@
         <view class="auth-grid">
           <view class="auth-aside">
             <text class="auth-eyebrow">TRAILHEAD ACCOUNT</text>
-            <text class="auth-title">一个账号，串联四端山野记录</text>
-            <text class="auth-desc">同一套 uni-app 代码面向 H5、桌面端、移动 App 与微信小程序；登录后装备账本、行程复盘、足垫记录与 AI 模型配置跨端同步。</text>
-            <view class="chip-row">
-              <AppTag tone="accent" :label="`当前端：${platformLabel}`" />
-              <AppTag tone="neutral" label="JWT 会话" />
-              <AppTag tone="neutral" label="邮箱验证码" />
-              <AppTag :tone="auth.smtpConfigured ? 'accent' : auth.devMode ? 'warn' : 'danger'" :label="smtpStatusLabel" />
-            </view>
+            <text class="auth-title">随时接着上一次探索</text>
             <view class="auth-points">
-              <text class="bullet-item">· 验证码 {{ Math.round(codeTtl / 60) || 10 }} 分钟有效、60 秒冷却；密码使用 scrypt 哈希存储，验证码只存 HMAC 摘要。</text>
+              <text class="bullet-item">· 验证码 {{ Math.round(codeTtl / 60) || 10 }} 分钟内有效，60 秒后可重新发送。</text>
               <text class="bullet-item">· 仅在你主动提交时保存账号、装备、行程与模拟足垫记录；不采集真实位置轨迹与原始压力波形。</text>
               <text class="bullet-item">· 平台是行前规划与安全辅助工具，不是医疗器械、导航或救援机构；天气与开放状态请以官方为准。</text>
             </view>
@@ -104,7 +97,7 @@
                   tone="warn"
                   :text="devCode
                     ? `演示模式（devMode）：本次验证码为 ${devCode}，仅开发/演示环境显示，生产环境不返回。`
-                    : '演示模式（devMode）：SMTP 尚未配置时验证码会显示在这里，生产环境不返回。'"
+                    : '演示环境会在此显示验证码。'"
                 />
                 <AppButton v-if="devCode" variant="text" size="sm" icon="checkmarkempty" @click="fillDevCode">填入验证码</AppButton>
               </view>
@@ -170,6 +163,7 @@
         <SectionTitle icon="person" title="当前账号" />
         <view class="profile-grid">
           <view class="profile-info">
+            <view class="user-monogram">{{ session.user?.nickname?.slice(0,1) || '我' }}</view>
             <KeyValueRow label="昵称" :value="session.user?.nickname || '—'" />
             <KeyValueRow label="邮箱" :value="`${session.user?.email || '—'} · ${session.user?.emailVerified ? '已验证' : '未验证'}`" mono />
             <KeyValueRow label="当前设备" :value="`${platformLabelOf(session.info?.platform || '')} · 登录于 ${formatTime(session.info?.createdAt)}`" mono />
@@ -192,7 +186,7 @@
           <SectionTitle icon="phone" title="我的设备" />
           <AppTag tone="info" :label="`${devices.length} 台会话`" />
         </view>
-        <text class="card-desc">同一账号在本平台各端的登录会话。非当前设备可单独下线，当前设备请使用右上角「退出登录」。</text>
+        <text class="card-desc">可单独退出其他设备。</text>
         <AppSkeleton v-if="devicesLoading" variant="list" :rows="2" :loading="true" />
         <AppEmpty v-else-if="!devices.length" title="暂无设备会话" desc="登录后这里会列出各端的登录设备。" />
         <view v-else class="device-list">
@@ -203,7 +197,7 @@
                 <AppTag v-if="device.current" tone="accent" label="当前设备" />
               </view>
               <text class="device-ua">{{ device.userAgent || '未知设备信息' }}</text>
-              <text class="tiny muted mono">{{ device.clientId }} · {{ formatTime(device.createdAt) }} 登录</text>
+              <text class="tiny muted mono">{{ formatTime(device.createdAt) }} 登录</text>
             </view>
             <view class="device-action">
               <AppButton
@@ -223,7 +217,7 @@
 
       <AppCard>
         <SectionTitle icon="contact" title="多端功能分类" />
-        <text class="card-desc">同一套 uni-app 代码面向四端；当前端高亮显示，3D 地球按端采用不同渲染策略。</text>
+        <text class="card-desc">查看各设备支持的功能。</text>
         <view class="platform-grid">
           <AppCard
             v-for="[key, platform] in platformList"
@@ -347,9 +341,9 @@
         <view v-if="llm.testError" class="status-slot"><AppNotice tone="danger" :text="llm.testError" /></view>
       </AppCard>
 
-      <AppCard>
+      <AppCard class="account-danger">
         <view class="card-head">
-          <SectionTitle icon="info" title="危险区" />
+          <SectionTitle icon="info" title="账号注销" />
           <AppButton variant="ghost" size="sm" :icon="dangerOpen ? 'arrow-up' : 'arrow-down'" :aria-expanded="dangerOpen" @click="toggleDanger">{{ dangerOpen ? '收起' : '展开注销账号' }}</AppButton>
         </view>
         <view v-if="dangerOpen" class="danger-body">
@@ -385,7 +379,7 @@
         <SectionTitle icon="locked" title="隐私与边界" />
         <view class="bullet-list">
           <text class="bullet-item">· 仅在你主动提交时保存账号、装备、行程与模拟足垫记录；不采集真实位置轨迹与原始压力波形。</text>
-          <text class="bullet-item">· 验证码 10 分钟有效，密码使用 scrypt 哈希存储，验证码只存 HMAC 摘要；登录令牌使用 JWT 并可在设备页单独下线。</text>
+          <text class="bullet-item">· 验证码 10 分钟内有效。可在设备列表中退出其他设备。</text>
           <text class="bullet-item">· 平台是行前规划与安全辅助工具，不是医疗器械、导航或救援机构；天气与开放状态请以官方为准。</text>
         </view>
       </AppCard>
@@ -554,10 +548,9 @@ function startCooldown(seconds: number): void {
 
 /* —— 派生状态 —— */
 const loggedIn = computed(() => Boolean(session.token && session.user));
-const platformLabel = computed(() => PLATFORM_LABELS[currentPlatform] || 'H5 / PC Web');
 const smtpStatusLabel = computed(() => {
-  if (auth.devMode) return '演示模式（devCode）';
-  return auth.smtpConfigured ? 'SMTP 已配置' : 'SMTP 未配置';
+  if (auth.devMode) return '演示模式';
+  return auth.smtpConfigured ? '邮箱验证可用' : '邮箱验证暂不可用';
 });
 const purpose = computed<Purpose>(() => (tab.value === 'register' ? 'register' : tab.value === 'reset' ? 'reset' : 'login'));
 const emailValid = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()));
@@ -1107,12 +1100,7 @@ onUnmounted(() => {
   letter-spacing: var(--he-tracking-zh-title);
   color: var(--he-color-text);
 }
-.auth-desc {
-  font-size: var(--he-fs-13);
-  line-height: var(--he-leading-zh);
-  color: var(--he-color-muted);
-  max-width: 36em;
-}
+
 .auth-points {
   display: flex;
   flex-direction: column;
@@ -1353,6 +1341,7 @@ onUnmounted(() => {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--he-space-4);
   }
+  .auth-main { order: -1; }
   .auth-aside {
     padding-right: 0;
     padding-bottom: var(--he-space-4);
@@ -1391,4 +1380,11 @@ onUnmounted(() => {
     flex: 1 1 160px;
   }
 }
+.user-monogram { width:56px; height:56px; background:#C6F36B; color:#14261C; border:2px solid #14261C; border-radius:50%; display:grid; place-items:center; font-size:24px; font-weight:700; margin-bottom:12px; }
+.account-layout :deep(.account-danger) { border-color:#BC5844 !important; background:#FFF4EF !important; }
+.device-row.current { background:#EDF6DD; border-color:#84AF74; }
+.device-ua { overflow-wrap:anywhere; }
+.auth-main { min-width:0; }
+.auth-points { line-height:1.7; }
+@media(max-width:560px){.auth-aside { border:0; padding-top:20px; }}
 </style>
