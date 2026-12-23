@@ -433,7 +433,7 @@ defineExpose({ startPick });
 }
 .cam-btn:focus-visible { outline: 3px solid #FF6B3A; outline-offset: 2px; }
 .cam-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pop-ink); }
-.cam-overlay { position: fixed; inset: 0; z-index: 130; background: rgba(10, 20, 15, 0.5); display: flex; align-items: flex-end; justify-content: center; padding: 24px 12px calc(16px + env(safe-area-inset-bottom)); }
+.cam-overlay { position: fixed; inset: 0; z-index: 130; background: rgba(10, 20, 15, 0.5); display: flex; align-items: flex-end; justify-content: center; padding: 24px 12px calc(16px + var(--syz-safe-bottom)); }
 .cam-sheet { width: min(680px, 100%); max-height: 88vh; overflow-y: auto; background: var(--he-color-panel); color: var(--he-color-text); border: 2.5px solid var(--he-color-border); border-radius: 26px; box-shadow: 6px 6px 0 var(--pop-ink); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .cam-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cam-title { font-size: 17px; font-weight: 800; color: var(--he-color-text); }

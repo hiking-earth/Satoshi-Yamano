@@ -122,12 +122,15 @@ void (null as unknown as AgentRecommendations);
 .earth-stage { width: 100%; height: 100%; }
 .earth-agent-col { min-height: 0; min-width: 0; height: 100%; }
 .earth-layout.mobile {
-  /* 移动端：顶部品牌栏 + 底部悬浮导航之间固定一屏，舞台约 40vh，Agent 面板占满剩余高度并内部滚动，
-     保证输入行（相机/麦克风/发送）始终在底部导航上方可见 */
-  display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 58px); min-height: 540px;
-  padding: 6px 10px calc(84px + env(safe-area-inset-bottom)); box-sizing: border-box; overflow: hidden;
+  /* 移动端：顶部品牌栏 + 底部悬浮导航之间固定一屏。
+     高度用 100dvh 扣除外壳顶部安全区/底部安全区与导航预留（80px = 悬浮导航 64 + 下边距 10 + 间隙 6），
+     避免 iOS Safari 地址栏折叠时 100vh 偏大导致底栏悬空或内容被工具栏截断。 */
+  display: flex; flex-direction: column; gap: 10px;
+  height: calc(100dvh - 58px - var(--syz-safe-top) - var(--syz-safe-bottom));
+  min-height: 480px;
+  padding: 4px 10px 80px; box-sizing: border-box; overflow: hidden;
 }
-.earth-layout.mobile .earth-stage { height: 38vh; min-height: 210px; flex: none; }
+.earth-layout.mobile .earth-stage { height: clamp(180px, 28dvh, 240px); min-height: 0; flex: none; }
 .earth-layout.mobile .earth-agent-col { flex: 1; min-height: 0; height: auto; }
 @media (max-width: 1100px) and (min-width: 901px) {
   .earth-layout { grid-template-columns: minmax(0, 1fr) 360px; padding: 0 14px 14px; gap: 12px; }

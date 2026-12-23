@@ -393,7 +393,7 @@ onUnmounted(() => {
 .voice-dots .dot:nth-child(3) { animation-delay: 0.3s; }
 .voice-overlay {
   position: fixed; inset: 0; z-index: 120; background: rgba(10, 20, 15, 0.42);
-  display: flex; align-items: flex-end; justify-content: center; padding: 0 14px calc(110px + env(safe-area-inset-bottom));
+  display: flex; align-items: flex-end; justify-content: center; padding: 0 14px calc(110px + var(--syz-safe-bottom));
 }
 .voice-panel {
   width: min(420px, 100%); background: var(--he-color-panel); color: var(--he-color-text);

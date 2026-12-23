@@ -202,10 +202,10 @@ onLoad((query) => {
 .bullet-line { display: block; font-size: var(--he-fs-13); line-height: var(--he-leading-zh); color: var(--he-color-body-soft); }
 .uncertainty { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
 .uncertainty-label { font-size: var(--he-fs-12); color: #854400; }
-.sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #FFFDF7; border-top: 1px solid var(--he-color-border); backdrop-filter: var(--he-glass-filter); }
+.sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 10px 16px calc(10px + var(--syz-safe-bottom)); background: #FFFDF7; border-top: 1px solid var(--he-color-border); backdrop-filter: var(--he-glass-filter); }
 @media (max-width: 900px) {
   /* 固定操作位于导航上方，安全区只计算一次。 */
-  .sticky-cta { bottom: calc(86px + env(safe-area-inset-bottom)); left: 10px; right: 10px; padding: 6px; gap: 6px; border: 2px solid #14261C; border-radius: 24px; background: #FFFDF7; }
+  .sticky-cta { bottom: calc(86px + var(--syz-safe-bottom)); left: 10px; right: 10px; padding: 6px; gap: 6px; border: 2px solid #14261C; border-radius: 24px; background: #FFFDF7; }
 }
 @media (max-width: 767px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

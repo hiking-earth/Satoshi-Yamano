@@ -68,7 +68,11 @@ onUnmounted(() => unregisterFeedback(handlers));
 .page-shell {
   position: relative;
   min-height: 100vh;
-  padding-bottom: env(safe-area-inset-bottom);
+  min-height: 100dvh;
+  box-sizing: border-box;
+  /* 顶部避让 iOS 状态栏（viewport-fit=cover 时页面顶到屏幕顶端）；底部仅 PWA/壳叠加安全区 */
+  padding-top: var(--syz-safe-top);
+  padding-bottom: var(--syz-safe-bottom);
 }
 .page-shell-fluid {
   position: relative;

@@ -1473,7 +1473,7 @@ onUnmounted(() => {
 .mine-swatches { display: flex; gap: 4px; flex: none; }
 .mine-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--he-color-border); }
 .mine-row-go { font-size: 13px; font-weight: 800; color: var(--he-color-info); flex: none; }
-.theme-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(10, 20, 15, 0.5); display: flex; align-items: flex-end; justify-content: center; padding: 20px 12px calc(16px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.theme-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(10, 20, 15, 0.5); display: flex; align-items: flex-end; justify-content: center; padding: 20px 12px calc(16px + var(--syz-safe-bottom)); box-sizing: border-box; }
 .theme-sheet { width: min(860px, 100%); max-height: 86vh; overflow-y: auto; background: var(--he-color-panel); color: var(--he-color-text); border: 2.5px solid var(--he-color-border); border-radius: 26px; box-shadow: 6px 6px 0 var(--pop-ink); padding: 16px; box-sizing: border-box; }
 .theme-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .theme-title { font-size: 17px; font-weight: 800; color: var(--he-color-text); }

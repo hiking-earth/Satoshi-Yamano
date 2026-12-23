@@ -540,7 +540,7 @@ onMounted(() => {
 .plan-score { font-family: var(--he-font-num); font-weight: 800; color: var(--he-color-text); }
 .follow-ups { display: flex; flex-wrap: wrap; gap: 6px; }
 .follow-chip { font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; }
-.agent-input-row { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1.5px dashed var(--he-line); background: var(--he-color-panel); display: flex; flex-direction: column; gap: 4px; }
+.agent-input-row { padding: 8px 10px; border-top: 1.5px dashed var(--he-line); background: var(--he-color-panel); display: flex; flex-direction: column; gap: 4px; }
 .agent-row-line { display: flex; align-items: center; gap: 6px; }
 .agent-input {
   flex: 1; min-width: 0; height: 44px; border-radius: 999px; border: 2px solid var(--he-color-border);
@@ -562,7 +562,15 @@ onMounted(() => {
   .agent-scroll { padding: 12px 14px; }
 }
 @media (max-width: 900px) {
-  .agent-panel { border-radius: 28px 28px 0 0; border-bottom: 0; }
+  /* 移动端面板是独立卡片（下方还有悬浮导航），保持四边圆角与投影，避免与地球舞台硬投影粘连成粗黑缝 */
+  .agent-panel { border-radius: 24px; border-bottom: 2px solid var(--he-color-border); box-shadow: 4px 4px 0 var(--pop-ink); }
+  .agent-head { padding: 10px 12px 7px; }
+  .agent-scroll { padding: 8px 10px; }
+  .agent-empty { gap: 8px; padding: 6px 2px 4px; }
+  .agent-empty-title { font-size: 13px; }
+  .agent-prompts { gap: 6px; }
+  .agent-prompt { padding: 8px 11px; font-size: 12.5px; box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
+  .agent-empty-note { font-size: 10.5px; line-height: 1.5; }
 }
 @media (prefers-reduced-motion: reduce) {
   .typing-dot, .send-spinner { animation: none !important; }

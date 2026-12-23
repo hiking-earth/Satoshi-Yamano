@@ -214,7 +214,7 @@ onShow(() => {
 .fm-comments { font-size: 12px; font-weight: 700; color: var(--he-color-muted); }
 .fm-more { display: flex; justify-content: center; padding: 10px 0; }
 .fm-fab {
-  position: fixed; right: 20px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 60;
+  position: fixed; right: 20px; bottom: calc(96px + var(--syz-safe-bottom)); z-index: 60;
   display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 18px; border-radius: 999px;
   background: var(--he-color-caution, #FF6B3A); color: #14261C; border: 2.5px solid var(--he-color-border);
   box-shadow: 3px 3px 0 var(--pop-ink); font-size: 14px; font-weight: 800; cursor: pointer;
