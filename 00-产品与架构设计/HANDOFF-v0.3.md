@@ -185,3 +185,8 @@
 - 视觉/语音模型需在服务器 `.env` 配置 `VISION_MODEL`/`ASR_MODEL`（及对应密钥）后才启用；当前本地与服务器未配置时按钮可用但点击给出明确不可用提示。拍照识别卡仅在前端对话流展示（`GET /api/agent/messages` 不持久化扫描卡，满足"不落盘图片"红线）。
 - 论坛编辑/删除入口：详情页提供评论删除与举报；帖子编辑接口已提供但暂无前端编辑页（发帖/删除自己的帖子可按需补）。
 - 行程详情、路线详情等子页在 same-route 查询参数切换时依赖 H5 `onShow` + `hashchange` 兜底（路线页已处理）。
+
+### 13.1 线上补充修复（2026-12-23，commit b0648ff，已部署）
+- 移动端地球页改为「一屏固定」布局：`.earth-layout.mobile` 高度 `calc(100vh - 58px)` 且 `overflow: hidden`，舞台 38vh、Agent 面板 `flex:1; min-height:0` 内部滚动，输入行（相机/输入框/麦克风/发送）始终在底部悬浮导航上方可见。
+- 装备页 `<AgentCamera hide-trigger>`：移除与顶部「拍照入库」按钮重复的悬浮相机按钮，保留同一识别流程。
+- 验证：`vue-tsc` 0 错、前端单测 4/4、H5 与 mp-weixin 重新构建（AppID 仍 `wx73248e013d48b534`）；线上 `https://shanyezhitu.nanyuai.top` 云助手重建容器后 `/api/health` = `v0.0.3`；`tests/v04_smoke.py` 线上 **42/42 PASS**；`tests/v05_prod_check.py` 线上 **6/6 PASS**（移动端输入行 bottom=742 < 底栏 top=770、装备页 cam-btn=0、桌面/移动无 pageerror）。
