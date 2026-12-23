@@ -7,6 +7,7 @@
 <template>
   <view class="cam-wrap">
     <view
+      v-if="!hideTrigger"
       class="cam-btn"
       role="button"
       tabindex="0"
@@ -142,7 +143,7 @@ import { upload } from '@/api/http';
 import { navigateSafe, withQuery } from '@/services/nav';
 import type { GearScanItem, GearScanResult } from '@/types';
 
-const props = withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: false });
+const props = withDefaults(defineProps<{ disabled?: boolean; hideTrigger?: boolean }>(), { disabled: false, hideTrigger: false });
 const emit = defineEmits<{
   (e: 'scanned', result: GearScanResult): void;
   (e: 'saved', payload: { scanId: string; count: number }): void;

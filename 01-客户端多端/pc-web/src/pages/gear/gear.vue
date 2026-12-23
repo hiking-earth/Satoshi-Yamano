@@ -18,7 +18,7 @@
       <view class="gear-tab" :class="{ on: gearTab === 'recs' }" role="tab" tabindex="0" :aria-selected="gearTab === 'recs' ? 'true' : 'false'" @click="gearTab = 'recs'" @keydown.enter.prevent="gearTab = 'recs'">推荐装备库</view>
     </view>
     <!-- 拍照识别入口（库存流程见 AgentCamera：预览→识别→确认卡→批量入库） -->
-    <AgentCamera ref="cameraRef" @saved="onScanSaved" />
+    <AgentCamera ref="cameraRef" hide-trigger @saved="onScanSaved" />
 
     <view v-if="gearTab === 'mine'">
 
