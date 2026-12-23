@@ -9,8 +9,9 @@
  * 生产构建下本模块仅被 DEV 分支引用，随摇树移除；模块顶层无副作用。
  */
 import type {
-  AgentResponse, AgentTraceItem, GearRecord, InsoleSession, LLMConfigResponse, Meta,
-  PlanResponse, PlatformInfo, Route, Trip, WeatherDay, WeatherWindow,
+  AgentMessageRecord, AgentRecommendations, AgentResponse, AgentTraceItem, ForumPost, GearRecommendation, GearRecord,
+  GearScanResult, InsoleSession, LLMConfigResponse, Meta, PlanResponse, PlatformInfo, Route, Trip, UserRoute,
+  WeatherDay, WeatherWindow,
 } from '@/types';
 import { DemoApiError } from './demo-error';
 import {
@@ -186,6 +187,7 @@ function buildDemoPlan(raw: Record<string, unknown>): PlanResponse {
 const INTENTS: Record<string, string[]> = {
   insole: ['足垫', '步态', '步频', '平衡', '触地', '冲击', '压力分区', '疲劳', '鞋垫数据'],
   weather: ['天气', '气温', '降雨', '降水', '预报', '风力', '温度', '天气窗口'],
+  recommend_gear: ['推荐装备', '装备推荐', '买什么', '买装备', '需要买', '选购', '推荐点装备', '推荐些装备', '装备怎么买'],
   gear: ['装备账本', '我的装备', '鞋袜', '成本', '次均', '每公里', '更换', '账本', '装备清单', '带什么'],
   account: ['账号', '登录', '注册', '邮箱', '验证码', '设备', '多端'],
 };
@@ -218,6 +220,9 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
   }
   const intent = detectIntent(message);
   const trace: AgentTraceItem[] = [{ tool: 'intent_router', args: { message: message.slice(0, 80) }, summary: `识别意图：${intent}` }];
+  const owner = ownerOf(ctx);
+  const recommendations: AgentRecommendations = { routes: [], gear: [] };
+  let mapFocus: { lat: number; lon: number; zoom: number; routeId: string } | undefined;
   let reply = '';
   let plan: PlanResponse | undefined;
 
@@ -251,6 +256,25 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
         reply = lines.join('\n');
       }
     }
+  } else if (intent === 'recommend_gear') {
+    ensureSeeded(owner, ctx);
+    const d = getDb();
+    const list = d.gearRecs.get(owner) || [];
+    const items = list.filter((item) => item.status === 'active').slice(0, 4);
+    const gearCards = items.map((item) => ({
+      id: item.id, name: item.name, category: item.category, priceRange: item.priceRange, reason: item.reason,
+      sourceType: item.sourceType, sourceUrl: item.sourceUrl, sourceTitle: item.sourceTitle,
+      retrievedAt: item.retrievedAt, uncertainty: item.uncertainty,
+    }));
+    recommendations.gear = gearCards;
+    trace.push({ tool: 'web_search_gear', args: { provider: 'builtin', online: false }, summary: `未联网 · 来自内置装备库（演示模式），候选 ${gearCards.length} 条` });
+    const lines = ['按「徒步登山」场景为你整理了几条装备建议（演示模式：未配置搜索服务，使用内置装备库）：'];
+    for (const card of gearCards) {
+      const price = card.priceRange.length >= 2 ? `参考价 ¥${card.priceRange[0]}–${card.priceRange[1]}` : '参考价未核实';
+      lines.push(`· ${card.name}（${card.category}，${price}）：${card.reason}`);
+    }
+    lines.push('说明：装备建议为通用行前参考，不是医疗器械、不做任何功效宣称；价格与库存请以商家页面为准。推荐已写入「装备 → 推荐装备库」。');
+    reply = lines.join('\n');
   } else if (intent === 'gear') {
     const owner = ownerOf(ctx);
     ensureSeeded(owner, ctx);
@@ -279,8 +303,7 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
     reply = '账号体系已迁移到本平台：支持邮箱验证码注册/登录、密码登录、重置密码、多端设备会话管理与账号注销。'
       + '登录后在「我的」页可查看当前登录设备，跨端使用同一邮箱账号同步装备账本、行程与足垫记录；'
       + '未登录时数据按浏览器匿名标识隔离。';
-  } else {
-    // plan 意图：完整规则链路 + trace（照抄 agent._plan_tools）
+  } else {    // plan 意图：完整规则链路 + trace（照抄 agent._plan_tools）
     const raw: Record<string, unknown> = { ...((body.brief as Record<string, unknown>) || {}) };
     raw.query = raw.query || message;
     const brief = normalizeBrief(raw);
@@ -291,6 +314,15 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
     trace.push({ tool: 'build_plan', args: { options: plan.options.length }, summary: `生成 ${plan.options.length} 套方案，首选 ${plan.options[0] ? plan.options[0].route.name : '无'}` });
     if (plan.options.length) {
       const top = plan.options[0];
+      recommendations.routes = plan.options.map((option) => ({
+        routeId: option.route.id, name: option.route.name, score: option.score,
+        reason: `${option.role}：${option.reasons[0] || ''}`,
+        lat: option.route.center.lat, lon: option.route.center.lon, inLibrary: true,
+        region: option.route.region, distanceKm: option.route.distanceKm, ascentM: option.route.ascentM,
+        durationHours: option.route.durationHours, updatedAt: option.route.updatedAt,
+        sourceLabel: option.route.source.label,
+      }));
+      mapFocus = { lat: top.route.center.lat, lon: top.route.center.lon, zoom: 7.5, routeId: top.route.id };
       const w = plan.weather as WeatherWindow;
       trace.push({ tool: 'fetch_weather', args: { route: top.route.name, date: plan.brief.date || '' }, summary: w.available ? `天气可用：${w.target ? w.target.weather : ''}` : `天气不可用（${w.reason}），已明确降级` });
       const gear = top.gear.summary;
@@ -328,6 +360,18 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
   reply += '\n（本地演示数据：回复由规则引擎生成，未调用真实模型。）';
   const result: AgentResponse = { reply, mode: 'rule-agent', model: '', trace, generatedAt: nowIso() };
   if (plan) result.plan = plan;
+  if (recommendations.routes.length || recommendations.gear.length) result.recommendations = recommendations;
+  if (mapFocus) result.mapFocus = mapFocus;
+  // 演示模式同样持久化对话历史（内存态），供 GET /api/agent/messages 恢复
+  const nowMsg = nowIso();
+  const history = getDb().agentMessages.get(owner) || [];
+  history.push({ id: nextId('am'), role: 'user', content: message, cards: {}, generatedAt: nowMsg });
+  history.push({
+    id: nextId('am'), role: 'assistant', content: reply,
+    cards: result.recommendations ? { routes: recommendations.routes, gear: recommendations.gear } : {},
+    mode: 'rule-agent', model: '', generatedAt: nowMsg,
+  });
+  getDb().agentMessages.set(owner, history.slice(-50));
   return result;
 }
 
@@ -644,6 +688,208 @@ function simulateInsoleDemo(body: Record<string, unknown>, ctx: DemoContext) {
 
 /* ============ 分发与延迟 ============ */
 
+/* ============ v0.4 我的路线 / 推荐装备 / 论坛 / 偏好 / 对话历史（内存演示） ============ */
+
+function filterMyRoutes(list: UserRoute[], query: Record<string, string>): UserRoute[] {
+  let items = list;
+  if (query.source) items = items.filter((item) => item.source === query.source);
+  if (query.q) {
+    const keyword = query.q.toLowerCase();
+    items = items.filter((item) => `${item.title}${item.activity}${item.summary}`.toLowerCase().includes(keyword));
+  }
+  return items;
+}
+
+function createMyRouteDemo(body: Record<string, unknown>, ctx: DemoContext) {
+  const owner = ownerOf(ctx);
+  const d = getDb();
+  const source = String(body.source ?? 'manual');
+  if (!['ai', 'manual', 'favorite'].includes(source)) throw new DemoApiError(400, 'INVALID_ROUTE', '来源只能是 ai / manual / favorite');
+  const title = String(body.title ?? '').trim().slice(0, 100);
+  if (!title) throw new DemoApiError(400, 'INVALID_ROUTE', '路线标题不能为空');
+  const list = d.userRoutes.get(owner) || [];
+  const libraryId = source === 'favorite' ? String(body.libraryRouteId ?? '').slice(0, 80) : '';
+  if (source === 'favorite' && libraryId) {
+    const existing = list.find((item) => item.libraryRouteId === libraryId);
+    if (existing) return { item: existing };
+  }
+  const now = nowIso();
+  const item: UserRoute = {
+    id: nextId('mr'), source, libraryRouteId: libraryId, title,
+    activity: String(body.activity ?? '').slice(0, 30), summary: String(body.summary ?? '').slice(0, 400),
+    distanceKm: Number(body.distanceKm) || 0, ascentM: Number(body.ascentM) || 0, durationHours: Number(body.durationHours) || 0,
+    difficulty: String(body.difficulty ?? '').slice(0, 20), score: Number(body.score) || 0,
+    lat: typeof body.lat === 'number' ? body.lat : null, lon: typeof body.lon === 'number' ? body.lon : null,
+    plan: (body.plan as Record<string, unknown>) || {}, createdAt: now, updatedAt: now,
+  };
+  list.unshift(item);
+  d.userRoutes.set(owner, list);
+  return { item };
+}
+
+function updateMyRouteDemo(id: string, body: Record<string, unknown>, ctx: DemoContext) {
+  const owner = ownerOf(ctx);
+  const list = getDb().userRoutes.get(owner) || [];
+  const target = list.find((item) => item.id === id);
+  if (!target) throw new DemoApiError(404, 'ROUTE_NOT_FOUND', '我的路线不存在');
+  if (body.title !== undefined) {
+    const title = String(body.title).trim().slice(0, 100);
+    if (!title) throw new DemoApiError(400, 'INVALID_ROUTE', '路线标题不能为空');
+    target.title = title;
+  }
+  if (body.summary !== undefined) target.summary = String(body.summary).slice(0, 400);
+  if (body.source !== undefined) {
+    if (!['ai', 'manual', 'favorite'].includes(String(body.source))) throw new DemoApiError(400, 'INVALID_ROUTE', '来源只能是 ai / manual / favorite');
+    target.source = String(body.source);
+  }
+  target.updatedAt = nowIso();
+  return { item: target };
+}
+
+function addRecDemo(owner: string, data: Record<string, unknown>) {
+  const d = getDb();
+  const list = d.gearRecs.get(owner) || [];
+  const name = String(data.name ?? '').trim().slice(0, 80);
+  const category = String(data.category ?? '其他').slice(0, 20) || '其他';
+  if (name.length < 2) throw new DemoApiError(400, 'INVALID_RECOMMENDATION', '装备名称至少 2 个字');
+  const existing = list.find((item) => item.name === name && item.category === category);
+  if (existing) return { item: existing, created: false };
+  const now = nowIso();
+  const item: GearRecommendation = {
+    id: nextId('rec'), name, category, priceRange: Array.isArray(data.priceRange) ? (data.priceRange as number[]) : [],
+    reason: String(data.reason ?? '').slice(0, 400), sourceType: String(data.sourceType ?? 'builtin'),
+    sourceUrl: String(data.sourceUrl ?? '').slice(0, 500), sourceTitle: String(data.sourceTitle ?? '').slice(0, 160),
+    sourcePostId: String(data.sourcePostId ?? '').slice(0, 64), authorName: String(data.authorName ?? '').slice(0, 40),
+    retrievedAt: String(data.retrievedAt ?? now), uncertainty: String(data.uncertainty ?? '').slice(0, 200) || '信息来自推荐来源，请以商家页面和自身情况为准。',
+    status: 'active', createdAt: now,
+  };
+  list.unshift(item);
+  d.gearRecs.set(owner, list);
+  return { item, created: true };
+}
+
+function validForumText(text: string, field: string): void {
+  const blocked = ['治疗', '治愈', '根治', '包治', '保命', '预防疾病', '神药', '加微信', '代购', '刷单', '博彩'];
+  for (const word of blocked) {
+    if (text.includes(word)) throw new DemoApiError(400, 'INVALID_CONTENT', `${field}包含禁止内容（${word}），请修改后重试`);
+  }
+  if (/javascript\s*:/i.test(text)) throw new DemoApiError(400, 'INVALID_CONTENT', `${field}中的链接只允许 http/https`);
+}
+
+function publicPostDemo(post: ForumPost & { _owner?: string }, owner: string): ForumPost {
+  const d = getDb();
+  const likes = d.forumLikes.get(post.id) || new Set<string>();
+  return { ...post, liked: likes.has(owner), likes: likes.size, comments: d.forumComments.filter((c) => c.postId === post.id).length };
+}
+
+function createPostDemo(body: Record<string, unknown>, ctx: DemoContext) {
+  const { user } = requireAuth(ctx);
+  const title = String(body.title ?? '').trim();
+  const text = String(body.body ?? '').trim();
+  const category = String(body.category ?? 'qa');
+  if (!['gear', 'route', 'qa'].includes(category)) throw new DemoApiError(400, 'INVALID_CONTENT', '分类只能是 gear / route / qa');
+  if (title.length < 4 || title.length > 60) throw new DemoApiError(400, 'INVALID_CONTENT', '标题需为 4–60 字');
+  if (text.length < 10 || text.length > 5000) throw new DemoApiError(400, 'INVALID_CONTENT', '正文需为 10–5000 字');
+  validForumText(title, '标题');
+  validForumText(text, '正文');
+  const tags = (Array.isArray(body.tags) ? (body.tags as string[]) : []).slice(0, 5).map((tag) => String(tag).trim().slice(0, 12)).filter(Boolean);
+  const now = nowIso();
+  const post: ForumPost & { _owner?: string } = {
+    id: nextId('fp'), _owner: `user:${user.id}`, title, body: text, category,
+    categoryLabel: category === 'gear' ? '推荐装备' : category === 'route' ? '路线分享' : '经验问答',
+    tags, routeId: String(body.routeId ?? '').slice(0, 80), routeName: String(body.routeName ?? '').slice(0, 100),
+    gearName: String(body.gearName ?? '').slice(0, 80), images: [], likes: 0, comments: 0, liked: false,
+    authorName: user.nickname || user.email.split('@')[0], createdAt: now, updatedAt: now,
+  };
+  getDb().forumPosts.unshift(post);
+  return { post: publicPostDemo(post, ownerOf(ctx)) };
+}
+
+function listPostsDemo(query: Record<string, string>, ctx: DemoContext) {
+  const d = getDb();
+  const owner = ownerOf(ctx);
+  let items = d.forumPosts.filter((post) => !query.category || post.category === query.category);
+  if (query.q) {
+    const keyword = query.q.toLowerCase();
+    items = items.filter((post) => `${post.title}${post.body}${post.gearName}${post.routeName}${post.tags.join(' ')}`.toLowerCase().includes(keyword));
+  }
+  if (query.sort === 'hot') {
+    items = [...items].sort((a, b) => (b.likes + b.comments) - (a.likes + a.comments));
+  }
+  const page = Math.max(1, Number(query.page) || 1);
+  const pageSize = Math.min(50, Math.max(1, Number(query.pageSize) || 20));
+  const total = items.length;
+  const start = (page - 1) * pageSize;
+  return { items: items.slice(start, start + pageSize).map((post) => publicPostDemo(post, owner)), total, page, pageSize, hasMore: start + pageSize < total };
+}
+
+function gearScanDemo(file: File | Blob, filename: string, fileSize: number): GearScanResult {
+  if (fileSize > 8 * 1024 * 1024) throw new DemoApiError(413, 'IMAGE_TOO_LARGE', '图片超过 8MB，请压缩后重试');
+  if (!/\.(jpe?g|png|webp|heic)$/i.test(filename) && !(file && file.type.startsWith('image/'))) {
+    throw new DemoApiError(400, 'INVALID_IMAGE', '仅支持 JPG / PNG / WebP / HEIC 图片');
+  }
+  return {
+    scanId: nextId('scan'),
+    items: [
+      { name: '防滑徒步鞋', category: '鞋靴', brand: '', model: '', condition: 'good', confidence: 0.86, estimatedPrice: 500, notes: '鞋底齿纹清晰，鞋面有轻微使用痕迹（演示识别结果）' },
+      { name: '速干袜', category: '匹配袜', brand: '', model: '', condition: 'worn', confidence: 0.54, estimatedPrice: null, notes: '磨损较明显，需要核对（演示识别结果）' },
+    ],
+    sceneNote: '演示识别：画面中有 1 双徒步鞋与 1 双袜子',
+    uncertain: ['品牌无法确认', '第二件置信度较低，请核对'],
+    model: 'demo-vision', provider: 'deepseek-vision', elapsedMs: 820,
+  };
+}
+
+function gearBulkDemo(body: Record<string, unknown>, ctx: DemoContext) {
+  const owner = ownerOf(ctx);
+  ensureSeeded(owner, ctx);
+  const items = Array.isArray(body.items) ? body.items as Record<string, unknown>[] : [];
+  if (items.length < 1 || items.length > 10) throw new DemoApiError(400, 'INVALID_GEAR', '批量入库需 1–10 件装备');
+  const normalized = items.map((item, index) => {
+    try {
+      return sanitizeGearInput(item);
+    } catch (error) {
+      throw new DemoApiError(400, 'INVALID_GEAR', `第 ${index + 1} 件装备无效：${error instanceof Error ? error.message : '格式错误'}`);
+    }
+  });
+  const d = getDb();
+  const now = nowIso();
+  const created: GearRecord[] = normalized.map((data) => enrichGear({
+    id: nextId('g'), name: '', category: '其他', brand: '', size: '', purchaseDate: '', notes: '',
+    purchasePrice: 0, uses: 0, distanceKm: 0, washCount: 0,
+    metrics: { costPerUse: null, costPerKm: null, totalCost: 0 }, health: { level: '良好', text: '' },
+    createdAt: now, updatedAt: now, ...data,
+  } as GearRecord));
+  d.gear.set(owner, [...created, ...(d.gear.get(owner) || [])]);
+  return { items: created, count: created.length };
+}
+
+async function uploadDemo(pathname: string, content: { file: Blob | string; filename: string; form: Record<string, string> }): Promise<unknown> {
+  const file = content.file;
+  const size = typeof file === 'string' ? 0 : file.size;
+  if (pathname === '/api/agent/gear-scan') {
+    if (consumeFailNext()) throw new DemoApiError(502, 'VISION_FAILED', '识别服务调用失败，请重试或手动登记（演示注入）');
+    return gearScanDemo(file as File | Blob, content.filename, size);
+  }
+  if (pathname === '/api/agent/transcribe') {
+    await new Promise((resolve) => setTimeout(resolve, panelState.slowMo ? 1800 : 600));
+    if (consumeFailNext()) throw new DemoApiError(502, 'ASR_FAILED', '语音转写失败，请重试或直接输入文字（演示注入）');
+    const duration = Number(content.form.durationMs || 0);
+    if (duration && duration < 600) throw new DemoApiError(400, 'AUDIO_TOO_SHORT', '说话时间太短');
+    const text = content.filename.includes('装备') ? '去山里两天需要带什么装备' : '周末想在北京周边徒步半天，新手，预算 500';
+    return { text, language: 'zh', durationMs: duration || 2000, model: 'demo-asr', provider: 'deepseek-asr', elapsedMs: 600 };
+  }
+  throw new DemoApiError(404, 'NOT_FOUND', '接口不存在（演示模式）');
+}
+
+/** 演示层 multipart 上传：由 api/http.ts 的 upload() 在 DEV 且演示模式时调用 */
+export function demoUploadRequest<T>(path: string, content: { file: Blob | string; filename: string; fieldName: string; form: Record<string, string> }, ctx: DemoContext): Promise<T> {
+  void ctx;
+  const qIndex = path.indexOf('?');
+  const pathname = qIndex >= 0 ? path.slice(0, qIndex) : path;
+  return uploadDemo(pathname, content) as Promise<T>;
+}
+
 function parseQuery(queryStr: string): Record<string, string> {
   const query: Record<string, string> = {};
   if (!queryStr) return query;
@@ -690,14 +936,19 @@ function dispatch(method: string, pathname: string, query: Record<string, string
     return { platform: matrix[key], all: Object.keys(matrix) };
   }
 
-  /* —— 路线（列表按后端语义剥离 elevationProfile/track） —— */
+  /* —— 路线（列表按后端语义剥离 elevationProfile/track；v0.4 支持 q/activity/difficulty/region 过滤） —— */
   if (method === 'GET' && pathname === '/api/routes') {
-    const routes = SEED_ROUTES.map((route) => {
+    let routes = SEED_ROUTES.map((route) => {
       const { elevationProfile, track, ...summary } = route;
       void elevationProfile;
       void track;
       return summary;
     });
+    const keyword = (query.q || '').trim().toLowerCase();
+    if (keyword) routes = routes.filter((route) => `${route.name}${route.region}${route.summary}${route.type}${route.difficulty}`.toLowerCase().includes(keyword));
+    if (query.activity) routes = routes.filter((route) => route.type === query.activity);
+    if (query.difficulty) routes = routes.filter((route) => route.difficulty === query.difficulty);
+    if (query.region) routes = routes.filter((route) => route.region.includes(query.region));
     return { version: VERSION, routes };
   }
   if (method === 'GET' && pathname.startsWith('/api/routes/')) {
@@ -719,8 +970,90 @@ function dispatch(method: string, pathname: string, query: Record<string, string
 
   /* —— Agent —— */
   if (method === 'POST' && pathname === '/api/agent/chat') return agentChatDemo(body, ctx);
+  if (pathname === '/api/agent/messages') {
+    const owner = ownerOf(ctx);
+    if (method === 'GET') {
+      ensureSeeded(owner, ctx);
+      return { items: getDb().agentMessages.get(owner) || [] };
+    }
+    if (method === 'DELETE') {
+      const removed = (getDb().agentMessages.get(owner) || []).length;
+      getDb().agentMessages.set(owner, []);
+      return { ok: true, removed };
+    }
+  }
+
+  /* —— v0.4 我的路线 / 推荐装备库 / 偏好 —— */
+  if (method === 'GET' && pathname === '/api/me/routes') {
+    const owner = ownerOf(ctx);
+    ensureSeeded(owner, ctx);
+    const items = filterMyRoutes(getDb().userRoutes.get(owner) || [], query);
+    return { items, total: items.length };
+  }
+  if (method === 'POST' && pathname === '/api/me/routes') return createMyRouteDemo(body, ctx);
+  if (pathname.startsWith('/api/me/routes/')) {
+    const id = pathname.slice('/api/me/routes/'.length);
+    const owner = ownerOf(ctx);
+    if (method === 'PUT') return updateMyRouteDemo(id, body, ctx);
+    if (method === 'DELETE') {
+      const list = getDb().userRoutes.get(owner) || [];
+      const index = list.findIndex((item) => item.id === id);
+      if (index < 0) throw new DemoApiError(404, 'ROUTE_NOT_FOUND', '我的路线不存在');
+      list.splice(index, 1);
+      return { ok: true };
+    }
+  }
+  if (pathname === '/api/account/preferences' && (method === 'GET' || method === 'PUT')) {
+    const { user } = requireAuth(ctx);
+    const key = `user:${user.id}`;
+    if (method === 'GET') return { theme: getDb().preferences.get(key) || 'alpine-pop', updatedAt: '' };
+    const theme = String(body.theme ?? '');
+    if (!['alpine-pop', 'trail-neon', 'mist-mint', 'sunset-ridge', 'acid-cargo', 'editorial-zine', 'clay-pop'].includes(theme)) {
+      throw new DemoApiError(400, 'INVALID_THEME', '未知主题');
+    }
+    getDb().preferences.set(key, theme);
+    return { theme, updatedAt: nowIso() };
+  }
 
   /* —— 装备 —— */
+  if (method === 'POST' && pathname === '/api/gear/bulk') return gearBulkDemo(body, ctx);
+  if (pathname === '/api/gear/recommendations' && (method === 'GET' || method === 'POST')) {
+    const owner = ownerOf(ctx);
+    ensureSeeded(owner, ctx);
+    if (method === 'GET') {
+      let items = getDb().gearRecs.get(owner) || [];
+      if (query.source) items = items.filter((item) => item.sourceType === query.source);
+      if (query.category) items = items.filter((item) => item.category === query.category);
+      if (query.q) {
+        const keyword = query.q.toLowerCase();
+        items = items.filter((item) => `${item.name}${item.category}${item.reason}`.toLowerCase().includes(keyword));
+      }
+      return { items, total: items.length };
+    }
+    return addRecDemo(owner, body);
+  }
+  if (method === 'POST' && pathname === '/api/gear/recommendations/from-post') {
+    requireAuth(ctx);
+    const post = getDb().forumPosts.find((item) => item.id === String(body.postId ?? ''));
+    if (!post) throw new DemoApiError(404, 'POST_NOT_FOUND', '帖子不存在');
+    if (post.category !== 'gear' || !post.gearName) throw new DemoApiError(400, 'NOT_GEAR_POST', '仅「推荐装备」分类且填写了装备名的帖子可收录到装备库');
+    return addRecDemo(ownerOf(ctx), {
+      name: post.gearName, category: '其他', reason: post.title, sourceType: 'forum',
+      sourcePostId: post.id, sourceTitle: post.title, authorName: post.authorName, retrievedAt: post.createdAt,
+      uncertainty: '来自论坛用户分享，非平台实测；请结合帖子内容与自身需求判断。',
+    });
+  }
+  if (method === 'PUT' && pathname.startsWith('/api/gear/recommendations/')) {
+    const owner = ownerOf(ctx);
+    const id = pathname.slice('/api/gear/recommendations/'.length);
+    const list = getDb().gearRecs.get(owner) || [];
+    const target = list.find((item) => item.id === id);
+    if (!target) throw new DemoApiError(404, 'RECOMMENDATION_NOT_FOUND', '推荐装备不存在');
+    const status = String(body.status ?? '');
+    if (!['active', 'wishlist', 'ignored', 'owned'].includes(status)) throw new DemoApiError(400, 'INVALID_STATUS', '状态只能是 active / wishlist / ignored / owned');
+    target.status = status;
+    return { item: target };
+  }
   if (pathname === '/api/gear') {
     if (method === 'GET') return listGearDemo(ctx);
     if (method === 'POST') return createGearDemo(body, ctx);
@@ -729,6 +1062,76 @@ function dispatch(method: string, pathname: string, query: Record<string, string
     const id = pathname.slice('/api/gear/'.length);
     if (method === 'PUT') return updateGearDemo(id, body, ctx);
     if (method === 'DELETE') return deleteGearDemo(id, ctx);
+  }
+
+  /* —— 论坛 —— */
+  if (pathname === '/api/forum/posts') {
+    if (method === 'GET') return listPostsDemo(query, ctx);
+    if (method === 'POST') return createPostDemo(body, ctx);
+  }
+  if (pathname.startsWith('/api/forum/posts/')) {
+    const rest = pathname.slice('/api/forum/posts/'.length);
+    const [postId, action] = rest.split('/');
+    const d = getDb();
+    const post = d.forumPosts.find((item) => item.id === postId);
+    if (!post) throw new DemoApiError(404, 'POST_NOT_FOUND', '帖子不存在');
+    const owner = ownerOf(ctx);
+    if (!action && method === 'GET') {
+      return {
+        post: publicPostDemo(post, owner),
+        comments: d.forumComments.filter((item) => item.postId === postId).map((item) => ({ id: item.id, postId: item.postId, authorName: item.authorName, body: item.body, createdAt: item.createdAt })),
+      };
+    }
+    if (!action && method === 'PUT') {
+      const { user } = requireAuth(ctx);
+      if (post._owner !== `user:${user.id}`) throw new DemoApiError(403, 'FORBIDDEN', '只能编辑自己发布的帖子');
+      if (body.title !== undefined) { validForumText(String(body.title), '标题'); post.title = String(body.title).slice(0, 60); }
+      if (body.body !== undefined) { validForumText(String(body.body), '正文'); post.body = String(body.body).slice(0, 5000); }
+      post.updatedAt = nowIso();
+      return { post: publicPostDemo(post, owner) };
+    }
+    if (!action && method === 'DELETE') {
+      const { user } = requireAuth(ctx);
+      if (post._owner !== `user:${user.id}`) throw new DemoApiError(403, 'FORBIDDEN', '只能删除自己发布的帖子');
+      d.forumPosts = d.forumPosts.filter((item) => item.id !== postId);
+      d.forumComments = d.forumComments.filter((item) => item.postId !== postId);
+      return { ok: true };
+    }
+    if (action === 'like') {
+      const { user } = requireAuth(ctx);
+      const key = `user:${user.id}`;
+      const likes = d.forumLikes.get(postId) || new Set<string>();
+      if (method === 'POST') likes.add(key); else likes.delete(key);
+      d.forumLikes.set(postId, likes);
+      return { ok: true, liked: likes.has(key), likes: likes.size };
+    }
+    if (action === 'comments') {
+      if (method === 'GET') {
+        return { items: d.forumComments.filter((item) => item.postId === postId).map((item) => ({ id: item.id, postId: item.postId, authorName: item.authorName, body: item.body, createdAt: item.createdAt })) };
+      }
+      const { user } = requireAuth(ctx);
+      const text = String(body.body ?? '').trim();
+      if (text.length < 1 || text.length > 500) throw new DemoApiError(400, 'INVALID_CONTENT', '评论需为 1–500 字');
+      validForumText(text, '评论');
+      const created = { id: nextId('fc'), postId, _owner: `user:${user.id}`, authorName: user.nickname || user.email.split('@')[0], body: text, createdAt: nowIso() };
+      d.forumComments.push(created);
+      return { comment: { id: created.id, postId, authorName: created.authorName, body: text, createdAt: created.createdAt } };
+    }
+    if (action === 'report' && method === 'POST') {
+      requireAuth(ctx);
+      d.forumReports.push({ postId, owner, reason: String(body.reason ?? '').slice(0, 200), createdAt: nowIso() });
+      return { ok: true, message: '举报已记录，我们会尽快核查' };
+    }
+  }
+  if (method === 'DELETE' && pathname.startsWith('/api/forum/comments/')) {
+    const { user } = requireAuth(ctx);
+    const id = pathname.slice('/api/forum/comments/'.length);
+    const d = getDb();
+    const target = d.forumComments.find((item) => item.id === id);
+    if (!target) throw new DemoApiError(404, 'COMMENT_NOT_FOUND', '评论不存在');
+    if (target._owner !== `user:${user.id}`) throw new DemoApiError(403, 'FORBIDDEN', '只能删除自己的评论');
+    d.forumComments = d.forumComments.filter((item) => item.id !== id);
+    return { ok: true };
   }
 
   /* —— 行程 —— */

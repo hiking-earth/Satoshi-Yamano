@@ -2,67 +2,65 @@
   "pages": [
     {
       "path": "pages/index/index",
-      "style": {
-        "navigationBarTitleText": "山野智途 · 3D 地球"
-      }
+      "style": { "navigationBarTitleText": "山野智途 · 地球与搭子" }
     },
     {
       "path": "pages/plan/plan",
-      "style": {
-        "navigationBarTitleText": "路线规划"
-      }
+      "style": { "navigationBarTitleText": "规划" }
     },
     {
       "path": "pages/routes/routes",
-      "style": {
-        "navigationBarTitleText": "路线库"
-      }
+      "style": { "navigationBarTitleText": "路线" }
     },
     {
       "path": "pages/route/detail",
-      "style": {
-        "navigationBarTitleText": "路线详情"
-      }
+      "style": { "navigationBarTitleText": "路线详情" }
     },
     {
       "path": "pages/gear/gear",
-      "style": {
-        "navigationBarTitleText": "装备账本"
-      }
+      "style": { "navigationBarTitleText": "装备" }
     },
     {
       "path": "pages/insole/insole",
-      "style": {
-        "navigationBarTitleText": "足垫数据"
-      }
+      "style": { "navigationBarTitleText": "足垫数据" }
     },
     {
       "path": "pages/trips/trips",
-      "style": {
-        "navigationBarTitleText": "行程与报告"
-      }
+      "style": { "navigationBarTitleText": "行程" }
+    },
+    {
+      "path": "pages/forum/forum",
+      "style": { "navigationBarTitleText": "论坛" }
+    },
+    {
+      "path": "pages/forum/detail",
+      "style": { "navigationBarTitleText": "帖子详情" }
+    },
+    {
+      "path": "pages/forum/compose",
+      "style": { "navigationBarTitleText": "发帖" }
+    },
+    {
+      "path": "pages/trip/detail",
+      "style": { "navigationBarTitleText": "行程复盘" }
     },
     {
       "path": "pages/account/account",
-      "style": {
-        "navigationBarTitleText": "账号与多端"
-      }
+      "style": { "navigationBarTitleText": "我的" }
     },
     {
       "path": "pages/not-found/index",
-      "style": {
-        "navigationBarTitleText": "页面不存在"
-      }
+      "style": { "navigationBarTitleText": "页面不存在" }
     }
   ],
   "globalStyle": {
     "navigationStyle": "custom",
-    "backgroundColor": "#01030a",
-    "backgroundColorTop": "#01030a",
-    "backgroundColorBottom": "#01030a",
-    "backgroundTextStyle": "light",
-    "navigationBarTextStyle": "white",
-    "navigationBarBackgroundColor": "#01030a"
+    "backgroundColor": "#F6F1E3",
+    "backgroundColorTop": "#F6F1E3",
+    "backgroundColorBottom": "#F6F1E3",
+    "backgroundTextStyle": "dark",
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#F6F1E3"
   },
   "easycom": {
     "autoscan": true,

@@ -13,11 +13,11 @@ from fastapi import APIRouter, Request
 from ..deps import client_meta, get_settings, get_store, optional_auth, require_user
 from ..errors import ApiError
 from ..schemas import (
-    DeleteAccountInput, EmailCodeInput, LLMConfigInput, LoginInput, RegisterInput,
+    DeleteAccountInput, EmailCodeInput, LLMConfigInput, LoginInput, PreferencesInput, RegisterInput,
     ResetPasswordInput, UpdateProfileInput,
 )
 from ..services import agent as agent_service
-from ..services import auth, dsh_runtime, llm_config, platforms
+from ..services import auth, community, dsh_runtime, llm_config, platforms
 
 router = APIRouter(prefix="/api/account", tags=["account"])
 
@@ -160,3 +160,19 @@ async def test_llm(request: Request):
     except Exception as error:  # noqa: BLE001 不回显任何密钥
         raise ApiError(502, "LLM_TEST_FAILED", f"模型接口调用失败（{type(error).__name__}），请检查地址、密钥与模型名") from error
     return result
+
+
+# ---------------- 用户偏好（v0.4：外观主题） ----------------
+@router.get("/preferences")
+def get_preferences(request: Request):
+    user, _ = require_user(request)
+    return community.get_preferences(get_store(request), f"user:{user['id']}")
+
+
+@router.api_route("/preferences", methods=["PUT", "PATCH"])
+def put_preferences(body: PreferencesInput, request: Request):
+    user, _ = require_user(request)
+    try:
+        return community.set_preferences(get_store(request), f"user:{user['id']}", body.theme)
+    except ValueError as error:
+        raise ApiError(400, "INVALID_THEME", str(error)) from error

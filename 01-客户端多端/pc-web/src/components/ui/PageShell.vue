@@ -6,8 +6,8 @@
   用法：<PageShell active="gear" :version="meta.version"><PageHeader …/>…</PageShell>
   首页舞台模式传 fluid（去掉 max 宽容器，3b 使用）。 -->
 <template>
-  <wd-config-provider theme="dark" :theme-vars="wotThemeVars">
-    <view class="page-shell" :class="[motion, { 'app-page': !fluid }]">
+  <wd-config-provider theme="dark" :theme-vars="wotVars">
+    <view class="page-shell" :class="[motion, { 'app-page': !fluid }]" :data-theme="themeState.id" :data-mode="themeDef.mode">
       <view class="star-layer"></view>
       <view :class="fluid ? 'page-shell-fluid' : 'page-body'" :style="!fluid && maxWidth ? { maxWidth: maxWidth + 'px' } : undefined" role="main" aria-label="页面主内容">
         <AppNav v-if="showNav" :active="active || ''" :version="version" />
@@ -23,9 +23,11 @@
 
 <script setup lang="ts">
 import { pageMotion } from '@/services/motion';
-import { onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted } from 'vue';
 import { useToast, useMessage, useNotify } from 'wot-design-uni';
-import { wotThemeVars } from '@/theme/wot-theme';
+import { buildWotTheme } from '@/theme/wot-theme';
+import { currentTheme } from '@/store/theme';
+import { themeState } from '@/store/theme';
 import AppNav from '@/components/AppNav.vue';
 import { registerFeedback, unregisterFeedback, type FeedbackHandlers } from './feedback';
 
@@ -46,6 +48,10 @@ const props = withDefaults(defineProps<{
   fluid: false,
   showNav: true,
 });
+
+// v0.4 多主题：wot 变量与 data-theme/data-mode 随当前主题实时计算
+const themeDef = computed(() => currentTheme());
+const wotVars = computed(() => buildWotTheme(themeDef.value));
 
 const motion = pageMotion(getCurrentPages().slice(-1)[0]?.route === 'pages/route/detail' ? 'detail' : props.active || 'other');
 // useToast/useMessage/useNotify 走 provide/inject：在 setup 调用即向子树提供选项 ref

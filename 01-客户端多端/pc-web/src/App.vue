@@ -1,15 +1,19 @@
 <!-- 应用根组件（App.vue）
-     职责：加载全局深色户外主题样式（沿用徒步地球色板与星空/玻璃面板风格），启动时恢复本地账号会话；不承载具体页面 UI。 -->
+     职责：加载全局样式（山野汽水令牌 + 多主题换肤层），启动时初始化主题与本地账号会话；不承载具体页面 UI。 -->
 <script setup lang="ts">
 import { onLaunch } from '@dcloudio/uni-app';
 import { restoreSession } from '@/store/session';
+import { initTheme } from '@/store/theme';
 
 onLaunch(() => {
-  // 启动时从本地缓存恢复登录令牌与用户信息（令牌失效会在下次请求返回 401 后清除）。
+  // 启动时先恢复登录令牌与用户信息（令牌失效会在下次请求返回 401 后清除）
   restoreSession();
+  // 初始化主题：读取本地 syzt_theme，H5 写入 html[data-theme]；已登录时会拉取账号偏好合并
+  initTheme();
 });
 </script>
 
 <style>
 @import './styles/index.css';
+@import './styles/themes.css';
 </style>

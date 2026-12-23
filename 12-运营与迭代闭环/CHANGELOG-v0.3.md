@@ -103,3 +103,12 @@
 - 后端 `node --test`：23 项通过（规划/装备/足垫/账本/接口）。
 - 前端 `tsc --noEmit` 与 Vite 生产构建通过。
 - 线上 `https://shanyezhitu.nanyuai.top` 实测：`/api/health` 返回 `v0.0.1`、首页 200、`POST /api/plan` 返回 3 套方案且 Open-Meteo 天气可用、HTTPS 证书有效（详见 HANDOFF）。
+
+## 2026-12-23 v0.4 / v0.5 融合升级（版本号仍 v0.0.3）
+
+- 多主题底座：7 套主题注册表（山野汽水 / 夜行荧光 / 晨雾薄荷可用，其余 4 套「敬请期待」）；地球贴图与 2D 示意地图随主题换色；『我的』页主题面板与足垫入口；登录后主题偏好同步。
+- 信息架构：底栏改为 地球/规划/路线/装备/论坛；路线页合并 路线库+我的路线+行程（含 `pages/trip/detail`）；规划页精简为渐进披露表单；装备页新增推荐装备库；论坛列表/详情/发帖；旧行程页重定向。
+- 地球页：3D 地球（z 1–5.2）连续放大过渡到 2D 主题化示意街道图（z 6.4–18），落地镜头 flyTo 2.4s 与落点卡；Agent 对话与地图联动；输入行新增相机/麦克风；移除静态路线名。
+- 后端：新增 user_routes / gear_recommendations / forum_* / agent_messages / user_preferences 表与 16 个接口；Agent 新增装备推荐意图与可插拔联网搜索（失败回退内置库并标注）、结构化 recommendations 与 mapFocus、对话历史。
+- Agent 多模态：拍照识别装备（`/api/agent/gear-scan`，可编辑确认卡 + 低置信「请核对」+ 确认后经 `/api/gear/bulk` 原子入库）；语音输入（`/api/agent/transcribe`，录音浮层/上滑取消/转写回填不自动发送）；图片/音频仅在内存处理，不落盘不入库；未配置/失败均有明确中文提示与降级出口。
+- 验证：vue-tsc 0 错；前端单测 4/4；pytest 35 passed；H5 / 微信小程序构建通过（AppID 不变）；Playwright 端到端 42/42 + 多模态失败分支 6/6 + 演示成功流程 12/12；截图见 HANDOFF 第 13 节。

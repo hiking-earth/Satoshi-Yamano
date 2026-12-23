@@ -121,3 +121,19 @@
 ## 2026-12-22 可视化字段说明
 
 无新增接口。路线详情读取 track 的 lat、lon 与 elevationProfile 的 km、elev。各自不足两个有效节点时独立降级。足垫读取 metrics.pressureByZone 的 zone、label、leftAvg 与 rightAvg，单位 kPa。分区图只用于本次模拟会话比较。
+
+---
+
+## v0.4 / v0.5 增补接口（2026-12-23，兼容 v0.3 旧字段）
+
+- **认证与 owner**：同 v0.3（Bearer JWT；匿名用 `X-Client-Id`）；论坛写操作、推荐装备收录、偏好读写、我的路线修改需登录/按 owner 隔离。
+- **错误格式**：统一 `{"error": {"code": "...", "message": "..."}}`；429 附带 `retryAfter`（秒）。
+- **新增/扩展接口**：见 `HANDOFF-v0.3.md` 第 13 节接口表（`/api/routes` 查询参数、`/api/me/routes*`、`/api/gear/recommendations*`、`/api/gear/bulk`、`/api/forum/posts*`、`/api/forum/comments/{id}`、`/api/account/preferences`、`/api/agent/messages`、`/api/agent/gear-scan`、`/api/agent/transcribe`）。
+- **`POST /api/agent/chat` 响应扩展**（均可选，旧客户端忽略即可）：
+  - `recommendations: { routes: [{routeId,name,score,reason,lat,lon,inLibrary,region?,distanceKm?,ascentM?,durationHours?,updatedAt?,sourceLabel?}], gear: [{id?,name,category,priceRange,reason,sourceType,sourceUrl,sourceTitle,retrievedAt,uncertainty}] }`
+  - `mapFocus: {lat, lon, zoom?, routeId?}`
+  - 新增 `llmNote`（旧字段已存在则保持语义）。
+- **`POST /api/agent/gear-scan`**：`multipart/form-data`：`image`（jpg/png/webp/heic，≤8MB，服务端魔数校验），`hint`（可选 ≤100 字）。响应 `{scanId, items:[{name,category,brand,model,condition,confidence,estimatedPrice,notes}], sceneNote, uncertain[], model, provider:"deepseek-vision", elapsedMs}`。错误码：`400 INVALID_IMAGE`、`413 IMAGE_TOO_LARGE`、`429 RATE_LIMITED`、`503 VISION_UNAVAILABLE`、`502 VISION_FAILED`、`422 VISION_UNREADABLE`。
+- **`POST /api/agent/transcribe`**：`multipart/form-data`：`audio`（webm/mp4/m4a/mp3/wav/ogg/opus/aac，≤5MB、≤60s），`durationMs`、`platform` 可选。响应 `{text, language:"zh", durationMs, model, provider:"deepseek-asr", elapsedMs}`。错误码：`400 INVALID_AUDIO`、`413 AUDIO_TOO_LARGE`、`400 AUDIO_TOO_SHORT`、`429 RATE_LIMITED`、`503 ASR_UNAVAILABLE`、`502 ASR_FAILED`、`422 ASR_NO_SPEECH`。
+- **`POST /api/gear/bulk`**：`{items: GearInput[1..10]}` → `201 {items, count}`；任一条校验失败整体 `400 INVALID_GEAR`，不部分写入。
+- **`GET /api/meta`**：`agent.multimodal = {vision: {enabled, available, model}, asr: {enabled, available, model}}`（不含密钥）。

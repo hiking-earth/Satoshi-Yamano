@@ -57,8 +57,17 @@ const props = withDefaults(defineProps<{
   selectedId?: string;
   pageScrollTop?: number;
   maxDiameter?: number;
-}>(), { selectedId: '', pageScrollTop: 0, maxDiameter: 560 });
-const emit = defineEmits<{ (e: 'select', id: string): void }>();
+  /** 外部虚拟缩放层级 z∈[1,5.2]（首页 MapStage 统一相机）；内部半径倍率 = 1 + (z-1)*0.62 */
+  zoomLevel?: number;
+}>(), { selectedId: '', pageScrollTop: 0, maxDiameter: 560, zoomLevel: 1 });
+const emit = defineEmits<{ (e: 'select', id: string): void; (e: 'zoom', z: number): void; (e: 'center', lon: number, lat: number): void; (e: 'zoom-max'): void }>();
+// 3D 阶段缩放范围 [1, 5.2]：超过 5.2 由 MapStage 交叉淡入到 2D 街道图
+const Z_MIN = 1;
+const Z_MAX = 5.2;
+const FACTOR_PER_Z = 0.62;
+const factorOf = (z: number) => 1 + (Math.max(Z_MIN, Math.min(Z_MAX, z)) - 1) * FACTOR_PER_Z;
+const zOf = (factor: number) => Z_MIN + (Math.max(factorOf(Z_MIN), Math.min(factorOf(Z_MAX), factor)) - 1) / FACTOR_PER_Z;
+function syncOut(): void { emit('zoom', Number(zOf(zoom).toFixed(3))); emit('center', lon, lat); }
 
 const id = 'earth-' + Math.random().toString(36).slice(2, 9);
 const textureId = id + '-photo';
@@ -112,7 +121,7 @@ function glide(x: number, y: number, scale: number, locate = false) {
   const fromX = lon, fromY = lat, fromZ = zoom;
   const delta = ((x - lon + 540) % 360) - 180;
   const startTime = Date.now();
-  targetZoom = Math.max(.8, Math.min(3, scale));
+  targetZoom = Math.max(factorOf(Z_MIN), Math.min(factorOf(Z_MAX), scale));
   const duration = reduceMotion() ? 0 : locate ? 800 : 220;
   const step = () => {
     if (disposed) return;
@@ -122,6 +131,7 @@ function glide(x: number, y: number, scale: number, locate = false) {
     lat = fromY + (y - fromY) * p;
     zoom = fromZ + (targetZoom - fromZ) * p;
     flight = t < 1 ? frame(step) : 0;
+    if (!flight) syncOut();
     if (!flight && locate) { pulseAt = Date.now(); startPulse(); }
     schedule();
   };
@@ -177,7 +187,7 @@ function move(e: any): void {
   const d = distance(e);
   if (!p) return;
   if (d && pinch) {
-    zoom = Math.max(0.8, Math.min(3, zoom * (d / pinch)));
+    zoom = Math.max(factorOf(Z_MIN), Math.min(factorOf(Z_MAX), zoom * (d / pinch)));
     moved = true;
   } else {
     const dx = p.x - touch.x;
@@ -189,6 +199,7 @@ function move(e: any): void {
   }
   touch = p; pinch = d;
   markInteract();
+  syncOut();
   schedule();
 }
 function cancel(): void {
@@ -245,7 +256,12 @@ function wheel(e: any): void {
   e.preventDefault?.();
   zoomBy(e.deltaY > 0 ? .92 : 1.08);
 }
-function zoomBy(factor: number): void { glide(lon, lat, (flight ? targetZoom : zoom) * factor); }
+function zoomBy(factor: number): void {
+  // 已在上限继续放大：通知 MapStage 进入 2D 街道图（连续缩放阈值）
+  if (factor > 1 && zoom >= factorOf(Z_MAX) - 0.01) { emit('zoom-max'); return; }
+  glide(lon, lat, (flight ? targetZoom : zoom) * factor);
+}
+function setZoomFactor(factor: number): void { zoom = Math.max(factorOf(Z_MIN), Math.min(factorOf(Z_MAX), factor)); syncOut(); schedule(); }
 function reset(): void { glide(105, 28, 1, true); }
 function onKey(e: KeyboardEvent): void {
   interrupt();
@@ -254,12 +270,13 @@ function onKey(e: KeyboardEvent): void {
   else if (e.key === 'ArrowRight') lon = ((lon - step / 1.6 + 540) % 360) - 180;
   else if (e.key === 'ArrowUp') lat = Math.max(-80, lat - 4);
   else if (e.key === 'ArrowDown') lat = Math.min(80, lat + 4);
-  else if (e.key === '+' || e.key === '=') zoom = Math.min(3, zoom * 1.1);
-  else if (e.key === '-' || e.key === '_') zoom = Math.max(0.8, zoom / 1.1);
-  else if (e.key === '0') { lon = 105; lat = 28; zoom = 1; }
+  else if (e.key === '+' || e.key === '=') { setZoomFactor(zoom * 1.1); return; }
+  else if (e.key === '-' || e.key === '_') { setZoomFactor(zoom / 1.1); return; }
+  else if (e.key === '0') { lon = 105; lat = 28; setZoomFactor(1); return; }
   else return;
   e.preventDefault();
   markInteract();
+  syncOut();
   schedule();
 }
 watch(globeZoomSignal, () => { if (globeZoomFactor.value === 0) reset(); else zoomBy(globeZoomFactor.value); });
@@ -535,6 +552,7 @@ function idleLoop(_ts: number): void {
       lastAutoDraw = now;
       // 约 1.6°/s 极慢自转
       lon = ((lon + (1.6 * dt) + 540) % 360) - 180;
+      if (now - lastAutoDraw === 0) emit('center', lon, lat);
       schedule();
     }
   } else if (autoSpinning) {
@@ -588,6 +606,26 @@ watch(() => props.routes, schedule, { deep: false });
 watch(() => props.selectedId, () => {
   const route = props.routes.find((item) => item.id === props.selectedId);
   if (route) glide(route.center[0], route.center[1], Math.max(1.04, Math.min(zoom, 1.45)), true);
+});
+// 外部相机缩放同步（MapStage 用单一虚拟缩放 z 驱动 3D 球）
+watch(() => props.zoomLevel, (z) => {
+  if (typeof z !== 'number' || !Number.isFinite(z)) return;
+  const next = factorOf(z);
+  if (Math.abs(next - zoom) > 0.004 && !flight) { zoom = next; schedule(); }
+});
+/** 供 MapStage 落点后定位地球：跳到指定经纬度与虚拟缩放 z */
+defineExpose({
+  setView(nextLon: number, nextLat: number, z: number) {
+    stopInertia(); interrupt();
+    lon = ((nextLon + 540) % 360) - 180;
+    lat = Math.max(-80, Math.min(80, nextLat));
+    zoom = factorOf(z);
+    targetZoom = zoom;
+    markInteract();
+    syncOut();
+    schedule();
+  },
+  getState() { return { lon, lat, z: zOf(zoom) }; },
 });
 </script>
 

@@ -1,0 +1,243 @@
+/* 多主题换肤层（styles/themes.css）
+ * 职责：在 index.css（山野汽水默认令牌）之后加载，为「夜行荧光 trail-neon」「晨雾薄荷 mist-mint」及后续主题
+ * 提供变量覆盖与必要的组件级覆盖；主题同时作用于页面、卡片、输入、弹窗、地球舞台、2D 地图与焦点环。
+ * 切换过渡 200ms，prefers-reduced-motion 下关闭；新增主题只需加一组变量块（默认值保持山野汽水不变）。 */
+
+/* ---------- 暗色：夜行荧光 Trail Neon ---------- */
+.page-shell[data-theme="trail-neon"],
+html[data-theme="trail-neon"] {
+  --he-color-background: #040b08;
+  --he-color-panel: #112a1c;
+  --he-color-surface: #0a1a11;
+  --he-color-text: #f2f8ed;
+  --he-color-muted: #a9bfb4;
+  --he-color-accent: #c9ff4f;
+  --he-color-border: #c9ff4f;
+  --he-color-on-accent: #0a1805;
+  --he-color-warning: #ffd45e;
+  --he-color-caution: #ff8a4c;
+  --he-color-danger: #ff6b6b;
+  --he-color-info: #5fd3ff;
+  --he-color-route-marker: #ff8a4c;
+  --he-bg: #040b08;
+  --he-panel: #112a1c;
+  --he-surface: #0a1a11;
+  --he-accent: #c9ff4f;
+  --he-text: #f2f8ed;
+  --he-muted: #a9bfb4;
+  --he-border: #c9ff4f;
+  --he-line: rgba(190, 255, 120, 0.22);
+  --he-color-body-soft: #d5e4d8;
+  --he-color-placeholder: #8ea897;
+  --he-glass-bg: #112a1c;
+  --he-glass-border: #c9ff4f;
+  --he-overlay: #112a1c;
+  --he-overlay-border: #c9ff4f;
+  --he-scrim-modal: rgba(2, 8, 5, 0.72);
+  --he-track: #0a1a11;
+  --he-focus-ring: 0 0 0 3px #ff8a4c;
+  --pop-ink: #c9ff4f;
+  --pop-card: 0 3px 0 rgba(201, 255, 79, 0.16);
+  --pop-action: 2px 3px 0 #c9ff4f;
+  --pop-hero: 6px 7px 0 #c9ff4f;
+  --he-shadow-sm: 2px 2px 0 #c9ff4f;
+  --he-shadow-md: 3px 3px 0 #c9ff4f;
+  --he-shadow-lg: 5px 5px 0 #c9ff4f;
+  --he-grad-card: #112a1c;
+  color-scheme: dark;
+}
+html[data-theme="trail-neon"] body,
+html[data-theme="trail-neon"] uni-page-body,
+.page-shell[data-theme="trail-neon"] {
+  background-color: #040b08 !important;
+  color: #f2f8ed !important;
+}
+.page-shell[data-theme="trail-neon"] .app-page,
+html[data-theme="trail-neon"] .app-page {
+  background-color: #040b08 !important;
+  background-image: radial-gradient(rgba(201, 255, 79, 0.08) 1.4px, transparent 1.4px) !important;
+  color: #f2f8ed !important;
+}
+html[data-theme="trail-neon"] body::after { background: #c9ff4f !important; border-color: #040b08 !important; opacity: 0.16 !important; }
+.page-shell[data-theme="trail-neon"] .app-card,
+.page-shell[data-theme="trail-neon"] .session-row,
+.page-shell[data-theme="trail-neon"] .auth-card,
+.page-shell[data-theme="trail-neon"] .summary-card,
+.page-shell[data-theme="trail-neon"] .filter-bar,
+.page-shell[data-theme="trail-neon"] .list-card {
+  background: #112a1c !important;
+  border-color: #3f7a55 !important;
+  color: #f2f8ed !important;
+  box-shadow: 2px 3px 0 #0a1a11 !important;
+}
+.page-shell[data-theme="trail-neon"] .app-card.clickable,
+.page-shell[data-theme="trail-neon"] .app-card.hoverable { border-color: #c9ff4f !important; box-shadow: 2px 3px 0 #c9ff4f !important; }
+.page-shell[data-theme="trail-neon"] .app-card.selected,
+.page-shell[data-theme="trail-neon"] .option-card.selected { background: #1c3d28 !important; }
+.page-shell[data-theme="trail-neon"] .brand-name,
+.page-shell[data-theme="trail-neon"] .page-header-title,
+.page-shell[data-theme="trail-neon"] .ui-section-title,
+.page-shell[data-theme="trail-neon"] .section-title,
+.page-shell[data-theme="trail-neon"] .field-label,
+.page-shell[data-theme="trail-neon"] .detail-title,
+.page-shell[data-theme="trail-neon"] .route-name { color: #f2f8ed !important; }
+.page-shell[data-theme="trail-neon"] .brand-sub,
+.page-shell[data-theme="trail-neon"] .page-header-desc,
+.page-shell[data-theme="trail-neon"] .muted,
+.page-shell[data-theme="trail-neon"] .tiny,
+.page-shell[data-theme="trail-neon"] .summary-note,
+.page-shell[data-theme="trail-neon"] .route-source,
+.page-shell[data-theme="trail-neon"] .route-summary { color: #a9bfb4 !important; }
+.page-shell[data-theme="trail-neon"] .nav-item { color: #cfe0d2 !important; }
+.page-shell[data-theme="trail-neon"] .nav-item.on { color: #0a1805 !important; }
+.page-shell[data-theme="trail-neon"] .ap-login { background: #c9ff4f !important; color: #0a1805 !important; box-shadow: 3px 3px 0 #ff8a4c !important; }
+.page-shell[data-theme="trail-neon"] .ap-ava { background: #ff8a4c !important; color: #0a1805 !important; border-color: #0a1805 !important; box-shadow: 2px 2px 0 #c9ff4f !important; }
+@media (max-width: 900px) {
+  .page-shell[data-theme="trail-neon"] .nav-scroll { background: #112a1c !important; border-color: #c9ff4f !important; box-shadow: 2px 3px 0 #c9ff4f !important; }
+  .page-shell[data-theme="trail-neon"] .nav-item.on .uni-icons { color: #0a1805 !important; }
+}
+.page-shell[data-theme="trail-neon"] .app-chip,
+.page-shell[data-theme="trail-neon"] .option-chip,
+.page-shell[data-theme="trail-neon"] .he-chip { background: #0e2417 !important; border-color: #3f7a55 !important; color: #d5e4d8 !important; }
+.page-shell[data-theme="trail-neon"] .app-chip.on,
+.page-shell[data-theme="trail-neon"] .option-chip.on,
+.page-shell[data-theme="trail-neon"] .he-chip.accent { background: #c9ff4f !important; color: #0a1805 !important; border-color: #c9ff4f !important; box-shadow: 2px 2px 0 #ff8a4c !important; }
+.page-shell[data-theme="trail-neon"] .he-input,
+.page-shell[data-theme="trail-neon"] .he-textarea,
+.page-shell[data-theme="trail-neon"] .wd-input,
+.page-shell[data-theme="trail-neon"] .wd-input__inner,
+.page-shell[data-theme="trail-neon"] .uni-input-input,
+.page-shell[data-theme="trail-neon"] .uni-textarea-textarea {
+  background: #0a1a11 !important; color: #f2f8ed !important; border-color: #c9ff4f !important;
+}
+.page-shell[data-theme="trail-neon"] .uni-input-placeholder,
+.page-shell[data-theme="trail-neon"] .uni-textarea-placeholder,
+.page-shell[data-theme="trail-neon"] .placeholder { color: #8ea897 !important; }
+.page-shell[data-theme="trail-neon"] .app-modal,
+.page-shell[data-theme="trail-neon"] .app-sheet,
+.page-shell[data-theme="trail-neon"] .wd-message-box,
+.page-shell[data-theme="trail-neon"] .wd-toast { background: #112a1c !important; color: #f2f8ed !important; border-color: #c9ff4f !important; }
+.page-shell[data-theme="trail-neon"] .app-modal-title,
+.page-shell[data-theme="trail-neon"] .app-sheet-title,
+.page-shell[data-theme="trail-neon"] .wd-message-box__title,
+.page-shell[data-theme="trail-neon"] .wd-message-box__content { color: #f2f8ed !important; }
+.page-shell[data-theme="trail-neon"] .wd-message-box__actions button { color: #f2f8ed !important; }
+.page-shell[data-theme="trail-neon"] .app-modal-close,
+.page-shell[data-theme="trail-neon"] .app-sheet-close { background: #0a1a11 !important; color: #f2f8ed !important; border-color: #c9ff4f !important; }
+.page-shell[data-theme="trail-neon"] .app-notice,
+.page-shell[data-theme="trail-neon"] .notice,
+.page-shell[data-theme="trail-neon"] .wd-notice-bar { background: #1e2a12 !important; color: #ffd45e !important; border-color: #ffd45e !important; }
+.page-shell[data-theme="trail-neon"] .app-btn-wrap .wd-button,
+.page-shell[data-theme="trail-neon"] .app-btn-wrap button { background: #c9ff4f !important; color: #0a1805 !important; border-color: #c9ff4f !important; box-shadow: 2px 3px 0 #ff8a4c !important; }
+.page-shell[data-theme="trail-neon"] .wd-button.app-btn-ghost { background: #112a1c !important; color: #f2f8ed !important; border-color: #c9ff4f !important; box-shadow: 2px 2px 0 #c9ff4f !important; }
+.page-shell[data-theme="trail-neon"] .wd-button.app-btn-danger { background: #ff6b6b !important; color: #1a0505 !important; }
+.page-shell[data-theme="trail-neon"] .he-btn { background: #c9ff4f !important; color: #0a1805 !important; box-shadow: 2px 2px 0 #ff8a4c !important; }
+.page-shell[data-theme="trail-neon"] .metric-tile { background: #0e2417 !important; color: #f2f8ed !important; }
+.page-shell[data-theme="trail-neon"] .metric-tile-value,
+.page-shell[data-theme="trail-neon"] .metric-tile-label,
+.page-shell[data-theme="trail-neon"] .metric-tile-unit,
+.page-shell[data-theme="trail-neon"] .option-score,
+.page-shell[data-theme="trail-neon"] .kv-val,
+.page-shell[data-theme="trail-neon"] .kv-key { color: #f2f8ed !important; }
+.page-shell[data-theme="trail-neon"] .progress-bar-track,
+.page-shell[data-theme="trail-neon"] .balance-track,
+.page-shell[data-theme="trail-neon"] .bar-track { background: #07160e !important; border-color: #3f7a55 !important; }
+.page-shell[data-theme="trail-neon"] .wd-segmented { background: #0a1a11 !important; border-color: #c9ff4f !important; box-shadow: 2px 2px 0 #c9ff4f !important; }
+.page-shell[data-theme="trail-neon"] .wd-segmented__item { color: #cfe0d2 !important; }
+.page-shell[data-theme="trail-neon"] .wd-segmented__item.is-active { color: #0a1805 !important; }
+.page-shell[data-theme="trail-neon"] .wd-segmented__item--active { background: #c9ff4f !important; border-color: #0a1805 !important; }
+.page-shell[data-theme="trail-neon"] .globe-zoom,
+.page-shell[data-theme="trail-neon"] .map-ctrl { background: #112a1c !important; color: #f2f8ed !important; border-color: #c9ff4f !important; box-shadow: 2px 2px 0 #c9ff4f !important; }
+.page-shell[data-theme="trail-neon"] .data-table { background: #112a1c !important; color: #f2f8ed !important; border-color: #c9ff4f !important; }
+.page-shell[data-theme="trail-neon"] .dt-head { background: #0e2417 !important; color: #c9ff4f !important; }
+.page-shell[data-theme="trail-neon"] .dt-cell { color: #f2f8ed !important; }
+.page-shell[data-theme="trail-neon"] .app-empty,
+.page-shell[data-theme="trail-neon"] .app-error { background: #112a1c !important; color: #f2f8ed !important; border-color: #3f7a55 !important; }
+.page-shell[data-theme="trail-neon"] .app-empty-title,
+.page-shell[data-theme="trail-neon"] .app-error-title { color: #f2f8ed !important; }
+.page-shell[data-theme="trail-neon"] .app-empty-desc,
+.page-shell[data-theme="trail-neon"] .app-error-msg { color: #a9bfb4 !important; }
+.page-shell[data-theme="trail-neon"] .app-skeleton { background: #112a1c !important; border-color: #3f7a55 !important; }
+.page-shell[data-theme="trail-neon"] .wd-toast { color: #f2f8ed !important; }
+
+/* ---------- 浅色：晨雾薄荷 Mist Mint ---------- */
+.page-shell[data-theme="mist-mint"],
+html[data-theme="mist-mint"] {
+  --he-color-background: #eaf8f0;
+  --he-color-panel: rgba(255, 255, 255, 0.86);
+  --he-color-surface: #e3f2fa;
+  --he-color-text: #0b231b;
+  --he-color-muted: #4f6b60;
+  --he-color-accent: #b9f36b;
+  --he-color-border: rgba(11, 35, 27, 0.55);
+  --he-color-caution: #ff9466;
+  --he-color-info: #3aa6c9;
+  --he-bg: #eaf8f0;
+  --he-panel: rgba(255, 255, 255, 0.86);
+  --he-surface: #e3f2fa;
+  --he-accent: #b9f36b;
+  --he-text: #0b231b;
+  --he-muted: #4f6b60;
+  --he-border: rgba(11, 35, 27, 0.55);
+  --he-line: rgba(11, 35, 27, 0.12);
+  --he-card-radius: 26px;
+  --he-home-panel-radius: 28px;
+  --he-shadow-sm: 0 8px 20px rgba(18, 96, 68, 0.1);
+  --he-shadow-md: 0 14px 32px rgba(18, 96, 68, 0.12);
+  --he-shadow-lg: 0 24px 56px rgba(18, 96, 68, 0.14);
+  --pop-ink: #0b231b;
+  --pop-card: 0 10px 26px rgba(18, 96, 68, 0.1);
+  --pop-action: 0 10px 26px rgba(18, 96, 68, 0.16);
+  --pop-hero: 0 24px 56px rgba(18, 96, 68, 0.18);
+  --he-focus-ring: 0 0 0 3px #ff9466;
+  --he-grad-card: rgba(255, 255, 255, 0.86);
+}
+html[data-theme="mist-mint"] body,
+html[data-theme="mist-mint"] uni-page-body,
+.page-shell[data-theme="mist-mint"] {
+  background-color: #eaf8f0 !important;
+  color: #0b231b !important;
+}
+.page-shell[data-theme="mist-mint"] .app-page,
+html[data-theme="mist-mint"] .app-page {
+  background-color: #eaf8f0 !important;
+  background-image: linear-gradient(180deg, #eaf8f0 0%, #e3f2fa 100%) !important;
+  color: #0b231b !important;
+}
+html[data-theme="mist-mint"] body::after { background: #b9f36b !important; border-color: #0b231b !important; opacity: 0.35 !important; }
+.page-shell[data-theme="mist-mint"] .app-card,
+.page-shell[data-theme="mist-mint"] .auth-card,
+.page-shell[data-theme="mist-mint"] .summary-card,
+.page-shell[data-theme="mist-mint"] .filter-bar {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border: 1px solid rgba(255, 255, 255, 0.9) !important;
+  border-radius: 26px !important;
+  box-shadow: 0 10px 26px rgba(18, 96, 68, 0.1) !important;
+  backdrop-filter: blur(10px);
+}
+.page-shell[data-theme="mist-mint"] .app-card.clickable,
+.page-shell[data-theme="mist-mint"] .nav-scroll {
+  box-shadow: 0 14px 32px rgba(18, 96, 68, 0.14) !important;
+}
+.page-shell[data-theme="mist-mint"] .app-btn-wrap .wd-button,
+.page-shell[data-theme="mist-mint"] .he-btn,
+.page-shell[data-theme="mist-mint"] .ap-login { background: #0e8a57 !important; color: #ffffff !important; border-color: #0b231b !important; box-shadow: 0 8px 18px rgba(14, 138, 87, 0.28) !important; }
+.page-shell[data-theme="mist-mint"] .app-btn-wrap.vb-ghost .wd-button,
+.page-shell[data-theme="mist-mint"] .wd-button.app-btn-ghost { background: rgba(255, 255, 255, 0.9) !important; color: #0b231b !important; box-shadow: 0 6px 14px rgba(18, 96, 68, 0.12) !important; }
+.page-shell[data-theme="mist-mint"] .app-chip.on,
+.page-shell[data-theme="mist-mint"] .option-chip.on { background: #b9f36b !important; color: #0b231b !important; border-color: #0b231b !important; box-shadow: none !important; }
+.page-shell[data-theme="mist-mint"] .nav-item.on { color: #0b231b !important; }
+.page-shell[data-theme="mist-mint"] .nav-slider { background: #b9f36b !important; border-color: #0b231b !important; box-shadow: none !important; }
+.page-shell[data-theme="mist-mint"] .globe-zoom,
+.page-shell[data-theme="mist-mint"] .map-ctrl { background: rgba(255, 255, 255, 0.92) !important; border-color: rgba(11, 35, 27, 0.6) !important; box-shadow: 0 6px 14px rgba(18, 96, 68, 0.14) !important; }
+.page-shell[data-theme="mist-mint"] .metric-tile { border-radius: 20px !important; }
+.page-shell[data-theme="mist-mint"] .page-header-title,
+.page-shell[data-theme="mist-mint"] .brand-name,
+.page-shell[data-theme="mist-mint"] .ui-section-title { color: #0b231b !important; }
+
+/* 主题切换 200ms 过渡（reduced-motion 下由全局关停） */
+.page-shell,
+.page-shell .app-card,
+.page-shell .ap-login,
+.page-shell .nav-scroll,
+.page-shell .app-btn-wrap .wd-button { transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }

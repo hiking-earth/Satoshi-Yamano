@@ -69,8 +69,8 @@
     </scroll-view>
 
     <view class="ap-nav-right">
-      <view class="ap-login" role="button" data-kbd-own="true" tabindex="0" aria-label="登录或进入账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount">{{ session.token ? '我的账号' : '登录' }}</view>
-      <view class="ap-ava" role="button" data-kbd-own="true" tabindex="0" aria-label="账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount"><text v-if="session.token">{{ session.user?.nickname?.slice(0, 1) || '我' }}</text><UniIcons v-else type="person" size="18" color="#14261C" /></view>
+      <view class="ap-login" role="button" data-kbd-own="true" tabindex="0" aria-label="我的与设置" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount">{{ session.token ? '我的' : '登录' }}</view>
+      <view class="ap-ava" role="button" data-kbd-own="true" tabindex="0" aria-label="我的与设置" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount"><text v-if="session.token">{{ session.user?.nickname?.slice(0, 1) || '我' }}</text><UniIcons v-else type="person" size="18" color="#14261C" /></view>
     </view>
 
     <!-- DEV 演示控制面板：demoOn 含 import.meta.env.DEV 字面量，生产为 false 不渲染 -->
@@ -98,14 +98,13 @@ const platformLabel = computed(() => PLATFORM_LABELS[detectPlatform()] || 'H5 / 
 const demoOn = import.meta.env.DEV && import.meta.env.VITE_DEMO !== '0';
 const panelOpen = ref(false);
 
+// v0.4 五 Tab：地球 / 规划 / 路线 / 装备 / 论坛（足垫与设置收进右上角「我的」）
 const tabs: NavItem[] = [
   { key: 'index', short: '地球', label: '地球', icon: 'map', url: '/pages/index/index' },
   { key: 'plan', short: '规划', label: '规划', icon: 'paperplane', url: '/pages/plan/plan' },
-  { key: 'routes', short: '路线', label: '路线库', icon: 'map-pin', url: '/pages/routes/routes' },
-  { key: 'gear', short: '装备', label: '装备账本', icon: 'gear', url: '/pages/gear/gear' },
-  { key: 'insole', short: '足垫', label: '足垫数据', icon: 'heart', url: '/pages/insole/insole' },
-  { key: 'trips', short: '行程', label: '行程报告', icon: 'flag', url: '/pages/trips/trips' },
-  { key: 'account', short: '我的', label: '账号与多端', icon: 'person', url: '/pages/account/account' },
+  { key: 'routes', short: '路线', label: '路线', icon: 'map-pin', url: '/pages/routes/routes' },
+  { key: 'gear', short: '装备', label: '装备', icon: 'gear', url: '/pages/gear/gear' },
+  { key: 'forum', short: '论坛', label: '论坛', icon: 'chat', url: '/pages/forum/forum' },
 ];
 
 /** 一级导航切换：统一走 relaunchGuard（H5 推送 hash 历史；300ms 防重复） */

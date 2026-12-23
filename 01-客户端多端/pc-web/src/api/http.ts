@@ -10,7 +10,7 @@
 import { detectPlatform } from '@/config/platforms';
 import { clearSession, getToken } from '@/store/session';
 import { demoEnabled } from '@/demo/demo-panel';
-import { demoRequest, DemoApiError } from '@/demo/demo-client';
+import { demoRequest, demoUploadRequest, DemoApiError } from '@/demo/demo-client';
 import { showNotify } from '@/components/ui/feedback';
 
 // 401 会话失效全局提示：并发多个请求只提示一次并清 token（I02/I12），保留页面表单草稿
@@ -119,3 +119,85 @@ export const get = <T>(path: string) => request<T>(path, { method: 'GET' });
 export const post = <T>(path: string, data: unknown) => request<T>(path, { method: 'POST', data });
 export const put = <T>(path: string, data: unknown) => request<T>(path, { method: 'PUT', data });
 export const del = <T>(path: string, data?: unknown) => request<T>(path, { method: 'DELETE', data });
+
+/**
+ * multipart 上传（v0.5 拍照识别 / 语音转写）：H5 用 FormData + fetch 走同源 /api 代理；
+ * 微信小程序/App 用 uni.uploadFile（file 传本地临时路径）；DEV 演示模式拦截为 demoUploadRequest。
+ * 媒体只在请求内传递，不做本地持久化；错误格式与 request 一致（Error 携带 code/status/retryAfter）。
+ */
+export function upload<T>(path: string, file: Blob | string, filename: string, fieldName = 'file', form: Record<string, string> = {}): Promise<T> {
+  const token = getToken();
+  if (import.meta.env.DEV && demoEnabled()) {
+    let userAgent = `${detectPlatform()} demo-client`;
+    // #ifdef H5
+    if (typeof navigator !== 'undefined') userAgent = navigator.userAgent || userAgent;
+    // #endif
+    return demoUploadRequest<T>(path, { file, filename, fieldName, form }, {
+      clientId: getClientId(), platform: detectPlatform(), token, userAgent,
+    });
+  }
+  // #ifdef H5
+  const formData = new FormData();
+  for (const [key, value] of Object.entries(form)) {
+    if (value !== undefined && value !== null && String(value) !== '') formData.append(key, String(value));
+  }
+  const blob = typeof file === 'string' ? new Blob([]) : file;
+  formData.append(fieldName, blob, filename);
+  const headers: Record<string, string> = {
+    'X-Client-Id': getClientId(),
+    'X-Client-Platform': detectPlatform(),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return fetch(`${BASE_URL}${path}`, { method: 'POST', headers, body: formData }).then(async (response) => {
+    let payload: Record<string, unknown> | null = null;
+    try {
+      payload = (await response.json()) as Record<string, unknown>;
+    } catch {
+      payload = null;
+    }
+    if (response.ok) return payload as unknown as T;
+    const error = (payload as { error?: { message?: string; code?: string; retryAfter?: number } } | null)?.error;
+    if (response.status === 401 && token) handleSessionExpired();
+    const wrapped = new Error(error?.message || `请求失败（HTTP ${response.status}）`) as Error & { code?: string; status?: number; retryAfter?: number };
+    wrapped.code = error?.code;
+    wrapped.status = response.status;
+    wrapped.retryAfter = error?.retryAfter;
+    throw wrapped;
+  }).catch((err: unknown) => {
+    if (err instanceof Error && (err as { status?: number }).status) throw err;
+    throw new Error('网络异常，请确认后端服务已启动后重试');
+  });
+  // #endif
+  // #ifndef H5
+  return new Promise<T>((resolve, reject) => {
+    const header: Record<string, string> = { 'X-Client-Id': getClientId(), 'X-Client-Platform': detectPlatform() };
+    if (token) header.Authorization = `Bearer ${token}`;
+    uni.uploadFile({
+      url: `${BASE_URL}${path}`,
+      filePath: String(file),
+      name: fieldName,
+      formData: form,
+      header,
+      success: (response) => {
+        let payload: Record<string, unknown> | null = null;
+        try {
+          payload = JSON.parse(response.data || '{}') as Record<string, unknown>;
+        } catch {
+          payload = null;
+        }
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          resolve(payload as unknown as T);
+          return;
+        }
+        const error = (payload as { error?: { message?: string; code?: string } } | null)?.error;
+        if (response.statusCode === 401 && token) handleSessionExpired();
+        const wrapped = new Error(error?.message || `请求失败（HTTP ${response.statusCode}）`) as Error & { code?: string; status?: number };
+        wrapped.code = error?.code;
+        wrapped.status = response.statusCode;
+        reject(wrapped);
+      },
+      fail: () => reject(new Error('上传失败，请检查网络后重试')),
+    });
+  });
+  // #endif
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Tauri macOS 权限用途说明：v0.5 Agent 语音输入需要麦克风；音频仅在转写请求内存中提交，不落盘。 -->
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>山野智途使用麦克风录制你的语音提问并转写为文字；录音仅用于本次转写，不会保存或公开。</string>
+</dict>
+</plist>

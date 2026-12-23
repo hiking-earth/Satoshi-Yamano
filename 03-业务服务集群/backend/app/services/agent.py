@@ -15,7 +15,7 @@ from typing import Any
 
 from ..config import Settings
 from ..data import get_routes
-from . import dsh_runtime, insole, ledger, llm_config, planner, weather
+from . import community, dsh_runtime, gear_search, insole, ledger, llm_config, planner, weather
 from .store import Store
 
 logger = logging.getLogger("shanyezhitu.agent")
@@ -28,6 +28,8 @@ SYSTEM_PROMPT = (
 INTENTS = {
     "insole": ("足垫", "步态", "步频", "平衡", "触地", "冲击", "压力分区", "疲劳", "鞋垫数据"),
     "weather": ("天气", "气温", "降雨", "降水", "预报", "风力", "温度", "天气窗口"),
+    # 装备推荐（联网搜索 + 内置库兜底）需在「装备账本」意图前判定
+    "recommend_gear": ("推荐装备", "装备推荐", "买什么", "买装备", "需要买", "选购", "推荐点装备", "推荐些装备", "装备怎么买"),
     "gear": ("装备账本", "我的装备", "鞋袜", "成本", "次均", "每公里", "更换", "账本", "装备清单", "带什么"),
     "account": ("账号", "登录", "注册", "邮箱", "验证码", "设备", "多端"),
 }
@@ -54,10 +56,12 @@ def _find_route(message: str) -> dict[str, Any] | None:
     return None
 
 
-async def _plan_tools(store: Store, settings: Settings, owner: str, message: str, brief_override: dict[str, Any] | None) -> tuple[str, dict[str, Any], list[dict[str, Any]]]:
+async def _plan_tools(store: Store, settings: Settings, owner: str, message: str, brief_override: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None, list[dict[str, Any]], dict[str, Any], dict[str, Any] | None]:
     raw = dict(brief_override or {})
     raw["query"] = raw.get("query") or message
     trace: list[dict[str, Any]] = []
+    recommendations: dict[str, Any] = {"routes": [], "gear": []}
+    map_focus: dict[str, Any] | None = None
     brief = planner.normalize_brief(raw)
     trace.append({"tool": "parse_brief", "args": {"text": raw["query"]}, "summary": f"运动类型={brief.get('activity')}，时长={brief.get('hours')}h，体能={brief.get('fitness') or '未填写'}"})
     filtered, note = planner._filter_routes(get_routes(), brief)
@@ -67,6 +71,26 @@ async def _plan_tools(store: Store, settings: Settings, owner: str, message: str
     if plan["options"]:
         top = plan["options"][0]
         center = top["route"]["center"]
+        # 结构化路线推荐（仅库内路线，带坐标供首页地球/地图打点）；角色与理由来自规则引擎，不由 LLM 改写
+        for option in plan["options"]:
+            route = option["route"]
+            c = route.get("center") or {}
+            recommendations["routes"].append({
+                "routeId": route["id"],
+                "name": route["name"],
+                "score": option["score"],
+                "reason": f"{option['role']}：{'；'.join(option['reasons'][:1])}",
+                "lat": c.get("lat"),
+                "lon": c.get("lon"),
+                "inLibrary": True,
+                "region": route.get("region", ""),
+                "distanceKm": route.get("distanceKm", 0),
+                "ascentM": route.get("ascentM", 0),
+                "durationHours": route.get("durationHours", 0),
+                "updatedAt": route.get("updatedAt", ""),
+                "sourceLabel": (route.get("source") or {}).get("label", ""),
+            })
+        map_focus = {"lat": center["lat"], "lon": center["lon"], "zoom": 7.5, "routeId": top["route"]["id"]}
         w = await weather.fetch_weather_window(center["lat"], center["lon"], plan["brief"].get("date", ""), offline=settings.weather_offline)
         plan["weather"] = {**w, "targetRouteId": top["route"]["id"], "targetRouteName": top["route"]["name"]}
         trace.append({"tool": "fetch_weather", "args": {"route": top["route"]["name"], "date": plan["brief"].get("date", "")}, "summary": ("天气可用：" + (w.get("target") or {}).get("weather", "")) if w.get("available") else f"天气不可用（{w.get('reason')}），已明确降级"})
@@ -88,10 +112,48 @@ async def _plan_tools(store: Store, settings: Settings, owner: str, message: str
         reply = "\n".join(lines)
     else:
         reply = "当前条件不足或过严，暂时无法给出方案，请补充运动类型、可支配时长、体能自评和出发日期后重试。"
-    return reply, plan, trace
+    return reply, plan, trace, recommendations, map_focus
 
 
-async def _run_tools(store: Store, settings: Settings, owner: str, message: str, brief_override: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None, list[dict[str, Any]]]:
+async def _recommend_gear(store: Store, settings: Settings, owner: str, message: str) -> tuple[str, None, list[dict[str, Any]], dict[str, Any], None]:
+    """装备推荐意图：联网搜索可插拔，失败/未配置回退内置装备库；结果去重写入推荐装备库。"""
+    trace: list[dict[str, Any]] = []
+    import re
+
+    match = re.search(r"(?:预算|不超过|控制在)?\s*(\d{2,5})\s*(?:元|块|rmb)", message, re.IGNORECASE)
+    budget = float(match.group(1)) if match else None
+    category = ""
+    for label in ("鞋靴", "服装", "背包", "护具", "照明", "饮水", "安全", "配件", "消耗品"):
+        if label in message:
+            category = label
+            break
+    result = await gear_search.search_gear(settings, message, category=category, budget=budget, limit=5)
+    meta = result["meta"]
+    trace.append({"tool": "web_search_gear", "args": {"provider": meta["provider"], "online": meta["online"], "budget": budget or None}, "summary": f"{meta['note']}，候选 {meta['count']} 条"})
+    gear_cards: list[dict[str, Any]] = []
+    for item in result["items"]:
+        try:
+            saved, _ = community.add_recommendation(store, owner, {
+                "name": item["name"], "category": item["category"], "priceRange": item.get("priceRange") or [],
+                "reason": item.get("reason", ""), "sourceType": item.get("sourceType", "builtin"),
+                "sourceUrl": item.get("sourceUrl", ""), "sourceTitle": item.get("sourceTitle", ""),
+                "retrievedAt": item.get("retrievedAt", ""), "uncertainty": item.get("uncertainty", ""),
+            })
+            gear_cards.append({**item, "id": saved["id"], "saved": True})
+        except ValueError:
+            continue
+    lines = [f"按「{gear_search.detect_activity(message)}」场景为你整理了几条装备建议（{meta['note']}）："]
+    for card in gear_cards:
+        price = f"参考价 ¥{int(card['priceRange'][0])}–{int(card['priceRange'][1])}" if card.get("priceRange") else "参考价未核实"
+        lines.append(f"· {card['name']}（{card['category']}，{price}）：{card['reason']}")
+    if not gear_cards:
+        lines.append("暂未检索到合适的装备条目，可换用更具体的场景或品类再试。")
+    lines.append("说明：装备建议为通用行前参考，不是医疗器械、不做任何功效宣称，也不替代专业向导或属地管理方要求；价格与库存请以商家页面为准。推荐已写入「装备 → 推荐装备库」，可加入想买或忽略。")
+    return "\n".join(lines), None, trace, {"routes": [], "gear": gear_cards}, None
+
+
+async def _run_tools(store: Store, settings: Settings, owner: str, message: str, brief_override: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None, list[dict[str, Any]], dict[str, Any], dict[str, Any] | None]:
+    empty = {"routes": [], "gear": []}
     intent = _detect_intent(message)
     trace: list[dict[str, Any]] = [{"tool": "intent_router", "args": {"message": message[:80]}, "summary": f"识别意图：{intent}"}]
     if intent == "insole":
@@ -104,17 +166,17 @@ async def _run_tools(store: Store, settings: Settings, owner: str, message: str,
             "提示：" + " ".join(m["hints"]),
             "说明：当前为确定性模拟特征帧，用于演示与算法回归；" + insole.INSOLE_DISCLAIMER,
         ])
-        return reply, None, trace
+        return reply, None, trace, empty, None
     if intent == "weather":
         route = _find_route(message)
         if not route:
             reply = "请告诉我目的地路线（例如嵩山、武功山、千岛湖、折多山），我再查询对应坐标的天气窗口。天气数据来自 Open-Meteo，仅供参考，请以当地气象部门预警为准。"
-            return reply, None, trace
+            return reply, None, trace, empty, None
         date = planner.parse_brief_text(message)["draft"].get("date", "")
         w = await weather.fetch_weather_window(route["center"]["lat"], route["center"]["lon"], date, offline=settings.weather_offline)
         trace.append({"tool": "fetch_weather", "args": {"route": route["name"], "date": date}, "summary": "可用" if w.get("available") else f"不可用：{w.get('reason')}"})
         if not w.get("available"):
-            return f"{route['name']} 的天气暂不可用（{w.get('reason')}）。{w.get('uncertainty')}", None, trace
+            return f"{route['name']} 的天气暂不可用（{w.get('reason')}）。{w.get('uncertainty')}", None, trace, empty, None
         days = w.get("window") or []
         lines = [f"{route['name']} 未来天气窗口（来源 Open-Meteo，获取时间 {w.get('fetchedAt')}）："]
         for day in days:
@@ -122,7 +184,9 @@ async def _run_tools(store: Store, settings: Settings, owner: str, message: str,
         if w.get("warnings"):
             lines.append("预警提示：" + "；".join(w["warnings"]))
         lines.append("天气为模型预报，存在不确定性；出发前请复核当地气象部门最新预警。")
-        return "\n".join(lines), None, trace
+        return "\n".join(lines), None, trace, empty, None
+    if intent == "recommend_gear":
+        return await _recommend_gear(store, settings, owner, message)
     if intent == "gear":
         gear_items = [ledger.enrich_gear(item) for item in store.list_records(owner, "gear")]
         route = _find_route(message)
@@ -141,14 +205,14 @@ async def _run_tools(store: Store, settings: Settings, owner: str, message: str,
             lines.append("装备账本暂无记录，登记鞋靴/鞋垫/匹配袜后可自动计算次均成本与更换提示。")
         lines.append(f"以「{target['name']}」为例的装备清单共 {advice['summary']['total']} 项，必备缺口 {advice['summary']['missingRequired']} 项，缺口预算约 {advice['summary']['estimatedCost']['low']}–{advice['summary']['estimatedCost']['high']} 元。")
         lines.append("清单为通用规则参考，不替代属地管理方或专业向导要求。")
-        return "\n".join(lines), None, trace
+        return "\n".join(lines), None, trace, empty, None
     if intent == "account":
         reply = (
             "账号体系已迁移到本平台：支持邮箱验证码注册/登录、密码登录、重置密码、多端设备会话管理与账号注销。"
             "登录后在「我的」页可查看当前登录设备，跨端使用同一邮箱账号同步装备账本、行程与足垫记录；"
             "未登录时数据按浏览器匿名标识隔离。"
         )
-        return reply, None, trace
+        return reply, None, trace, empty, None
     return await _plan_tools(store, settings, owner, message, brief_override)
 
 
@@ -257,7 +321,7 @@ async def chat(
     brief_override: dict[str, Any] | None = None,
     user_id: str | None = None,
 ) -> dict[str, Any]:
-    draft, plan, trace = await _run_tools(store, settings, owner, message, brief_override)
+    draft, plan, trace, recommendations, map_focus = await _run_tools(store, settings, owner, message, brief_override)
     user_llm = llm_config.get_secret_config(store, settings, user_id) if user_id else None
     text, mode, model_or_note = await _llm_synthesize(settings, draft, trace, user_llm)
     if text:
@@ -266,16 +330,32 @@ async def chat(
     else:
         reply, final_mode, model = draft, "rule-agent", ""
         trace.append({"tool": "llm_summarize", "args": {"fallback": "rule-agent"}, "summary": f"已回退规则 Agent（{model_or_note}）"})
+    generated_at = planner.datetime.now(planner.timezone.utc).isoformat().replace("+00:00", "Z")
     result: dict[str, Any] = {
         "reply": reply,
         "mode": final_mode,
         "model": model,
         "llmNote": "" if text else model_or_note,
         "trace": trace,
-        "generatedAt": planner.datetime.now(planner.timezone.utc).isoformat().replace("+00:00", "Z"),
+        "generatedAt": generated_at,
     }
     if plan is not None:
         result["plan"] = plan
+    if recommendations.get("routes") or recommendations.get("gear"):
+        # 结构化推荐：路线仅库内（带 lat/lon），装备带来源与不确定项；LLM 摘要不改写这些字段
+        result["recommendations"] = recommendations
+        if recommendations.get("routes") and not map_focus:
+            first = recommendations["routes"][0]
+            if first.get("lat") is not None and first.get("lon") is not None:
+                map_focus = {"lat": first["lat"], "lon": first["lon"], "zoom": 7.5, "routeId": first["routeId"]}
+    if map_focus:
+        result["mapFocus"] = map_focus
+    # 对话历史落库（用户 + 助手），供 GET /api/agent/messages 恢复；失败不影响本次回复
+    try:
+        community.add_agent_message(store, owner, "user", message)
+        community.add_agent_message(store, owner, "assistant", reply, recommendations if result.get("recommendations") else {}, {"mode": final_mode, "model": model})
+    except Exception:  # noqa: BLE001 历史写入失败不阻断回复
+        logger.warning("Agent 对话历史写入失败", exc_info=True)
     return result
 
 

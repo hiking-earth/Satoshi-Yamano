@@ -307,6 +307,10 @@ export interface AgentResponse {
   trace: AgentTraceItem[];
   generatedAt: string;
   plan?: PlanResponse;
+  /** v0.4：结构化推荐（仅库内路线带坐标可打点）与地图焦点 */
+  recommendations?: AgentRecommendations;
+  mapFocus?: AgentMapFocus;
+  llmNote?: string;
 }
 
 export interface Meta {
@@ -369,4 +373,202 @@ export interface LLMTestResponse {
   model: string;
   reply: string;
   latencyMs: number;
+}
+
+/* ================= v0.4 / v0.5 新增契约 ================= */
+
+export type ThemeId = 'alpine-pop' | 'trail-neon' | 'mist-mint' | 'sunset-ridge' | 'acid-cargo' | 'editorial-zine' | 'clay-pop';
+export type ThemeMode = 'light' | 'dark';
+export type ThemeStatus = 'ready' | 'coming';
+
+export interface GlobeThemePalette {
+  oceanLight: string;
+  oceanDeep: string;
+  landLight: string;
+  landDark: string;
+  landEdge: string;
+  graticule: string;
+  stageBg: string;
+  sun: string;
+  hill1: string;
+  hill2: string;
+  ink: string;
+  marker: string;
+  markerSelected: string;
+}
+
+export interface MapThemePalette {
+  background: string;
+  water: string;
+  park: string;
+  roadMajor: string;
+  roadMajorAlt: string;
+  roadMinor: string;
+  roadCase: string;
+  label: string;
+  labelHalo: string;
+  poi: string;
+  block: string;
+}
+
+export interface ThemeDefinition {
+  id: ThemeId;
+  name: string;
+  enName: string;
+  mode: ThemeMode;
+  status: ThemeStatus;
+  description: string;
+  swatch: string[];
+  tokens: { bg: string; panel: string; text: string; muted: string; accent: string; caution: string; border: string; radius: string };
+  globe: GlobeThemePalette;
+  map: MapThemePalette;
+}
+
+export interface UserRoute {
+  id: string;
+  source: 'ai' | 'manual' | 'favorite' | string;
+  libraryRouteId: string;
+  title: string;
+  activity: string;
+  summary: string;
+  distanceKm: number;
+  ascentM: number;
+  durationHours: number;
+  difficulty: string;
+  score: number;
+  lat: number | null;
+  lon: number | null;
+  plan: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GearRecommendation {
+  id: string;
+  name: string;
+  category: string;
+  priceRange: number[];
+  reason: string;
+  sourceType: 'ai' | 'forum' | 'builtin' | string;
+  sourceUrl: string;
+  sourceTitle: string;
+  sourcePostId: string;
+  authorName: string;
+  retrievedAt: string;
+  uncertainty: string;
+  status: 'active' | 'wishlist' | 'ignored' | 'owned' | string;
+  createdAt: string;
+}
+
+export interface ForumPost {
+  id: string;
+  title: string;
+  body: string;
+  category: 'gear' | 'route' | 'qa' | string;
+  categoryLabel: string;
+  tags: string[];
+  routeId: string;
+  routeName: string;
+  gearName: string;
+  images: string[];
+  likes: number;
+  comments: number;
+  liked: boolean;
+  authorName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ForumComment {
+  id: string;
+  postId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface AgentRecommendationRoute {
+  routeId: string;
+  name: string;
+  score: number;
+  reason: string;
+  lat: number | null;
+  lon: number | null;
+  inLibrary: boolean;
+  region?: string;
+  distanceKm?: number;
+  ascentM?: number;
+  durationHours?: number;
+  updatedAt?: string;
+  sourceLabel?: string;
+}
+
+export interface AgentRecommendationGear {
+  id?: string;
+  name: string;
+  category: string;
+  priceRange: number[];
+  reason: string;
+  sourceType: 'ai' | 'builtin' | 'forum' | string;
+  sourceUrl: string;
+  sourceTitle: string;
+  retrievedAt: string;
+  uncertainty: string;
+}
+
+export interface AgentRecommendations {
+  routes: AgentRecommendationRoute[];
+  gear: AgentRecommendationGear[];
+}
+
+export interface AgentMapFocus {
+  lat: number;
+  lon: number;
+  zoom?: number;
+  routeId?: string;
+}
+
+export interface AgentMessageRecord {
+  id: string;
+  role: 'user' | 'assistant' | string;
+  content: string;
+  cards?: { routes?: AgentRecommendationRoute[]; gear?: AgentRecommendationGear[]; scan?: GearScanResult; plan?: PlanResponse } | Record<string, unknown>;
+  mode?: string;
+  model?: string;
+  generatedAt?: string;
+}
+
+export interface GearScanItem {
+  name: string;
+  category: string;
+  brand: string;
+  model: string;
+  condition: 'new' | 'good' | 'worn' | 'unknown' | string;
+  confidence: number;
+  estimatedPrice: number | null;
+  notes: string;
+}
+
+export interface GearScanResult {
+  scanId: string;
+  items: GearScanItem[];
+  sceneNote: string;
+  uncertain: string[];
+  model: string;
+  provider: string;
+  elapsedMs: number;
+}
+
+export interface TranscribeResult {
+  text: string;
+  language: string;
+  durationMs: number;
+  model: string;
+  provider: string;
+  elapsedMs: number;
+}
+
+export interface MultimodalStatus {
+  vision: { enabled: boolean; available: boolean; model: string };
+  asr: { enabled: boolean; available: boolean; model: string };
 }

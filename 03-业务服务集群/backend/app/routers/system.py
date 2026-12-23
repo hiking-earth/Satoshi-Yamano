@@ -9,7 +9,7 @@ from ..config import APP_NAME
 from ..deps import get_settings
 from ..data import get_activities, get_routes
 from ..errors import ApiError
-from ..services import dsh_runtime, insole, platforms
+from ..services import dsh_runtime, insole, platforms, speech, vision
 from ..services.gear import GEAR_CATEGORIES
 from ..services.planner import BOUNDARY_NOTES
 
@@ -64,6 +64,8 @@ def meta(request: Request):
             "customLlm": True,
             "sdk": ["dsh-sdk", "custom-openai-sdk", "dashscope-sdk", "openai-sdk"],
             "fallback": "rule-agent",
+            # v0.5 多模态状态（不含密钥）：前端据此显示按钮可用性，未配置时提示手动/键盘替代
+            "multimodal": {"vision": vision.status(settings), "asr": speech.status(settings)},
         },
     }
 

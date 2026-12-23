@@ -17,6 +17,10 @@ export const KNOWN_ROUTES: readonly string[] = [
   '/pages/gear/gear',
   '/pages/insole/insole',
   '/pages/trips/trips',
+  '/pages/forum/forum',
+  '/pages/forum/detail',
+  '/pages/forum/compose',
+  '/pages/trip/detail',
   '/pages/account/account',
   '/pages/not-found/index',
 ];

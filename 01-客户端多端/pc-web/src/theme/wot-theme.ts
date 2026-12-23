@@ -1,9 +1,11 @@
 /**
- * wot-design-uni 浅色主题映射（theme/wot-theme.ts）
- * 职责：把 wot 默认蓝强制映射到山野汽水 Alpine Pop 浅色令牌（汤色橙主按钮 / 纸白底 / 墨绿字 / 墨线边框）；
+ * wot-design-uni 主题映射（theme/wot-theme.ts）
+ * 职责：把 wot 默认蓝强制映射到山野汽水 Alpine Pop 令牌（汤色橙主按钮 / 纸白底 / 墨绿字 / 墨线边框）；
+ * v0.4 新增 buildWotTheme(theme)：按当前主题生成 wot 变量（暗色主题主色改主题强调色、底/字取主题令牌），
  * 键名为 camelCase，运行时转 --wot-* CSS 变量（官方 useConfigProvider 机制）。
- * 主色/成功=#FF6B3A 警告=#FFD43B 危险=#E5484D 信息=#2F9FD6。
+ * 主色/成功=#FF6B3A 警告=#FFD43B 危险=#E5484D 信息=#2F9FD6（山野汽水配色）。
  */
+import type { ThemeDefinition } from '@/types';
 export const wotThemeVars: Record<string, string> = {
   /* —— 主题与功能色（N01：禁默认蓝） —— */
   colorTheme: '#FF6B3A',
@@ -262,3 +264,41 @@ export const wotThemeVars: Record<string, string> = {
   loadmoreColor: '#58695D',
   loadmoreErrorColor: '#FF6B3A',
 };
+/**
+ * buildWotTheme(theme)：按当前主题生成 wot 变量表（v0.4 多主题）。
+ * 山野汽水直接返回既有浅色映射；夜行荧光（暗色）把底/字/主色替换为主题令牌；
+ * 晨雾薄荷用翡翠绿作主按钮色。仅覆盖语义色，不改组件结构。
+ */
+export function buildWotTheme(theme: ThemeDefinition): Record<string, string> {
+  if (!theme || theme.id === 'alpine-pop') return wotThemeVars;
+  const out: Record<string, string> = { ...wotThemeVars };
+  const t = theme.tokens;
+  if (theme.mode === 'dark') {
+    Object.assign(out, {
+      colorTheme: t.caution, colorSuccess: t.caution, colorWarning: t.accent, colorDanger: '#ff6b6b', colorInfo: '#5fd3ff',
+      colorTitle: t.text, colorContent: t.text, colorSecondary: t.muted, colorAid: t.muted, colorTip: t.muted,
+      colorBorder: t.accent, colorIcon: t.muted, colorIconActive: t.text,
+      darkBackground: t.panel, darkBackground2: t.panel, darkBackground3: '#0a1a11', darkBackground4: t.text,
+      darkBackground5: t.text, darkColor: t.text, darkColorGray: t.muted, darkBorderColor: t.accent,
+      inputBg: '#0a1a11', inputCellBg: '#0a1a11', inputColor: t.text, inputBorderColor: t.accent,
+      textareaBg: '#0a1a11', textareaColor: t.text, textareaBorderColor: t.accent,
+      buttonPrimaryBgColor: t.accent, buttonPrimaryColor: '#0a1805', buttonInfoBgColor: '#0e2417', buttonInfoColor: t.text,
+      messageBoxBg: t.panel, messageBoxTitleColor: t.text, messageBoxContentColor: t.muted,
+      overlayBg: t.panel, actionSheetBg: t.panel, actionSheetColor: t.text, actionSheetCancelBg: '#0a1a11', actionSheetCancelColor: t.text,
+      toastBg: t.panel, toastColor: t.text, cellTitleColor: t.text, cellValueColor: t.text, cellLabelColor: t.muted,
+      segmentedItemBgColor: '#0a1a11', segmentedItemColor: t.muted, segmentedItemAcitveBg: t.accent,
+      checkboxLabelColor: t.text, radioLabelColor: t.text, collapseTitleColor: t.text, collapseBodyColor: t.muted,
+      tableColor: t.text, progressBg: '#07160e', circleTextColor: t.text, pickerBg: t.panel, pickerColumnColor: t.text,
+      pickerToolbarTitleColor: t.text, searchInputBg: '#0a1a11', searchInputColor: t.text,
+    });
+  } else if (theme.id === 'mist-mint') {
+    Object.assign(out, {
+      colorTheme: '#0e8a57', colorSuccess: '#0e8a57', colorWarning: t.caution,
+      buttonPrimaryBgColor: '#0e8a57', buttonPrimaryColor: '#ffffff', buttonSuccessBgColor: '#0e8a57', buttonSuccessColor: '#ffffff',
+      colorTitle: t.text, colorContent: t.text, colorSecondary: t.muted, inputBorderColor: '#0b231b',
+      messageBoxBg: '#ffffff', overlayBg: '#ffffff', actionSheetBg: '#ffffff', toastBg: '#ffffff', toastColor: t.text,
+      segmentedItemAcitveBg: t.accent, darkBackground: '#ffffff', darkBackground2: '#ffffff', darkBackground3: '#e3f2fa', darkColor: t.text,
+    });
+  }
+  return out;
+}

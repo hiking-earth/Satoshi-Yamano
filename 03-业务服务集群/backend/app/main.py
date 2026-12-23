@@ -17,7 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import APP_NAME, Settings, get_settings
 from .errors import ApiError
-from .routers import account, agent, gear, insole, routes, system, trips, weather
+from .routers import account, agent, forum, gear, insole, routes, system, trips, weather
 from .services.store import Store
 
 logger = logging.getLogger("shanyezhitu")
@@ -97,7 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logger.exception("未处理的异常：%s", type(exc).__name__)
         return JSONResponse(status_code=500, content={"error": {"code": "INTERNAL_ERROR", "message": "服务内部错误"}})
 
-    for router in (system.router, routes.router, weather.router, gear.router, trips.router, insole.router, account.router, agent.router):
+    for router in (system.router, routes.router, weather.router, gear.router, trips.router, insole.router, account.router, agent.router, forum.router):
         app.include_router(router)
 
     web_dist = Path(settings.web_dist)

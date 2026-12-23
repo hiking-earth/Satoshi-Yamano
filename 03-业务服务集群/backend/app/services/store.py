@@ -64,6 +64,104 @@ CREATE TABLE IF NOT EXISTS user_llm_configs (
   api_key_last4 TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
+-- v0.4：我的路线（收藏/手动规划/AI 推荐）、推荐装备库、论坛、Agent 对话与偏好（均为幂等新建表）
+CREATE TABLE IF NOT EXISTS user_routes (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'manual',
+  library_route_id TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  activity TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  distance_km REAL NOT NULL DEFAULT 0,
+  ascent_m REAL NOT NULL DEFAULT 0,
+  duration_hours REAL NOT NULL DEFAULT 0,
+  difficulty TEXT NOT NULL DEFAULT '',
+  score REAL NOT NULL DEFAULT 0,
+  lat REAL,
+  lon REAL,
+  plan_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_user_routes_owner ON user_routes(owner, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_user_routes_owner_lib ON user_routes(owner, library_route_id) WHERE library_route_id != '';
+CREATE TABLE IF NOT EXISTS gear_recommendations (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT '其他',
+  price_range TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  source_type TEXT NOT NULL DEFAULT 'builtin',
+  source_url TEXT NOT NULL DEFAULT '',
+  source_title TEXT NOT NULL DEFAULT '',
+  source_post_id TEXT NOT NULL DEFAULT '',
+  author_name TEXT NOT NULL DEFAULT '',
+  retrieved_at TEXT NOT NULL DEFAULT '',
+  uncertainty TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gear_recs_owner ON gear_recommendations(owner, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gear_recs_owner_name ON gear_recommendations(owner, name, category);
+CREATE TABLE IF NOT EXISTS forum_posts (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  author_name TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'qa',
+  tags_json TEXT NOT NULL DEFAULT '[]',
+  route_id TEXT NOT NULL DEFAULT '',
+  route_name TEXT NOT NULL DEFAULT '',
+  gear_name TEXT NOT NULL DEFAULT '',
+  images_json TEXT NOT NULL DEFAULT '[]',
+  likes_count INTEGER NOT NULL DEFAULT 0,
+  comments_count INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'published',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_forum_posts_created ON forum_posts(created_at);
+CREATE TABLE IF NOT EXISTS forum_comments (
+  id TEXT PRIMARY KEY,
+  post_id TEXT NOT NULL,
+  owner TEXT NOT NULL,
+  author_name TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'published',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_forum_comments_post ON forum_comments(post_id, created_at);
+CREATE TABLE IF NOT EXISTS forum_likes (
+  post_id TEXT NOT NULL,
+  owner TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (post_id, owner)
+);
+CREATE TABLE IF NOT EXISTS forum_reports (
+  id TEXT PRIMARY KEY,
+  post_id TEXT NOT NULL,
+  owner TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_messages (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  cards_json TEXT NOT NULL DEFAULT '{}',
+  meta_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_messages_owner ON agent_messages(owner, created_at);
+CREATE TABLE IF NOT EXISTS user_preferences (
+  owner TEXT PRIMARY KEY,
+  theme TEXT NOT NULL DEFAULT 'alpine-pop',
+  updated_at TEXT NOT NULL
+);
 """
 
 KINDS = {"gear", "trips", "insole"}
@@ -121,6 +219,11 @@ class Store:
     def delete_user(self, user_id: str) -> None:
         owner = f"user:{user_id}"
         with closing(self._connect()) as conn, conn:
+            # v0.4 新增表按 owner 一并清理，满足注销即删除最小必要数据
+            for table in ("user_routes", "gear_recommendations", "agent_messages", "user_preferences", "forum_likes", "forum_reports"):
+                conn.execute(f"DELETE FROM {table} WHERE owner=?", (owner,))
+            conn.execute("DELETE FROM forum_comments WHERE owner=?", (owner,))
+            conn.execute("DELETE FROM forum_posts WHERE owner=?", (owner,))
             conn.execute("DELETE FROM records WHERE owner=?", (owner,))
             conn.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
             conn.execute("DELETE FROM user_llm_configs WHERE user_id=?", (user_id,))
@@ -249,6 +352,18 @@ class Store:
                 (json.dumps(updated, ensure_ascii=False), updated["updatedAt"], owner, kind, record_id),
             )
         return updated
+
+    def create_records(self, owner: str, kind: str, records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """同一事务批量写入多条记录（v0.5 批量入库：任一步失败整体回滚，不部分写入）。"""
+        self._check_kind(kind)
+        now = now_iso()
+        items = [{**record, "id": uuid.uuid4().hex, "createdAt": now, "updatedAt": now} for record in records]
+        with closing(self._connect()) as conn, conn:
+            conn.executemany(
+                "INSERT INTO records(id,owner,kind,payload,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+                [(item["id"], owner, kind, json.dumps(item, ensure_ascii=False), now, now) for item in items],
+            )
+        return items
 
     def delete_record(self, owner: str, kind: str, record_id: str) -> bool:
         self._check_kind(kind)

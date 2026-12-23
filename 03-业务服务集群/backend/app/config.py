@@ -74,6 +74,19 @@ class Settings:
     dsh_timeout_seconds: float = 45.0
     llm_allow_private_base_url: bool = False
     weather_offline: bool = False
+    # 装备推荐联网搜索（可插拔）：未配置时 Agent 自动回退内置装备库
+    web_search_provider: str = ""
+    web_search_api_key: str = ""
+    # v0.5 多模态（视觉识别装备 / 语音转写）：模型名必须由环境变量给出才启用，代码不写死型号
+    vision_model: str = ""
+    vision_api_key: str = ""
+    vision_base_url: str = ""
+    vision_timeout_seconds: float = 30.0
+    asr_model: str = ""
+    asr_api_key: str = ""
+    asr_base_url: str = ""
+    asr_timeout_seconds: float = 30.0
+    asr_mode: str = "transcriptions"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -137,6 +150,17 @@ class Settings:
             dsh_timeout_seconds=float(os.getenv("DSH_TIMEOUT_SECONDS", "45")),
             llm_allow_private_base_url=_bool_env("LLM_ALLOW_PRIVATE_BASE_URL", False),
             weather_offline=_bool_env("WEATHER_OFFLINE", False),
+            web_search_provider=os.getenv("WEB_SEARCH_PROVIDER", "").strip(),
+            web_search_api_key=os.getenv("WEB_SEARCH_API_KEY", "").strip(),
+            vision_model=os.getenv("VISION_MODEL", "").strip(),
+            vision_api_key=os.getenv("VISION_API_KEY", "").strip(),
+            vision_base_url=os.getenv("VISION_BASE_URL", "").strip(),
+            vision_timeout_seconds=float(os.getenv("VISION_TIMEOUT_SECONDS", "30")),
+            asr_model=os.getenv("ASR_MODEL", "").strip(),
+            asr_api_key=os.getenv("ASR_API_KEY", "").strip(),
+            asr_base_url=os.getenv("ASR_BASE_URL", "").strip(),
+            asr_timeout_seconds=float(os.getenv("ASR_TIMEOUT_SECONDS", "30")),
+            asr_mode=(os.getenv("ASR_MODE", "transcriptions").strip() or "transcriptions"),
         )
 
     def ensure_jwt_secret(self) -> str:

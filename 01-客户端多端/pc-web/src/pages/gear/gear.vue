@@ -5,11 +5,22 @@
   删除二次确认（取消 0 DELETE），失败内联提示。 -->
 <template>
   <PageShell active="gear" :version="version">
-    <PageHeader icon="gear" eyebrow="GEAR LEDGER" title="装备账本" desc="记录使用成本与维护进度，检查和更换提示仅供参考。">
+    <PageHeader icon="gear" eyebrow="GEAR LEDGER" title="装备" desc="记录使用成本与维护进度；检查和更换提示仅供参考，足垫与装备均非医疗器械。">
       <template #actions>
+        <AppButton variant="ghost" size="md" icon="camera" @click="openCamera">拍照入库</AppButton>
         <AppButton variant="primary" size="md" icon="plus" @click="openCreate">登记装备</AppButton>
       </template>
     </PageHeader>
+
+    <!-- v0.4 分段：我的装备（原台账全部功能）| 推荐装备库（AI 联网 / 论坛收录 / 内置） -->
+    <view class="gear-tabs" role="tablist" aria-label="装备模块">
+      <view class="gear-tab" :class="{ on: gearTab === 'mine' }" role="tab" tabindex="0" :aria-selected="gearTab === 'mine' ? 'true' : 'false'" @click="gearTab = 'mine'" @keydown.enter.prevent="gearTab = 'mine'">我的装备</view>
+      <view class="gear-tab" :class="{ on: gearTab === 'recs' }" role="tab" tabindex="0" :aria-selected="gearTab === 'recs' ? 'true' : 'false'" @click="gearTab = 'recs'" @keydown.enter.prevent="gearTab = 'recs'">推荐装备库</view>
+    </view>
+    <!-- 拍照识别入口（库存流程见 AgentCamera：预览→识别→确认卡→批量入库） -->
+    <AgentCamera ref="cameraRef" @saved="onScanSaved" />
+
+    <view v-if="gearTab === 'mine'">
 
     <view v-if="loadedOnce" class="summary-bar">
       <AppCard padding="sm" class="summary-card"><MetricTile icon="list" label="已登记装备" :value="summary.count" unit="件" /></AppCard>
@@ -132,6 +143,8 @@
       </view>
       <text v-if="formError" class="field-error">{{ formError }}</text>
     </AppModal>
+    </view>
+    <GearRecommendPanel v-else @saved="onRecSaved" />
   </PageShell>
 </template>
 
@@ -144,6 +157,8 @@ import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import AppCard from '@/components/ui/AppCard.vue';
 import AppButton from '@/components/ui/AppButton.vue';
+import AgentCamera from '@/components/agent/AgentCamera.vue';
+import GearRecommendPanel from '@/components/gear/GearRecommendPanel.vue';
 import AppTag from '@/components/ui/AppTag.vue';
 import AppChip from '@/components/ui/AppChip.vue';
 import AppModal from '@/components/ui/AppModal.vue';
@@ -158,6 +173,12 @@ import { consumeDirty, markDirty } from '@/store/dirty';
 import type { GearRecord } from '@/types';
 
 const version = ref('v0.0.3');
+// v0.4 装备页分段与拍照入库入口：我的装备（原台账）/ 推荐装备库
+const gearTab = ref<'mine' | 'recs'>('mine');
+const cameraRef = ref<{ startPick?: () => void } | null>(null);
+function openCamera(): void { cameraRef.value?.startPick?.(); }
+function onScanSaved(): void { gearTab.value = 'mine'; void load(); }
+function onRecSaved(): void { void load(); }
 const items = ref<GearRecord[]>([]);
 const summary = reactive({ count: 0, totalCost: 0, attention: 0 });
 const categories = ref<string[]>(['鞋靴', '鞋垫', '匹配袜', '背负', '服装', '照明', '导航', '急救', '露营', '其他']);
@@ -392,4 +413,8 @@ onShow(() => {
 .summary-note { font-size:12px; }
 @media(min-width:960px){.rows :deep(.gear-card) { display:grid; grid-template-columns:2fr 1fr 2fr; gap:16px; align-items:center; }}
 @media(max-width:560px){.summary-bar { grid-template-columns:repeat(2,minmax(0,1fr)); } .summary-card:nth-child(2) { grid-row:1; grid-column:span 2; }}
+/* v0.4 装备页分段控件 */
+.gear-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); border-radius: 18px; padding: 4px; box-shadow: 2px 2px 0 var(--pop-ink); margin-bottom: 14px; max-width: 520px; }
+.gear-tab { min-height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 13px; border: 2px solid transparent; font-size: 14px; font-weight: 800; color: var(--he-color-muted); cursor: pointer; }
+.gear-tab.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
 </style>

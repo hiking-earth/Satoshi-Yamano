@@ -12,9 +12,9 @@
   <PageShell active="account" :version="version">
     <PageHeader
       icon="person"
-      eyebrow="ACCOUNT & MULTI-END"
-      title="账号与多端"
-      desc="登录后可在不同设备上同步装备、行程和足垫记录。"
+      eyebrow="MY · SETTINGS"
+      title="我的"
+      desc="账号、外观主题、AI 模型与多端设备都在这里管理。"
     >
       <template #actions>
         <template v-if="loggedIn">
@@ -27,6 +27,59 @@
     </PageHeader>
 
     <AppNotice v-if="metaError" tone="danger" :text="metaError" />
+
+    <!-- v0.4 我的 / 设置列表：外观主题（多主题选择）+ 足垫数据入口 -->
+    <AppCard class="mine-settings">
+      <view class="mine-row" role="button" tabindex="0" aria-label="更改外观主题" @click="themeSheet = true" @keydown.enter.prevent="themeSheet = true">
+        <view class="mine-row-main">
+          <text class="mine-row-title">外观主题</text>
+          <text class="mine-row-desc">当前：{{ themeDef.name }}（{{ themeDef.enName }} · {{ themeDef.mode === 'dark' ? '暗色' : '浅色' }}）</text>
+        </view>
+        <view class="mine-swatches" aria-hidden="true"><view v-for="c in themeDef.swatch" :key="c" class="mine-swatch" :style="{ background: c }" /></view>
+        <text class="mine-row-go">更改 ›</text>
+      </view>
+      <view class="mine-row" role="button" tabindex="0" aria-label="进入足垫数据" @click="goInsole" @keydown.enter.prevent="goInsole">
+        <view class="mine-row-main">
+          <text class="mine-row-title">足垫数据</text>
+          <text class="mine-row-desc">模拟步态、左右平衡与足底压力分区（非医疗器械）</text>
+        </view>
+        <text class="mine-row-go">进入 ›</text>
+      </view>
+    </AppCard>
+
+    <!-- 主题选择 Sheet：即时切换并保存（登录同步账号偏好） -->
+    <view v-if="themeSheet" class="theme-overlay" @click.self="themeSheet = false">
+      <view class="theme-sheet" role="dialog" aria-label="外观主题">
+        <view class="theme-head">
+          <text class="theme-title">选择外观主题</text>
+          <view class="theme-close" role="button" tabindex="0" aria-label="关闭主题选择" @click="themeSheet = false" @keydown.enter.prevent="themeSheet = false">关闭</view>
+        </view>
+        <view class="theme-grid">
+          <view
+            v-for="item in themeList" :key="item.id" class="theme-card"
+            :class="{ on: item.id === themeState.id, coming: item.status !== 'ready' }"
+            role="button" tabindex="0" :aria-disabled="item.status !== 'ready'"
+            :aria-label="item.name + (item.status === 'ready' ? '' : '（敬请期待）')"
+            @click="pickTheme(item)" @keydown.enter.prevent="pickTheme(item)"
+          >
+            <view class="theme-card-top">
+              <view class="theme-globe" :style="{ background: 'radial-gradient(circle at 35% 32%, ' + item.globe.oceanLight + ', ' + item.globe.oceanDeep + ' 68%)', borderColor: item.globe.ink }">
+                <view class="theme-globe-land" :style="{ background: item.globe.landDark }" />
+              </view>
+              <view class="theme-swatches"><view v-for="c in item.swatch" :key="c" class="mine-swatch" :style="{ background: c }" /></view>
+            </view>
+            <text class="theme-name">{{ item.name }}</text>
+            <text class="theme-en">{{ item.enName }}</text>
+            <view class="theme-tags">
+              <text class="theme-tag">{{ item.mode === 'dark' ? '暗色' : '浅色' }}</text>
+              <text v-if="item.id === themeState.id" class="theme-tag on">当前使用</text>
+              <text v-else-if="item.status !== 'ready'" class="theme-tag coming-tag">敬请期待</text>
+            </view>
+          </view>
+        </view>
+        <text class="theme-note">主题同时作用于地球、地图与插画；未上线的主题会显示「敬请期待」。</text>
+      </view>
+    </view>
 
     <!-- 未登录：居中玻璃卡，桌面左右分栏 -->
     <view v-if="!loggedIn" class="auth-wrap">
@@ -412,6 +465,10 @@ import { FEATURE_LABELS, detectPlatform, PLATFORM_LABELS } from '@/config/platfo
 import { clearSession, consumeDemoResetNotice, restoreSession, session, setSession } from '@/store/session';
 import { consumeDirty, markDirty } from '@/store/dirty';
 import { uiState } from '@/store/ui-state';
+import { THEMES, getTheme } from '@/theme/themes';
+import { setTheme, themeState } from '@/store/theme';
+import { navigateSafe } from '@/services/nav';
+import type { ThemeDefinition } from '@/types';
 import type { AuthResponse, LLMConfigResponse, PlatformInfo, SessionInfo } from '@/types';
 
 type AuthTab = 'login' | 'register' | 'reset';
@@ -434,6 +491,21 @@ const PLATFORM_ORDER = ['h5', 'desktop', 'app', 'mp-weixin'];
 const COOLDOWN_KEY = 'syz_code_cooldown';
 
 const version = ref('v0.0.3');
+// v0.4 我的/设置：主题选择面板与足垫入口
+const themeSheet = ref(false);
+const themeList = THEMES;
+const themeDef = computed(() => getTheme(themeState.id));
+function pickTheme(item: ThemeDefinition): void {
+  if (item.status !== 'ready') {
+    showToast(`「${item.name}」敬请期待`, 'warning');
+    return;
+  }
+  const changed = setTheme(item.id);
+  if (changed) showToast(`已切换主题：${item.name}`, 'success');
+}
+function goInsole(): void {
+  navigateSafe('/pages/insole/insole');
+}
 const initialized = ref(false);
 const currentPlatform = detectPlatform();
 const tab = ref<AuthTab>('login');
@@ -1387,4 +1459,37 @@ onUnmounted(() => {
 .auth-main { min-width:0; }
 .auth-points { line-height:1.7; }
 @media(max-width:560px){.auth-aside { border:0; padding-top:20px; }}
+</style>
+
+<style scoped>
+/* v0.4 我的 / 设置列表与主题选择面板 */
+.mine-settings { display: flex; flex-direction: column; gap: 0; padding: 6px 8px !important; margin-bottom: 16px; }
+.mine-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; border-radius: 14px; cursor: pointer; flex-wrap: wrap; }
+.mine-row + .mine-row { border-top: 1.5px dashed var(--he-line); }
+.mine-row:focus-visible, .theme-card:focus-visible, .theme-close:focus-visible { outline: 3px solid #FF6B3A; outline-offset: 2px; }
+.mine-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mine-row-title { font-size: 14.5px; font-weight: 800; color: var(--he-color-text); }
+.mine-row-desc { font-size: 12px; color: var(--he-color-muted); line-height: 1.5; }
+.mine-swatches { display: flex; gap: 4px; flex: none; }
+.mine-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--he-color-border); }
+.mine-row-go { font-size: 13px; font-weight: 800; color: var(--he-color-info); flex: none; }
+.theme-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(10, 20, 15, 0.5); display: flex; align-items: flex-end; justify-content: center; padding: 20px 12px calc(16px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.theme-sheet { width: min(860px, 100%); max-height: 86vh; overflow-y: auto; background: var(--he-color-panel); color: var(--he-color-text); border: 2.5px solid var(--he-color-border); border-radius: 26px; box-shadow: 6px 6px 0 var(--pop-ink); padding: 16px; box-sizing: border-box; }
+.theme-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.theme-title { font-size: 17px; font-weight: 800; color: var(--he-color-text); }
+.theme-close { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; cursor: pointer; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.theme-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 20px; border: 2px solid var(--he-color-border); background: var(--he-color-surface); cursor: pointer; min-height: 132px; box-sizing: border-box; }
+.theme-card.on { box-shadow: 0 0 0 3px #FF6B3A, 2px 2px 0 var(--pop-ink); }
+.theme-card.coming { opacity: 0.55; cursor: not-allowed; }
+.theme-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.theme-globe { width: 38px; height: 38px; border-radius: 50%; border: 2.5px solid; position: relative; overflow: hidden; flex: none; }
+.theme-globe-land { position: absolute; left: 18%; top: 30%; width: 44%; height: 36%; border-radius: 40% 60% 50% 50%; opacity: 0.9; }
+.theme-name { font-size: 15px; font-weight: 800; color: var(--he-color-text); }
+.theme-en { font-size: 11px; color: var(--he-color-muted); font-family: var(--he-font-mono); }
+.theme-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.theme-tag { font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); }
+.theme-tag.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); }
+.theme-tag.coming-tag { background: var(--he-color-warning, #FFD43B); color: #14261C; }
+.theme-note { display: block; margin-top: 10px; font-size: 12px; color: var(--he-color-muted); line-height: 1.6; }
 </style>

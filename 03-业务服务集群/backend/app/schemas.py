@@ -64,6 +64,11 @@ class GearPatchInput(ApiModel):
     notes: str | None = Field(default=None, max_length=300)
 
 
+class GearBulkInput(ApiModel):
+    """v0.5 批量入库（拍照识别确认后一次写入 1–10 件，整体原子校验）。"""
+    items: list[GearInput] = Field(min_length=1, max_length=10)
+
+
 class TripCreateInput(ApiModel):
     title: str = Field(default="", max_length=100)
     route_id: str = Field(default="", max_length=80)
@@ -139,3 +144,78 @@ class LLMConfigInput(ApiModel):
     base_url: str = Field(default="", max_length=300)
     api_key: str = Field(default="", max_length=256)
     model: str = Field(default="", max_length=80)
+
+
+# ---------------- v0.4：我的路线 / 推荐装备 / 论坛 / 偏好 ----------------
+class UserRouteInput(ApiModel):
+    source: Literal["ai", "manual", "favorite"] = "manual"
+    library_route_id: str = Field(default="", max_length=80)
+    title: str = Field(min_length=1, max_length=100)
+    activity: str = Field(default="", max_length=30)
+    summary: str = Field(default="", max_length=400)
+    distance_km: float = 0
+    ascent_m: float = 0
+    duration_hours: float = 0
+    difficulty: str = Field(default="", max_length=20)
+    score: float = 0
+    lat: float | None = None
+    lon: float | None = None
+    plan: dict[str, Any] = Field(default_factory=dict)
+
+
+class UserRoutePatchInput(ApiModel):
+    title: str | None = Field(default=None, max_length=100)
+    summary: str | None = Field(default=None, max_length=400)
+    source: Literal["ai", "manual", "favorite"] | None = None
+
+
+class GearRecommendationInput(ApiModel):
+    name: str = Field(min_length=2, max_length=80)
+    category: str = Field(default="其他", max_length=20)
+    price_range: list[float] = Field(default_factory=list)
+    reason: str = Field(default="", max_length=400)
+    source_type: Literal["ai", "forum", "builtin"] = "builtin"
+    source_url: str = Field(default="", max_length=500)
+    source_title: str = Field(default="", max_length=160)
+    source_post_id: str = Field(default="", max_length=64)
+    author_name: str = Field(default="", max_length=40)
+    retrieved_at: str = Field(default="", max_length=40)
+    uncertainty: str = Field(default="", max_length=200)
+
+
+class GearRecommendationStatusInput(ApiModel):
+    status: Literal["active", "wishlist", "ignored", "owned"]
+
+
+class GearFromPostInput(ApiModel):
+    post_id: str = Field(min_length=4, max_length=64)
+
+
+class ForumPostInput(ApiModel):
+    title: str = Field(min_length=4, max_length=60)
+    body: str = Field(min_length=10, max_length=5000)
+    category: Literal["gear", "route", "qa"] = "qa"
+    tags: list[str] = Field(default_factory=list, max_length=5)
+    route_id: str = Field(default="", max_length=80)
+    route_name: str = Field(default="", max_length=100)
+    gear_name: str = Field(default="", max_length=80)
+    images: list[str] = Field(default_factory=list, max_length=3)
+
+
+class ForumPostPatchInput(ApiModel):
+    title: str | None = Field(default=None, max_length=60)
+    body: str | None = Field(default=None, max_length=5000)
+    category: Literal["gear", "route", "qa"] | None = None
+    tags: list[str] | None = Field(default=None, max_length=5)
+
+
+class ForumCommentInput(ApiModel):
+    body: str = Field(min_length=1, max_length=500)
+
+
+class ForumReportInput(ApiModel):
+    reason: str = Field(default="", max_length=200)
+
+
+class PreferencesInput(ApiModel):
+    theme: str = Field(min_length=2, max_length=40)

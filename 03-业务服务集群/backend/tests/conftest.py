@@ -19,7 +19,8 @@ from app.main import create_app  # noqa: E402
 
 @pytest.fixture()
 def client(monkeypatch):
-    tmp_path = Path(tempfile.mkdtemp(prefix="syz-test-", dir="/tmp"))
+    # 跨平台临时目录：不写死 /tmp（Windows 无该路径），由系统临时目录承载隔离测试库
+    tmp_path = Path(tempfile.mkdtemp(prefix="syz-test-"))
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("WEB_DIST", str(tmp_path / "no-web"))
     monkeypatch.setenv("AUTH_DEV_MODE", "1")

@@ -19,6 +19,8 @@
     <template v-else-if="route">
       <PageHeader icon="location" eyebrow="ROUTE DOSSIER" :title="route.name" :desc="route.summary">
         <template #actions>
+          <AppButton variant="ghost" size="md" icon="location" @click="viewOnGlobe">在地球上查看</AppButton>
+          <AppButton variant="ghost" size="md" icon="star" :loading="collecting" :disabled="collected" @click="collectRoute">{{ collected ? '已收录' : '收录到我的路线' }}</AppButton>
           <AppButton variant="primary" size="md" icon="paperplane" @click="goPlan">带入规划</AppButton>
         </template>
       </PageHeader>
@@ -107,7 +109,8 @@ import AppError from '@/components/ui/AppError.vue';
 import AppEmpty from '@/components/ui/AppEmpty.vue';
 import MetricTile from '@/components/ui/MetricTile.vue';
 import KeyValueRow from '@/components/ui/KeyValueRow.vue';
-import { getMeta, getRoute } from '@/api';
+import { getMeta, getRoute, createMyRoute } from '@/api';
+import { showToast } from '@/components/ui/feedback';
 import { navigateBackSafe, navigateSafe, withQuery } from '@/services/nav';
 import type { Route } from '@/types';
 
@@ -117,6 +120,9 @@ const routeId = ref('');
 const loading = ref(true);
 const error = ref('');
 const notFound = ref(false);
+// v0.4：详情页「收录到我的路线」（source=favorite，同一路线去重）与「在地球上查看」（回首页落点镜头）
+const collecting = ref(false);
+const collected = ref(false);
 
 function riskTone(level: string): 'accent' | 'warn' | 'danger' {
   return level === '高' ? 'danger' : level === '中' ? 'warn' : 'accent';
@@ -133,6 +139,30 @@ function goPlan(): void {
 }
 function goBack(): void {
   navigateBackSafe('/pages/routes/routes');
+}
+function viewOnGlobe(): void {
+  const current = route.value;
+  if (!current) return;
+  navigateSafe(withQuery('/pages/index/index', { focusRouteId: current.id }));
+}
+async function collectRoute(): Promise<void> {
+  const current = route.value;
+  if (!current || collecting.value || collected.value) return;
+  collecting.value = true;
+  try {
+    await createMyRoute({
+      source: 'favorite', libraryRouteId: current.id, title: current.name, activity: current.type,
+      summary: current.summary, distanceKm: current.distanceKm, ascentM: current.ascentM,
+      durationHours: current.durationHours, difficulty: current.difficulty,
+      lat: current.center.lat, lon: current.center.lon, plan: {},
+    });
+    collected.value = true;
+    showToast('已收录到「我的路线 · 收藏」', 'success');
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : '收录失败，请稍后重试', 'error');
+  } finally {
+    collecting.value = false;
+  }
 }
 
 async function load(): Promise<void> {

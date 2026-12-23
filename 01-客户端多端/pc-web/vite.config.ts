@@ -35,6 +35,9 @@ function selfHostAssetFix() {
 }
 
 export default defineConfig({
+  // 开发期 Vite 依赖预构建需要删除并重建缓存目录；在 SMB 网络共享盘上删除 node_modules/.vite 临时目录可能失败，
+  // 因此允许用 VITE_CACHE_DIR 将缓存指向本机磁盘，未设置时保持 Vite 默认行为（不影响构建产物）。
+  cacheDir: process.env.VITE_CACHE_DIR || undefined,
   plugins: [selfHostAssetFix(), uni()],
   base: process.env.VITE_PUBLIC_BASE || '/',
   resolve: {
