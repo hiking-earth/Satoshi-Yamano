@@ -190,3 +190,95 @@
 - 移动端地球页改为「一屏固定」布局：`.earth-layout.mobile` 高度 `calc(100vh - 58px)` 且 `overflow: hidden`，舞台 38vh、Agent 面板 `flex:1; min-height:0` 内部滚动，输入行（相机/输入框/麦克风/发送）始终在底部悬浮导航上方可见。
 - 装备页 `<AgentCamera hide-trigger>`：移除与顶部「拍照入库」按钮重复的悬浮相机按钮，保留同一识别流程。
 - 验证：`vue-tsc` 0 错、前端单测 4/4、H5 与 mp-weixin 重新构建（AppID 仍 `wx73248e013d48b534`）；线上 `https://shanyezhitu.nanyuai.top` 云助手重建容器后 `/api/health` = `v0.0.3`；`tests/v04_smoke.py` 线上 **42/42 PASS**；`tests/v05_prod_check.py` 线上 **6/6 PASS**（移动端输入行 bottom=742 < 底栏 top=770、装备页 cam-btn=0、桌面/移动无 pageerror）。
+
+## 14. v0.6 / v0.7 融合：新增可切换主题「留白 Air White」（M1，2026-12-23 本地）
+
+> 软件版本仍为 `v0.0.3`。按所有者指示「按照第七版的走」：v0.6 的「接入第二可切换主题」框架由 v0.7 选定的 M1 留白（`air-white`）承接，v0.6 候选 T1–T5 未加入；总数 8 套（4 ready：山野汽水 / 夜行荧光 / 晨雾薄荷 / 留白；4 coming 不变），默认仍 `alpine-pop`。
+
+### 完成项
+- **令牌**：`src/types.ts` ThemeId 增 `air-white`；`src/theme/themes.ts` 增留白条目（tokens `#F5F5F7/#FFFFFF/#1D1D1F/#6E6E73/#2E9E6B/#B26A24`，globe 海洋 `#DFF2FF→#6BA9DD`、陆地 `#C9EFC9→#5FB987`、陆缘 `#A8DFB4`、白色细网，map `#F2F2F7` 底 + `#BFE0F7` 水系 + `#D6EBD8` 公园 + 白路/`#FFE3A8` 主干高亮 + `#D8D8DE` 路缘 + 绿色 POI）。
+- **换肤覆盖**：`src/styles/themes.css` 追加 `[data-theme="air-white"]` 变量块与组件覆盖（雾白底/纯白卡片/发丝线/柔和投影/毛玻璃胶囊；暗色装饰圆移除、点阵取消；桌面白色毛玻璃导航胶囊 + 选中白底投影；移动端毛玻璃底栏 + 淡绿选中；石墨主按钮/白底次按钮/绿色文本按钮；分段/输入/弹窗/Toast/空态/主题选择器/地球舞台/地球控件/落点卡/2D 地图控件/Agent 面板/对话卡/相机语音弹层；路线卡封面插画白线淡彩）。
+- **wot**：`src/theme/wot-theme.ts` `buildWotTheme` 增 air-white 浅色映射（主色山野绿、石墨主按钮、白弹窗/浅灰输入、圆角/描边发丝线）。
+- **地球**：`alpine-globe-texture.ts` / `earth-texture-renderer.ts` 接受主题 `globe` 调色板（缓存键含 themeId）；`ExploreGlobe.vue` 随 `currentTheme().id` 重绘，air-white 用柔和海陆渐变 + 浅色陆缘 + 白色淡经纬 + 绿色锚点白边，选中为静态柔环（不无限呼吸）；既有三套 ready 主题走原分支不回归。`agent` 面板/地图截图已核对。
+- **2D 街道图**：`MapStage`/`street-canvas.ts` 原有 `currentTheme().map` 自动生效（雾白底/浅蓝水系/淡绿公园/白路+暖黄主干/浅灰路缘/绿色 POI）；未改 3D↔2D 阈值、落地镜头与地图交互。
+- **持久化与同步**：本地缓存 `syzt_theme` 即时保存；后端 `services/community.py` THEME_IDS 与演示层 `demo-client.ts` 白名单加入 `air-white`，`GET/PUT /api/account/preferences` 可存 `air-white`；`tests/test_v04.py` 补断言。
+- **对比度收口**：正文 `#1D1D1F` on `#F5F5F7` 15.46:1；次要 `#6E6E73` on `#F5F5F7` 4.66:1 / on `#F2F2F7` 4.54:1；白字 on 深绿填充 `#1F7A52` 5.30:1；淡绿底文字 `#145C3B` on `#E9F2EE` 7.01:1；淡橙底 `#8A5216` on `#FFF4E5` 5.86:1；焦点环 `rgba(46,158,107,.6)` 3px；所有校正均未改变布局几何（边框以同宽 transparent + inset hairline 叠加）。
+- **测试脚本**：`pc-web/tests/v07_air_white.py`（新增主题交互/持久化/还原、对比度审计、地球 canvas 指纹与 2D 地图像素变化、双主题几何 rect 对比、双端截图、reduced-motion）。
+
+### 验证证据（本地，2026-12-23）
+- `vue-tsc --noEmit` 0 错；前端单测 4/4；后端 `pytest -q` **35 passed**（新增 air-white preferences 校验）。
+- `uni build` H5 成功（`dist/build/h5/assets/index-Cmj5T_m5.js` / `index-C2jIo1hM.css`）；`uni build -p mp-weixin` 成功，`project.config.json` appid=`wx73248e013d48b534`。
+- `tests/v07_air_white.py` **28/28 PASS**：主题面板 8 张卡含「留白 Air White」；点击后 `data-theme=air-white`、`--he-color-background=#f5f5f7`、`--he-color-panel=#ffffff`、`color-scheme: light`、`localStorage.syzt_theme=air-white`、刷新保持；切回山野汽水恢复 `#f6f1e3`；8 页对比度审计 0 失败；地球贴图 canvas 指纹 `alpine 10e47509:427450 → air ae73a9dc:412738`；2D 地图中心像素 `191,233,247 → 191,224,247`、`z=8` 一致；布局关键元素 rect 差 ≤1px（含 7 项底栏几何不变）；移动端 7 页无横向溢出；reduced-motion 过渡 0s；全程无 pageerror/console error。
+- `tests/v04_smoke.py` 回归 **44/44 PASS**（主题面板断言更新为 8 套含留白）。
+- 对比截图：`%TEMP%\syz-v07-air\`（`alpine-*` 与 `air-*` 桌面 1440×900 / 移动 390×844：index3d、map2d、plan、routes、gear、forum、account、theme-sheet、insole、detail）。人工检查：首页/地球/2D 地图/规划/路线/装备/论坛/账号与多端/足垫/详情均为雾白+纯白卡+发丝线+山野绿单点，无奶油底/粗墨线/硬偏移投影残留（默认主题截图保持原样）。
+
+### 已知限制
+- 未新增 v0.6 候选 T1–T5；如需其中某套另加一组同名主题条目即可。
+- 路线封面与空态为 CSS 覆盖调色（未改模板结构）；AI 生图插画未替换为位图。
+- 本地改动未提交/未推送；线上服务器仍为回退版本 `8c4f6a8`。
+
+## 15. v0.8 融合升级：Agent 迁入规划 · 路线/装备三库对称 · 足垫多运动 · 我的统一设置 · 首页推荐（2026-12-24 本地）
+
+> 软件版本仍为 `v0.0.3`（沿用命名规则）。规格来源：`prompt-v0.8-agent-plan.md`、`docs/v0.8-restructure/scan-report-v0.8.md`。本地实现未提交/未推送，线上服务器仍为回退版本 `8c4f6a8`。
+
+### P1 首页（pages/index/index）
+- 彻底移除 Agent 对话（AgentPanel/示例提问/输入行/相机麦克风/语音提示）与旧聊天文案；首页只保留地球舞台 + 两组推荐卡片。
+- 桌面：左地球（MapStage）+ 右侧 400px 推荐栏（路线推荐 3 张 + 装备推荐 3 张）；移动：顶部地球 42vh，下方推荐纵向滚动，首屏可见路线卡开头；底栏 7 项保持（地球/规划/路线/装备/足垫/论坛/我的）。
+- 路线推荐来自 `GET /api/routes/recommended` 当季前 3：名次/名称/运动/地区/里程/爬升/耗时/难度/风险/最佳季节标签/综合分/季节理由/来源与更新时间/不确定提示；操作：查看详情 / 在地球上查看（落地镜头）/ 去规划（`plan?mode=ai&routeName&activity`）。
+- 装备推荐优先 `GET /api/gear/recommendations` 有效项前 3，为空回退公共装备库前 3：名称/品类/参考价区间/理由/来源徽标/抓取时间/不确定项；操作：加入我的装备（类别映射后写入台账，标已加入）/想买（写入推荐装备 wishlist）/查看详情（跳装备页推荐段）。
+- 地球锚点默认改为当季推荐前 3 个带有效经纬度点；另支持 `?focusRouteId=` 与自定义坐标 `?focusLat=&focusLon=&focusName=`（我的路线登记点在地球落地，SPA 复用时 onShow 读 hash 兜底）。
+
+### P2 路线页（pages/routes/routes）
+- 三段：路线库 / 我的路线 / 推荐路线（`?tab=library|mine|recommended`；旧 `?tab=trips` 重定向行程页；无 tab 参数时默认回路线库，修复 SPA 残留分段）。
+- 路线库：统一搜索（防抖 400ms、回车、清空）；运动类型横向 chips 一行；「筛选(N)」折叠难度/地区（移动默认收起，桌面展开），已选条件以可删除 chip 呈现并支持清除全部。
+- 我的路线：来源筛选（全部/收藏/AI 推荐/手动登记）+ 搜索；「登记我的路线」弹窗（标题 1–100 必填、运动类型必选、地区必填 ≤30、难度 新手/进阶/挑战、里程 0–500 且 >0、爬升 0–10000、耗时 0–240、简介 ≤400、可选起点经纬度 -90..90 / -180..180、备注），内联中文错误、不写半条；卡片 查看详情/去规划/在地球上看（含自定义坐标）/删除二次确认；顶部「行程与复盘」入口跳独立行程页。
+- 推荐路线：春夏秋冬 chips（默认当前月份季节）、生成时间、规则说明；`GET /api/routes/recommended?season=&limit=6`；榜单卡含 #名次/路线名/综合推荐分/季节与最佳季节标签/风险/理由/来源与更新时间/操作（查看详情、收藏、在地球上看、去规划）；底部规则与官方复核提示。
+- 行程独立页 `pages/trips/trips.vue`：列表、状态标签、新建行程（标题必填、关联路线、日期）、进入 `pages/trip/detail` 复盘。
+
+### P3 装备页（pages/gear/gear）
+- 三段：装备库 / 我的装备 / 推荐装备（`?tab=library|mine|recommended`，兼容 `recommend|recs`；默认装备库）。
+- 顶部统一搜索框（400ms 防抖，作用于三段：装备库/我的装备本地过滤，推荐装备传关键词请求）；页头保留「拍照入库」唯一主 CTA + 次按钮「登记装备」；我的装备空态不再重复登记按钮。
+- 装备库（新 `components/gear/GearLibraryPanel.vue`）：`GET /api/gear/library` 公开只读 20 条内置装备；品类 chips 横滑；卡片名称/品类/适用运动/参考价区间（明确品类参考价非实时价格）/理由/来源「内置装备库」/更新时间/不确定项；操作：加入我的装备（经 ledgerCategory 映射为合法 10 类）、想买、去规划。
+- 我的装备：沿用账本全部能力（汇总、分类筛选、健康进度条/阈值、次均与每公里成本、编辑/删除二次确认、拍照入库全流程）；加入的装备即时刷新。
+- 推荐装备：沿用 GearRecommendPanel（来源筛选、状态、链接、想买/忽略/加入我的装备并标记 owned），外部搜索词接入统一搜索框，类别映射改用 `ledgerCategory`。
+
+### P4 规划页（pages/plan/plan）
+- 顶部模式分段 [AI 推荐] [手动规划]（`?mode=ai|manual`，默认 ai）；兼容旧 `?routeName` 无 mode 时进入手动并预填。
+- AI 推荐：唯一 AgentPanel 承载页（山野搭子 · AI 规划助手）。桌面左侧说明与已收录 AI 路线列表（可跳我的路线）+ 右侧聊天面板；移动端隐藏大页头、聊天面板 `calc(100dvh - 232px)` 一屏可见（输入行在底栏上方）。欢迎 3 条通用引导（推荐一条周末半日路线 / 帮我列一份徒步装备清单 / 路线和装备一起规划）；输入行保留相机、输入框、麦克风、发送、字数与语音提示；`initialDraft` 仅预填不自动发送。
+- 路线卡显示「已收录到我的路线 · 可在路线页『我的路线』查看」+ 去我的路线；装备卡显示「已收录到推荐装备」+ 加入我的装备（映射类别）/想买/忽略；「在地球上查看」跳首页 `?focusRouteId=` 触发落地。
+- Agent 服务：组合意图（行程线索 + 装备线索）同时返回路线与装备卡并各自落库去重；纯路线意图路线自动写 `user_routes(source=ai)` 按 libraryRouteId/标题去重，卡片带 `saved:true` + `savedRouteId`；装备推荐卡带 `saved:true` + `savedRecommendationId`。
+- 手动规划：保留原表单/结果全部字段与折叠面板；装备清单逐项新增「加入我的装备 / 想买」，底部「查看推荐装备」；保存到我的路线（防重复、已保存态）。
+
+### P5 足垫 / 我的 / 后端 / 演示层 / 测试
+- 足垫页：活动类型改为 5 种运动横向滑动 chips（徒步 walk / 越野跑 run / 滑雪 ski / 攀岩 climb / 骑行 ride），切换更新说明；滑雪/攀岩/骑行显示示意说明与「示意值」标签（骑行步频/触地不适用以低值示意）；历史会话按中文运动名。
+- 我的页（account）：标题「我的」/ MY · SETTINGS，外观主题、足垫数据、行程与复盘三项设置行；保留登录/注册/重置、设备多端、AI 模型配置、注销；底栏项 label 统一「我的」；pages.json 标题同步。
+- 后端接口：
+  - `GET /api/routes/recommended?season=春|夏|秋|冬&limit=1..20`：planner.rank_recommended 规则（季节匹配优先：当季 +60/相邻 +15；风险 低+15/中+6/高0；难度 新手+10/进阶+5/挑战+2；≤12km 且 ≤8h +10，≤20km 且 ≤12h +4，超长 −5；补给/下撤成熟 +5；总分 clamp 0–100，同分按 id 稳定排序）；缺省季节按服务器当前月份；非法季节 400 `INVALID_ROUTE_QUERY`。
+  - `GET /api/gear/library?q=&category=&activity=`：公开只读，`app/services/gear_library.py` 20 条内置条目（含 id/name/category/activities/priceRange/reason/source/updatedAt/uncertainty/ledgerCategory），返回 version/items/total/source/updatedAt/categories/activities。
+  - `POST/PUT /api/me/routes`：ledger.validate_user_route_fields 补齐字段范围/枚举校验，错误 400 `INVALID_ROUTE`；PUT/PATCH 支持部分更新 activity/difficulty/distanceKm/ascentM/durationHours/score/lat/lon/plan；manual 来源强制里程 >0（兼容旧 ai/favorite 段落）。
+  - 类别统一映射 `ledger.map_to_ledger_category`（鞋靴/鞋垫/匹配袜/背负/服装/照明/导航/急救/露营保留；背包→背负、安全→急救、护具/配件/饮水/消耗品/推荐→其他），`POST /api/gear` 与批量入库自动映射，未知类别仍 400；推荐装备返回 ledgerCategory。
+  - `POST /api/agent/chat`：组合意图、路线自动落我的路线去重、装备推荐去重、卡片 saved/savedRouteId/savedRecommendationId；旧字段不变。
+  - 足垫：schemas Literal 扩展 ski/climb/ride；services/insole.py ACTIVITY_PRESETS（walk/run 输出与旧版逐值一致，新增三项低频/非步态示意预设），metrics 增加 activityLabel/scenarioNote；会话名称「模拟滑雪/攀岩/骑行 N 分钟」；未知运动 422。
+- 演示层：`demo-gear-library.ts`（20 条公共库 + 季节榜单规则副本）；demo-client 新增 `/api/routes/recommended`、`/api/gear/library`、装备类别映射、5 运动模拟与中文名称、组合 Agent 返回路线+装备并写入演示我的路线/推荐装备（去重 + saved 标记）。
+- 文档：本文件 §15、API-CONTRACTS、PRD、CHANGELOG；截图归档 `docs/v0.8-restructure/renders/`。
+
+### 验证证据（本地，2026-12-24）
+- `vue-tsc --noEmit` 0 错误；前端单测 `node --test tests/regression.test.mjs` **4/4**；后端 `pytest -q` **40 passed**（原 35 + `tests/test_v08.py` 5 项：季节榜规则/装备库/路线校验与类别映射/Agent 组合落库去重/足垫 5 运动）。
+- `uni build` H5 成功（`dist/build/h5/assets/index-D58H6dfy.js`）；`uni build -p mp-weixin` 成功，`project.config.json` appid=`wx73248e013d48b534`。
+- `tests/v08_smoke.py`（真实后端 `VITE_DEMO=0`，Chromium 1440×900 与 390×844 DPR2）**63/63 PASS**：
+  - 首页无 `.agent-panel`/输入行/旧聊天文案，路线推荐 3 卡 + 装备推荐 3 卡，地球 3D z=1，点「在地球上查看」出现落点卡；「去规划」进 AI 模式且只预填不发送。
+  - 规划 AI 组合消息「周末香山半天新手要带什么装备」返回路线卡 + 装备卡，文案含「已收录到我的路线/推荐装备」；装备卡加入我的装备后按钮变已加入；我的路线页出现 AI 推荐卡。
+  - 推荐路线 6 条含 #名次/综合推荐分/规则，切换春季刷新；路线库收藏写入成功；登记表单空提交显示内联中文错误，填 8 项后提交成功（source=manual/distanceKm=8.5/lat=39.99），列表 +1，带坐标在地球落地出现自定义落点卡。
+  - 装备库 20 条、明确「品类参考价，非实时价格」与来源；搜索「头灯」命中 1 条；加入我的装备后出现在我的装备。
+  - 我的页标题/三项设置行；行程与复盘独立页可用；主题面板 8 套、留白/山野汽水切换恢复；全程无 pageerror/console error。
+  - 移动端：首页无溢出、地球舞台高约 354px（42vh）、首屏见路线卡、底栏 7 项 ≥44px；路线库筛选默认收起、首屏见卡、点筛选展开、已选可删除；登记表单底部 sheet；装备库 20 卡无溢出；规划 AI 隐藏大页头后聊天面板顶 138、输入行底 748 < 底栏顶 775；手动模式生成三套方案；足垫 5 运动 chip 横向可滑动，依次生成滑雪/攀岩/骑行会话并显示示意说明/示意值；无 console error。
+- `tests/v04_smoke.py`（更新为新 IA 后的历史回归）**34/34 PASS**：拖拽经度变化、滚轮放大进入 2D（z>6.4 + canvas 可见 + 署名）、flyTo 2.4s 落点 z≈16.2 与落点卡、返回 3D、夜行荧光 `#040b08/dark` → 晨雾薄荷刷新保持与地图底色 `#eaf8f0` → 留白 → 山野汽水、11 页关键内容/无溢出、移动 5 页 + 底栏 7 项。
+- `tests/v07_air_white.py` **28/28 PASS**：8 页留白对比度审计 0 失败、切换/刷新/还原、地球与 2D 地图换色、双主题几何 rect 差 ≤1px、移动 7 页无溢出、reduced-motion。
+- 截图：`00-产品与架构设计/docs/v0.8-restructure/renders/`（26 张：`v08-d01~d12` 桌面 1440×900、`v08-m01~m13` 移动 390×844）。
+
+### 已知限制
+- 首页「装备推荐」在匿名/新账号无推荐装备时回退展示公共装备库前 3（标注内置装备库），加入后进入推荐装备；论坛/公开库种子仍只在 DEV 演示层（`VITE_DEMO`），真实后端新环境初始为空，需通过操作或手工数据填充。
+- 组合意图判定为规则关键词（行程线索 + 装备线索）；纯装备语句（如「徒步推荐装备」）仍只返回装备卡。
+- 我的路线「在地球上看」对自定义坐标仅渲染单个临时锚点与落地镜头，不生成轨迹；地图仍为示意街道图非导航。
+- 滑雪/攀岩/骑行指标为确定性示意预设，不代表真实硬件/生物力学测量；足垫历史/论坛/推荐装备的真实后端仍未预置运营种子。
+- 线上服务器 `https://shanyezhitu.nanyuai.top` 仍运行回退版本 `8c4f6a8`；本地改动未提交/未推送（GitHub 代理 502 历史问题），待确认后再部署。

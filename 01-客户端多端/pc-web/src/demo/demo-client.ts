@@ -22,7 +22,8 @@ import {
   ACTIVITIES, BOUNDARY_NOTES, GEAR_CATEGORIES, SEED_ROUTES, buildFollowUps, buildGearList, buildPlan,
   filterRoutes, normalizeBrief, nowIso, parseBriefText,
 } from './demo-planner';
-import { INSOLE_DISCLAIMER, INSOLE_PROTOCOL, mulberry32, simulateInsoleSession, ALERT_SEED } from './demo-insole';
+import { ACTIVITY_LABELS, INSOLE_DISCLAIMER, INSOLE_PROTOCOL, mulberry32, simulateInsoleSession, ALERT_SEED } from './demo-insole';
+import { filterDemoLibrary, rankDemoRecommended } from './demo-gear-library';
 import * as demoAuth from './demo-auth';
 import { consumeFailNext, panelState } from './demo-panel';
 
@@ -218,8 +219,13 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
   if (!message || message.length > 500) {
     throw new DemoApiError(400, 'INVALID_MESSAGE', '请输入 1–500 字的问题');
   }
-  const intent = detectIntent(message);
-  const trace: AgentTraceItem[] = [{ tool: 'intent_router', args: { message: message.slice(0, 80) }, summary: `识别意图：${intent}` }];
+  // v0.8 组合意图：同时出现行程线索与装备线索 → 路线 + 装备一起规划
+  const gearCue = /装备|带什么|带啥|买什么|清单|要带|准备什么/.test(message);
+  const planCue = /路线|规划|去哪|哪里|挑条|挑一|安排|行程|周末|半天|一天|两天|三日|小时|公里|km/.test(message)
+    || SEED_ROUTES.some((r) => message.includes(r.name) || message.includes(r.region));
+  const combined = gearCue && planCue;
+  const intent = combined ? 'plan' : detectIntent(message);
+  const trace: AgentTraceItem[] = [{ tool: 'intent_router', args: { message: message.slice(0, 80) }, summary: `识别意图：${combined ? 'combined（路线+装备）' : intent}` }];
   const owner = ownerOf(ctx);
   const recommendations: AgentRecommendations = { routes: [], gear: [] };
   let mapFocus: { lat: number; lon: number; zoom: number; routeId: string } | undefined;
@@ -264,7 +270,7 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
     const gearCards = items.map((item) => ({
       id: item.id, name: item.name, category: item.category, priceRange: item.priceRange, reason: item.reason,
       sourceType: item.sourceType, sourceUrl: item.sourceUrl, sourceTitle: item.sourceTitle,
-      retrievedAt: item.retrievedAt, uncertainty: item.uncertainty,
+      retrievedAt: item.retrievedAt, uncertainty: item.uncertainty, saved: true, savedRecommendationId: item.id,
     }));
     recommendations.gear = gearCards;
     trace.push({ tool: 'web_search_gear', args: { provider: 'builtin', online: false }, summary: `未联网 · 来自内置装备库（演示模式），候选 ${gearCards.length} 条` });
@@ -306,6 +312,7 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
   } else {    // plan 意图：完整规则链路 + trace（照抄 agent._plan_tools）
     const raw: Record<string, unknown> = { ...((body.brief as Record<string, unknown>) || {}) };
     raw.query = raw.query || message;
+    ensureSeeded(owner, ctx);
     const brief = normalizeBrief(raw);
     trace.push({ tool: 'parse_brief', args: { text: raw.query }, summary: `运动类型=${brief.activity}，时长=${brief.hours}h，体能=${brief.fitness || '未填写'}` });
     const filtered = filterRoutes(SEED_ROUTES, brief);
@@ -318,10 +325,29 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
         routeId: option.route.id, name: option.route.name, score: option.score,
         reason: `${option.role}：${option.reasons[0] || ''}`,
         lat: option.route.center.lat, lon: option.route.center.lon, inLibrary: true,
-        region: option.route.region, distanceKm: option.route.distanceKm, ascentM: option.route.ascentM,
+        region: option.route.region, activity: option.route.type, difficulty: option.route.difficulty,
+        distanceKm: option.route.distanceKm, ascentM: option.route.ascentM,
         durationHours: option.route.durationHours, updatedAt: option.route.updatedAt,
-        sourceLabel: option.route.source.label,
+        sourceLabel: option.route.source.label, saved: true,
       }));
+      // v0.8：AI 推荐路线自动落入「我的路线（source=ai）」，按 routeId 或标题去重
+      const routeList = getDb().userRoutes.get(owner) || [];
+      for (const card of recommendations.routes) {
+        let existing = routeList.find((item) => item.libraryRouteId && item.libraryRouteId === card.routeId) || routeList.find((item) => item.title === card.name);
+        if (!existing) {
+          const stamp = nowIso();
+          existing = {
+            id: nextId('mr'), source: 'ai', libraryRouteId: card.routeId, title: card.name,
+            activity: card.activity || '', summary: card.reason, distanceKm: card.distanceKm || 0,
+            ascentM: card.ascentM || 0, durationHours: card.durationHours || 0, difficulty: card.difficulty || '',
+            score: card.score || 0, lat: card.lat ?? null, lon: card.lon ?? null, plan: {}, createdAt: stamp, updatedAt: stamp,
+          };
+          routeList.unshift(existing);
+        }
+        card.savedRouteId = existing.id;
+        card.saved = true;
+      }
+      getDb().userRoutes.set(owner, routeList);
       mapFocus = { lat: top.route.center.lat, lon: top.route.center.lon, zoom: 7.5, routeId: top.route.id };
       const w = plan.weather as WeatherWindow;
       trace.push({ tool: 'fetch_weather', args: { route: top.route.name, date: plan.brief.date || '' }, summary: w.available ? `天气可用：${w.target ? w.target.weather : ''}` : `天气不可用（${w.reason}），已明确降级` });
@@ -341,6 +367,24 @@ function agentChatDemo(body: Record<string, unknown>, ctx: DemoContext): AgentRe
       if (top.cautions.length) lines.push(`注意：${top.cautions.join('；')}。`);
       if (top.uncertainties.length) lines.push(`不确定项：${top.uncertainties.slice(0, 2).join('；')}。`);
       lines.push('以上为行前参考，出发前请核对官方开放状态、天气与预约信息；平台不是导航或救援机构。');
+      if (combined) {
+        // 组合意图：同时给出装备推荐卡（写入推荐装备去重并标注 saved）
+        const recList = getDb().gearRecs.get(owner) || [];
+        const gearCards = recList.filter((item) => item.status === 'active').slice(0, 4).map((item) => ({
+          id: item.id, name: item.name, category: item.category, priceRange: item.priceRange, reason: item.reason,
+          sourceType: item.sourceType, sourceUrl: item.sourceUrl, sourceTitle: item.sourceTitle,
+          retrievedAt: item.retrievedAt, uncertainty: item.uncertainty, saved: true, savedRecommendationId: item.id,
+        }));
+        recommendations.gear = gearCards;
+        trace.push({ tool: 'web_search_gear', args: { provider: 'builtin', online: false }, summary: `未联网 · 来自内置装备库（演示模式），候选 ${gearCards.length} 条` });
+        lines.push('');
+        lines.push('装备建议（演示模式：未配置搜索服务，使用内置装备库）：');
+        for (const card of gearCards) {
+          const price = card.priceRange && card.priceRange.length >= 2 ? `参考价 ¥${card.priceRange[0]}–${card.priceRange[1]}` : '参考价未核实';
+          lines.push(`· ${card.name}（${card.category}，${price}）：${card.reason}`);
+        }
+        lines.push('说明：装备建议为通用行前参考，不是医疗器械、不做任何功效宣称；价格与库存请以商家页面为准。路线已收录到「我的路线」，装备已收录到「推荐装备」。');
+      }
       reply = lines.join('\n');
     } else {
       reply = '当前条件不足或过严，暂时无法给出方案，请补充运动类型、可支配时长、体能自评和出发日期后重试。';
@@ -659,20 +703,20 @@ function simulateInsoleDemo(body: Record<string, unknown>, ctx: DemoContext) {
   const owner = ownerOf(ctx);
   ensureSeeded(owner, ctx);
   const activityRaw = String(body.activity ?? 'walk');
-  if (activityRaw !== 'walk' && activityRaw !== 'run') {
-    throw new DemoApiError(400, 'INVALID_ACTIVITY', '活动类型仅支持 walk 或 run');
+  if (!['walk', 'run', 'ski', 'climb', 'ride'].includes(activityRaw)) {
+    throw new DemoApiError(400, 'INVALID_ACTIVITY', '活动类型仅支持 walk / run / ski / climb / ride');
   }
   const durationRaw = Number(body.durationSec ?? 600);
   const durationSec = Math.min(1800, Math.max(30, Number.isFinite(durationRaw) ? Math.trunc(durationRaw) : 600));
   const seedRaw = Number(body.seed);
   const seed = Number.isFinite(seedRaw) && body.seed !== undefined && body.seed !== null && body.seed !== '' ? Math.trunc(seedRaw) : 20261220;
-  const result = simulateInsoleSession(durationSec, activityRaw, seed);
+  const result = simulateInsoleSession(durationSec, activityRaw as InsoleSession['activity'], seed);
   const minutes = Math.max(1, Math.round(durationSec / 60));
   const session: InsoleSession & { frameCount: number } = {
     id: nextId('i'),
     name: seed === ALERT_SEED
       ? '模拟越野跑 30 分钟（告警演示）'
-      : `模拟${result.activity === 'run' ? '越野跑' : '徒步'} ${minutes} 分钟`,
+      : `模拟${ACTIVITY_LABELS[result.activity]} ${minutes} 分钟`,
     activity: result.activity,
     source: 'simulated',
     metrics: result.metrics,
@@ -909,6 +953,7 @@ function parseQuery(queryStr: string): Record<string, string> {
 function delayFor(method: string, pathname: string): number {
   if (pathname === '/api/meta' || pathname === '/api/health' || pathname.startsWith('/api/platforms/')) return 120;
   if (pathname === '/api/routes') return 250;
+  if (pathname === '/api/routes/recommended') return 260;
   if (pathname.startsWith('/api/routes/')) return 200;
   if (pathname === '/api/brief/parse') return 220;
   if (pathname === '/api/plan') return 700;
@@ -950,6 +995,17 @@ function dispatch(method: string, pathname: string, query: Record<string, string
     if (query.difficulty) routes = routes.filter((route) => route.difficulty === query.difficulty);
     if (query.region) routes = routes.filter((route) => route.region.includes(query.region));
     return { version: VERSION, routes };
+  }
+  if (method === 'GET' && pathname === '/api/routes/recommended') {
+    const season = (query.season || '').trim() || ['冬', '冬', '春', '春', '春', '夏', '夏', '夏', '秋', '秋', '秋', '冬'][new Date().getMonth()];
+    if (!['春', '夏', '秋', '冬'].includes(season)) throw new DemoApiError(400, 'INVALID_ROUTE_QUERY', '季节只能是 春 / 夏 / 秋 / 冬');
+    const limit = Math.max(1, Math.min(20, Math.trunc(Number(query.limit || 6)) || 6));
+    const items = rankDemoRecommended(SEED_ROUTES as unknown as Array<Record<string, unknown>>, season, limit);
+    return {
+      version: VERSION, season, generatedAt: nowIso(),
+      rule: '季节匹配优先(含当季+60/相邻+15) → 风险与难度适配 → 里程耗时友好度 → 补给下撤成熟度；总分 0–100，同分按路线 id 稳定排序。示例档案，出发前请向官方复核开放、预约与天气。',
+      items,
+    };
   }
   if (method === 'GET' && pathname.startsWith('/api/routes/')) {
     const id = pathname.slice('/api/routes/'.length);
@@ -1008,7 +1064,7 @@ function dispatch(method: string, pathname: string, query: Record<string, string
     const key = `user:${user.id}`;
     if (method === 'GET') return { theme: getDb().preferences.get(key) || 'alpine-pop', updatedAt: '' };
     const theme = String(body.theme ?? '');
-    if (!['alpine-pop', 'trail-neon', 'mist-mint', 'sunset-ridge', 'acid-cargo', 'editorial-zine', 'clay-pop'].includes(theme)) {
+    if (!['alpine-pop', 'trail-neon', 'mist-mint', 'air-white', 'sunset-ridge', 'acid-cargo', 'editorial-zine', 'clay-pop'].includes(theme)) {
       throw new DemoApiError(400, 'INVALID_THEME', '未知主题');
     }
     getDb().preferences.set(key, theme);
@@ -1017,6 +1073,10 @@ function dispatch(method: string, pathname: string, query: Record<string, string
 
   /* —— 装备 —— */
   if (method === 'POST' && pathname === '/api/gear/bulk') return gearBulkDemo(body, ctx);
+  if (method === 'GET' && pathname === '/api/gear/library') {
+    const { items, categories, activities } = filterDemoLibrary(query);
+    return { version: VERSION, items, total: items.length, source: '内置装备库', updatedAt: '2026-12-20', categories, activities };
+  }
   if (pathname === '/api/gear/recommendations' && (method === 'GET' || method === 'POST')) {
     const owner = ownerOf(ctx);
     ensureSeeded(owner, ctx);

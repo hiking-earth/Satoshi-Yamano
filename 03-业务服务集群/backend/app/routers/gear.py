@@ -7,11 +7,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from ..deps import get_owner, get_store, require_user
+from ..deps import get_owner, get_settings, get_store, require_user
 from ..errors import ApiError
 from ..schemas import GearBulkInput, GearFromPostInput, GearInput, GearPatchInput, GearRecommendationInput, GearRecommendationStatusInput
-from ..services import community, forum
-from ..services.ledger import enrich_gear, sanitize_gear_input
+from ..services import community, forum, gear_library
+from ..services.ledger import enrich_gear, map_to_ledger_category, sanitize_gear_input
 
 router = APIRouter(prefix="/api/gear", tags=["gear"])
 
@@ -72,6 +72,25 @@ def delete_gear(item_id: str, request: Request):
     if not store.delete_record(owner, "gear", item_id):
         raise ApiError(404, "GEAR_NOT_FOUND", "装备记录不存在")
     return {"ok": True}
+
+
+# ---------------- 公共装备库（v0.8：公开只读，不要求登录） ----------------
+@router.get("/library")
+def list_gear_library(request: Request, q: str = "", category: str = "", activity: str = ""):
+    """内置公共装备库：品类级参考价、非实时价格、不含品牌型号与购买链接；支持关键词/品类/适用运动过滤。"""
+    items = gear_library.filter_library(q=q, category=category, activity=activity)
+    for item in items:
+        item["ledgerCategory"] = map_to_ledger_category(item["category"])
+    all_items = gear_library.library_items()
+    return {
+        "version": get_settings(request).version,
+        "items": items,
+        "total": len(items),
+        "source": gear_library.LIBRARY_SOURCE,
+        "updatedAt": gear_library.LIBRARY_UPDATED_AT,
+        "categories": list(dict.fromkeys(item["category"] for item in all_items)),
+        "activities": list(dict.fromkeys(act for item in all_items for act in item["activities"])),
+    }
 
 
 # ---------------- 推荐装备库（v0.4） ----------------

@@ -304,6 +304,14 @@ function round2(value: number): number {
 }
 
 /** 对应 ledger.sanitize_gear_input：name 必填≤80、类别白名单、数值非负（非法→0） */
+/** v0.8：推荐/公共库品类 → 账本 10 类统一映射（护具/配件/饮水/消耗品→其他，安全→急救，背包→背负） */
+export function mapToLedgerCategory(raw: unknown): string {
+  const text = String(raw ?? '').trim();
+  if (GEAR_CATEGORIES.includes(text)) return text;
+  const map: Record<string, string> = { 背包: '背负', 安全: '急救', 护具: '其他', 配件: '其他', 饮水: '其他', 消耗品: '其他', 推荐: '其他' };
+  return map[text] || text;
+}
+
 export function sanitizeGearInput(body: Record<string, unknown>, partial = false): Partial<GearRecord> {
   const out: Record<string, unknown> = {};
   if (!partial || 'name' in body) {
@@ -312,7 +320,7 @@ export function sanitizeGearInput(body: Record<string, unknown>, partial = false
     out.name = name;
   }
   if ('category' in body && body.category !== null && body.category !== undefined) {
-    const category = String(body.category ?? '').trim();
+    const category = mapToLedgerCategory(body.category);
     if (!GEAR_CATEGORIES.includes(category)) throw new DemoApiError(400, 'INVALID_GEAR', '装备类别无效');
     out.category = category;
   } else if (!partial) {

@@ -136,6 +136,8 @@ def test_preferences_and_agent_messages(client):
     saved = client.put("/api/account/preferences", json={"theme": "trail-neon"}, headers=headers)
     assert saved.status_code == 200 and saved.json()["theme"] == "trail-neon"
     assert client.get("/api/account/preferences", headers=headers).json()["theme"] == "trail-neon"
+    assert client.put("/api/account/preferences", json={"theme": "air-white"}, headers=headers).status_code == 200
+    assert client.get("/api/account/preferences", headers=headers).json()["theme"] == "air-white"
     assert client.put("/api/account/preferences", json={"theme": "not-a-theme"}, headers=headers).status_code == 400
     assert client.get("/api/account/preferences").status_code == 401
 

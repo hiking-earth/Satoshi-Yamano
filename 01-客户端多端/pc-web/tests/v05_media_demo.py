@@ -31,8 +31,8 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)[:300] + ' || ' + (e.stack or '')[:500]))
-    pg.goto(BASE + "/#/pages/index/index", wait_until="domcontentloaded", timeout=120000)
-    pg.wait_for_function("() => !!window.__mapStage", timeout=90000)
+    pg.goto(BASE + "/#/pages/plan/plan?mode=ai", wait_until="domcontentloaded", timeout=120000)
+    pg.wait_for_selector(".agent-panel", timeout=90000)
     pg.wait_for_timeout(1500)
     body = pg.inner_text("body")
     initial_msgs = pg.locator(".agent-msg").count()

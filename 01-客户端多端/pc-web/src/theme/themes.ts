@@ -1,6 +1,6 @@
 /**
  * 多主题注册表（theme/themes.ts）
- * 职责：集中声明 7 套主题（3 套 ready + 4 套 coming 占位）的色板、地球/地图调色板与语义令牌；
+ * 职责：集中声明 8 套主题（4 套 ready：山野汽水 / 晨雾薄荷 / 夜行荧光 / 留白 Air White；4 套 coming 占位）的色板、地球/地图调色板与语义令牌；
  * 新增主题只需在此登记并在 styles/themes.css 增加同名变量块，页面与组件不写主题判断。
  * 视觉延续「山野汽水 Alpine Pop」：粗墨线 + 硬投影 + 大圆角 + 扁平插画，换肤覆盖地球贴图与 2D 地图。
  */
@@ -42,6 +42,19 @@ export const THEMES: ThemeDefinition[] = [
     tokens: { bg: '#EAF8F0', panel: 'rgba(255,255,255,0.82)', text: '#0B231B', muted: '#4F6B60', accent: '#B9F36B', caution: '#FF9466', border: '#0B231B', radius: '26px' },
     globe: { oceanLight: '#C9F1F7', oceanDeep: '#7CC8F2', landLight: '#C9F7B4', landDark: '#27B56F', landEdge: '#0E8A57', graticule: '#FFFFFF', stageBg: '#DDF3FA', sun: '#FFD76A', hill1: '#7FD3A4', hill2: '#27B56F', ink: '#0B231B', marker: '#FF9466', markerSelected: '#B9F36B' },
     map: { background: '#EAF8F0', water: '#BFE9F7', park: '#B9F36B', roadMajor: '#FF9466', roadMajorAlt: '#FFD76A', roadMinor: '#FFFFFF', roadCase: '#0B231B', label: '#0B231B', labelHalo: '#FFFFFF', poi: '#0E8A57', block: '#E3F2FA' },
+  },
+  {
+    // v0.7 M1 留白 Air White：雾白底 + 纯白卡片 + 石墨黑文字 + 山野绿单点强调，Apple 式极简浅色
+    id: 'air-white',
+    name: '留白',
+    enName: 'Air White',
+    mode: 'light',
+    status: 'ready',
+    description: '雾白底、纯白卡片与山野绿单点强调，Apple 式极简浅色。',
+    swatch: ['#F5F5F7', '#FFFFFF', '#1D1D1F', '#2E9E6B', '#A9D6F5'],
+    tokens: { bg: '#F5F5F7', panel: '#FFFFFF', text: '#1D1D1F', muted: '#6E6E73', accent: '#2E9E6B', caution: '#B26A24', border: 'rgba(0,0,0,0.08)', radius: '22px' },
+    globe: { oceanLight: '#DFF2FF', oceanDeep: '#6BA9DD', landLight: '#C9EFC9', landDark: '#5FB987', landEdge: '#A8DFB4', graticule: '#FFFFFF', stageBg: '#EEF4FA', sun: '#FFF3C4', hill1: '#CFE6D6', hill2: '#B9D9C5', ink: '#1D1D1F', marker: '#2E9E6B', markerSelected: '#2E9E6B' },
+    map: { background: '#F2F2F7', water: '#BFE0F7', park: '#D6EBD8', roadMajor: '#FFFFFF', roadMajorAlt: '#FFE3A8', roadMinor: '#FFFFFF', roadCase: '#D8D8DE', label: '#1D1D1F', labelHalo: '#FFFFFF', poi: '#2E9E6B', block: '#ECECF1' },
   },
   {
     id: 'sunset-ridge', name: '落日山脊', enName: 'Sunset Ridge', mode: 'dark', status: 'coming', description: '暖橙落日与山脊剪影，敬请期待。',

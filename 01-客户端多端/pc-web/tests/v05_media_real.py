@@ -16,8 +16,8 @@ with sync_playwright() as p:
     ctx=b.new_context(viewport={"width":1440,"height":900}, permissions=["microphone"])
     pg=ctx.new_page(); errs=[]
     pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
-    pg.goto(BASE+"/#/pages/index/index", wait_until="domcontentloaded", timeout=90000)
-    pg.wait_for_function("() => !!window.__mapStage", timeout=60000)
+    pg.goto(BASE+"/#/pages/plan/plan?mode=ai", wait_until="domcontentloaded", timeout=90000)
+    pg.wait_for_selector(".agent-panel", timeout=60000)
     pg.wait_for_timeout(1200)
     # 相机：选择图片进入预览
     with pg.expect_file_chooser() as fc:

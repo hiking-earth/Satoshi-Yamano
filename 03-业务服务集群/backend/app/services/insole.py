@@ -13,6 +13,37 @@ from typing import Any
 
 INSOLE_PROTOCOL = "insole-feature-frame-v1"
 INSOLE_DISCLAIMER = "智能足垫为运动辅助与安全提示硬件，不是医疗器械，不用于疾病的诊断、治疗、监护或预防；持续疼痛或明显异常请停止运动并咨询专业人员。"
+# v0.8：运动类型扩展（滑雪/攀岩/骑行为非步态或低步频场景的示意模拟，不代表真实测量）
+INSULE_ACTIVITIES = ("walk", "run", "ski", "climb", "ride")
+ACTIVITY_LABELS = {"walk": "徒步", "run": "越野跑", "ski": "滑雪", "climb": "攀岩", "ride": "骑行"}
+SCENARIO_NOTES = {
+    "walk": "",
+    "run": "",
+    "ski": "滑雪为非步态低频大步幅场景的示意模拟，不代表真实测量。",
+    "climb": "攀岩为极低步频静态受力场景的示意模拟，不代表真实测量。",
+    "ride": "骑行为非步态场景的示意模拟（步频/触地不适用，仅作低值示意），不代表真实测量。",
+}
+# 各运动确定性模拟预设：walk/run 与旧版取值完全一致（同 seed 输出不回归）；新增三项为低频示意参数
+ACTIVITY_PRESETS: dict[str, dict[str, Any]] = {
+    "walk": {"base": {"cadence": 108.0, "contactMs": 272.0, "impactG": 2.4, "zones": [112.0, 55.0, 92.0, 30.0]},
+             "leftBase": 1.03, "rightBase": 0.97, "rightFatigue": -0.05, "cadenceDrop": 0.08, "contactRise": 0.07,
+             "impactRise": 0.06, "leftZoneFatigue": 0.06, "rightZoneFatigue": 0.03},
+    "run": {"base": {"cadence": 168.0, "contactMs": 222.0, "impactG": 3.7, "zones": [88.0, 62.0, 128.0, 40.0]},
+            "leftBase": 1.03, "rightBase": 0.97, "rightFatigue": -0.05, "cadenceDrop": 0.08, "contactRise": 0.07,
+            "impactRise": 0.06, "leftZoneFatigue": 0.06, "rightZoneFatigue": 0.03},
+    # 滑雪：低频大步幅、冲击峰值偏高、前后受力更明显、左右略不对称（示意）
+    "ski": {"base": {"cadence": 76.0, "contactMs": 340.0, "impactG": 5.6, "zones": [122.0, 46.0, 116.0, 44.0]},
+            "leftBase": 1.10, "rightBase": 0.90, "rightFatigue": -0.04, "cadenceDrop": 0.05, "contactRise": 0.05,
+            "impactRise": 0.05, "leftZoneFatigue": 0.04, "rightZoneFatigue": 0.02},
+    # 攀岩：极低步频近静态受力、前掌与趾区压力偏高、冲击低、左右不对称更明显（示意）
+    "climb": {"base": {"cadence": 26.0, "contactMs": 620.0, "impactG": 1.4, "zones": [58.0, 86.0, 150.0, 112.0]},
+              "leftBase": 1.13, "rightBase": 0.87, "rightFatigue": -0.02, "cadenceDrop": 0.03, "contactRise": 0.04,
+              "impactRise": 0.02, "leftZoneFatigue": 0.02, "rightZoneFatigue": 0.02},
+    # 骑行：非步态场景（步频/触地不适用，仅低值示意）、低冲击、坐姿受力、左右基本对称（示意）
+    "ride": {"base": {"cadence": 18.0, "contactMs": 180.0, "impactG": 1.1, "zones": [108.0, 86.0, 46.0, 14.0]},
+             "leftBase": 1.015, "rightBase": 0.985, "rightFatigue": -0.01, "cadenceDrop": 0.02, "contactRise": 0.02,
+             "impactRise": 0.02, "leftZoneFatigue": 0.01, "rightZoneFatigue": 0.01},
+}
 ZONES = ["heel", "midfoot", "forefoot", "toes"]
 ZONE_LABELS = {"heel": "足跟", "midfoot": "足弓", "forefoot": "前掌", "toes": "趾区"}
 MAX_FRAMES = 7200
@@ -45,7 +76,7 @@ def sanitize_frames(frames: Any) -> list[dict[str, Any]]:
         clean.append({
             "seq": int(frame.get("seq", index)) if isinstance(frame.get("seq", index), (int, float)) else index,
             "ts": int(frame.get("ts", 0)) if isinstance(frame.get("ts", 0), (int, float)) else index * 1000,
-            "activity": frame.get("activity") if frame.get("activity") in ("walk", "run", "rest") else "walk",
+            "activity": frame.get("activity") if frame.get("activity") in ("walk", "run", "ski", "climb", "ride", "rest") else "walk",
             "steps": steps,
             "pressure": {"left": [_round(v, 1) for v in left], "right": [_round(v, 1) for v in right]},
             "impactG": float(impact),
@@ -126,32 +157,30 @@ def compute_insole_metrics(input_frames: Any) -> dict[str, Any]:
 def simulate_insole_session(duration_sec: int = 600, activity: str = "walk", seed: int = 20261220, fatigue: bool = True) -> dict[str, Any]:
     """生成确定性模拟特征帧（同一 seed 结果可复现）；用于演示与算法回归测试。"""
     seconds = min(1800, max(30, int(duration_sec or 600)))
-    mode = "run" if activity == "run" else "walk"
+    mode = activity if activity in ACTIVITY_PRESETS else "walk"
     rng = random.Random(int(seed or 20261220))
-    if mode == "run":
-        base = {"cadence": 168.0, "contactMs": 222.0, "impactG": 3.7, "zones": [88.0, 62.0, 128.0, 40.0]}
-    else:
-        base = {"cadence": 108.0, "contactMs": 272.0, "impactG": 2.4, "zones": [112.0, 55.0, 92.0, 30.0]}
+    preset = ACTIVITY_PRESETS[mode]
+    base = preset["base"]
     frames: list[dict[str, Any]] = []
     step_acc = 0.0
     start_ms = 1766192400000
     for i in range(seconds):
         progress = i / seconds
         fatigue_factor = ((progress - 0.66) / 0.34) if (fatigue and progress > 0.66) else 0.0
-        cadence = base["cadence"] * (1 - 0.08 * fatigue_factor) + (rng.random() - 0.5) * 4
-        contact = base["contactMs"] * (1 + 0.07 * fatigue_factor) + (rng.random() - 0.5) * 16
-        impact = base["impactG"] * (1 + 0.06 * fatigue_factor) + (rng.random() - 0.5) * 0.35
+        cadence = base["cadence"] * (1 - preset["cadenceDrop"] * fatigue_factor) + (rng.random() - 0.5) * 4
+        contact = base["contactMs"] * (1 + preset["contactRise"] * fatigue_factor) + (rng.random() - 0.5) * 16
+        impact = base["impactG"] * (1 + preset["impactRise"] * fatigue_factor) + (rng.random() - 0.5) * 0.35
         step_acc += cadence / 60
         steps = int(step_acc)
         step_acc -= steps
-        left_scale = 1.03 + (rng.random() - 0.5) * 0.04
-        right_scale = 0.97 - 0.05 * fatigue_factor + (rng.random() - 0.5) * 0.04
+        left_scale = preset["leftBase"] + (rng.random() - 0.5) * 0.04
+        right_scale = preset["rightBase"] + preset["rightFatigue"] * fatigue_factor + (rng.random() - 0.5) * 0.04
         left = [
-            _round(base["zones"][j] * left_scale * (1 + (0.06 * fatigue_factor if j == 0 else 0)) + (rng.random() - 0.5) * 4, 1)
+            _round(base["zones"][j] * left_scale * (1 + (preset["leftZoneFatigue"] * fatigue_factor if j == 0 else 0)) + (rng.random() - 0.5) * 4, 1)
             for j in range(4)
         ]
         right = [
-            _round(base["zones"][j] * right_scale * (1 + (0.03 * fatigue_factor if j == 0 else 0)) + (rng.random() - 0.5) * 4, 1)
+            _round(base["zones"][j] * right_scale * (1 + (preset["rightZoneFatigue"] * fatigue_factor if j == 0 else 0)) + (rng.random() - 0.5) * 4, 1)
             for j in range(4)
         ]
         frames.append({
@@ -164,4 +193,7 @@ def simulate_insole_session(duration_sec: int = 600, activity: str = "walk", see
             "contactMs": round(max(140.0, min(900.0, contact))),
         })
     metrics = compute_insole_metrics(frames)
+    # v0.8：非步态/低步频场景附加示意说明，随会话指标持久化，前端在指标卡下方展示
+    metrics["activityLabel"] = ACTIVITY_LABELS.get(mode, "徒步")
+    metrics["scenarioNote"] = SCENARIO_NOTES.get(mode, "")
     return {"frames": frames, "metrics": metrics, "activity": mode}

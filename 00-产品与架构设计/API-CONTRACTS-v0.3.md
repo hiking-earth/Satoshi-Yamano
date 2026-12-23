@@ -137,3 +137,23 @@
 - **`POST /api/agent/transcribe`**：`multipart/form-data`：`audio`（webm/mp4/m4a/mp3/wav/ogg/opus/aac，≤5MB、≤60s），`durationMs`、`platform` 可选。响应 `{text, language:"zh", durationMs, model, provider:"deepseek-asr", elapsedMs}`。错误码：`400 INVALID_AUDIO`、`413 AUDIO_TOO_LARGE`、`400 AUDIO_TOO_SHORT`、`429 RATE_LIMITED`、`503 ASR_UNAVAILABLE`、`502 ASR_FAILED`、`422 ASR_NO_SPEECH`。
 - **`POST /api/gear/bulk`**：`{items: GearInput[1..10]}` → `201 {items, count}`；任一条校验失败整体 `400 INVALID_GEAR`，不部分写入。
 - **`GET /api/meta`**：`agent.multimodal = {vision: {enabled, available, model}, asr: {enabled, available, model}}`（不含密钥）。
+
+- **v0.7 主题偏好**：`GET/PUT /api/account/preferences` 的合法 `theme` 增加 `air-white`（共 8 个合法 id：alpine-pop / trail-neon / mist-mint / air-white / sunset-ridge / acid-cargo / editorial-zine / clay-pop；仅前 4 个为可用，后 4 个保留占位）。
+
+---
+
+## v0.8 接口增补（2026-12-24，兼容旧字段）
+
+- **`GET /api/routes/recommended?season=春|夏|秋|冬&limit=6`**（公开）：
+  - `season` 可省略（按服务器当前月份 3–5 春 / 6–8 夏 / 9–11 秋 / 12–2 冬）；`limit` 1–20（服务端夹取，默认 6）；非法季节 `400 INVALID_ROUTE_QUERY`。
+  - 响应 `{version, season, generatedAt, rule, items:[{...路线摘要字段(id,name,type,region,center,distanceKm,ascentM,durationHours,difficulty,riskLevel,bestSeasons,summary,source,updatedAt,uncertainty,confidence...), rank, recommendScore(0–100), reasons[], bestSeasons[], season}]}`；规则见 HANDOFF §15。
+- **`GET /api/gear/library?q=&category=&activity=`**（公开只读，无需登录）：
+  - 响应 `{version, items:[{id,name,category,activities[],priceRange[low,high],reason,source:"内置装备库",updatedAt,uncertainty,ledgerCategory}], total, source, updatedAt, categories[], activities[]}`；20 条内置条目；`category`/`activity`/`q` 过滤；不含品牌型号与购买链接；`priceRange` 为品类参考价非实时价格。
+- **`POST /api/me/routes`** 校验增补（失败均 `400 INVALID_ROUTE`）：title 1–100 非空；activity 非空时须属于 徒步登山/越野跑/骑行/滑雪/自驾/攀岩/水上；difficulty 非空时须为 新手/进阶/挑战；distanceKm 0–500（source=manual 时须 >0）；ascentM 0–10000；durationHours 0–240；score 0–100；lat -90–90；lon -180–180；summary ≤400。
+- **`PUT/PATCH /api/me/routes/{id}`**：新增支持部分更新 `activity, difficulty, distanceKm, ascentM, durationHours, score, lat, lon, plan`（边界同上）。
+- **类别映射**：`POST /api/gear`、`POST /api/gear/bulk` 接受公共库/推荐装备品类并自动映射（背包→背负、安全→急救、护具/配件/饮水/消耗品/推荐→其他），未知类别仍 400 `INVALID_GEAR`；推荐装备响应新增 `ledgerCategory`。
+- **`POST /api/agent/chat`** 增补（旧字段不变）：
+  - 组合意图（行程线索 + 装备线索）同时返回 `recommendations.routes` 与 `recommendations.gear`；
+  - 路线推荐自动写入 `user_routes(source=ai)`（按 libraryRouteId 或标题去重），响应路线卡新增可选 `saved:true`、`savedRouteId`、`activity`、`difficulty`；
+  - 装备推荐沿用 `gear_recommendations` 去重，响应装备卡新增可选 `saved:true`、`savedRecommendationId`。
+- **足垫接口扩展**：`POST /api/insole/simulate`、`POST /api/insole/sessions` 的 `activity` 扩展为 `walk|run|ski|climb|ride`（未知值 422）；模拟会话名称「模拟徒步/越野跑/滑雪/攀岩/骑行 N 分钟」；`metrics` 新增 `activityLabel`、`scenarioNote`（滑雪/攀岩/骑行说明「非步态/低步频场景的示意模拟，不代表真实测量」）。

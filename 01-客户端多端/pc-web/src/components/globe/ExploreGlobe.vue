@@ -48,6 +48,7 @@ import { getCurrentInstance, nextTick, onMounted, onUnmounted, ref, watch } from
 // @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
 import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import { renderEarth } from './earth-texture-renderer';
+import { currentTheme } from '@/store/theme';
 import { projectGlobe, prioritizeSelectedGlobeRoute, rotateGlobe } from './globe-projection';
 import { globePoint, globeTouchDistance, hitGlobePin } from './globe-input';
 import { globeZoomSignal, globeZoomFactor } from '@/services/globe-control';
@@ -280,6 +281,8 @@ function onKey(e: KeyboardEvent): void {
   schedule();
 }
 watch(globeZoomSignal, () => { if (globeZoomFactor.value === 0) reset(); else zoomBy(globeZoomFactor.value); });
+// 主题切换：地球贴图调色板随 currentTheme().id 变化，立即重绘（交互/缩放/落点逻辑不变）
+watch(() => currentTheme().id, () => { if (!disposed) schedule(); });
 
 function frame(fn: FrameRequestCallback): number {
   // #ifdef H5
@@ -346,7 +349,7 @@ function draw(): void {
   const spinning = interacting || autoSpinning || flight !== 0;
   const renderSize = spinning ? previewResolution : resolution;
   let rgba: Uint8ClampedArray | undefined;
-  try { rgba = renderEarth(renderSize, lon, lat); } catch { rgba = undefined; }
+  try { const themeDef = currentTheme(); rgba = renderEarth(renderSize, lon, lat, themeDef.globe, themeDef.id); } catch { rgba = undefined; }
   // #ifdef H5
   photoStyle.value = {
     width: resolution + 'px', height: resolution + 'px',
@@ -436,35 +439,50 @@ function drawOverlay(): void {
     // 档案是局部短线，全球视图只绘制真实锚点，避免将不同路线连成虚构轨迹。
     // 锚点：圆点 + 白色 3–4px 描边 + 墨线外圈；选中项加脉动/静态光环
     const now = Date.now();
+    const themeNow = currentTheme();
+    const airWhite = !!themeNow && themeNow.id === 'air-white';
     for (const { route, x, y } of drawOrder) {
       const selected = route.id === props.selectedId;
-      const color = selected ? '#C6F36B' : route.risk === '高' ? '#E5484D' : '#FF6B3A';
+      const color = airWhite
+        ? (selected ? '#2E9E6B' : '#2E9E6B')
+        : (selected ? '#C6F36B' : route.risk === '高' ? '#E5484D' : '#FF6B3A');
       const intro = reduceMotion() ? 1 : Math.min(1, (now - born) / 360);
       const rad = (selected ? 9 : 7.5) * scale * (route.id === hoverId ? 1.32 : 1) * (.65 + .35 * intro);
       if (selected) {
-        const elapsed = now - pulseAt;
-        if (pulseAt && elapsed < 1000 && !reduceMotion()) {
-          const t = elapsed / 1000;
+        if (airWhite) {
+          // 留白：选中项静态柔环（不无限呼吸），锚点绿点白边
           ctx.beginPath();
-          ctx.arc(x, y, rad + 8 * scale + t * 14 * scale, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(255,107,58,${0.75 * (1 - t)})`;
-          ctx.lineWidth = 3 * scale;
+          ctx.arc(x, y, rad + 7 * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(46,158,107,0.35)';
+          ctx.lineWidth = 4 * scale;
+          ctx.stroke();
+        } else {
+          const elapsed = now - pulseAt;
+          if (pulseAt && elapsed < 1000 && !reduceMotion()) {
+            const t = elapsed / 1000;
+            ctx.beginPath();
+            ctx.arc(x, y, rad + 8 * scale + t * 14 * scale, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255,107,58,${0.75 * (1 - t)})`;
+            ctx.lineWidth = 3 * scale;
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.arc(x, y, rad + 6 * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(198,243,107,0.9)';
+          ctx.lineWidth = 2 * scale;
           ctx.stroke();
         }
-        ctx.beginPath();
-        ctx.arc(x, y, rad + 6 * scale, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(198,243,107,0.9)';
-        ctx.lineWidth = 2 * scale;
-        ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.arc(x, y, rad + 2 * scale, 0, Math.PI * 2);
-      ctx.fillStyle = '#14261C'; ctx.fill();
+      if (!airWhite) {
+        ctx.beginPath();
+        ctx.arc(x, y, rad + 2 * scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#14261C'; ctx.fill();
+      }
       ctx.beginPath();
       ctx.arc(x, y, rad, 0, Math.PI * 2);
       ctx.fillStyle = color; ctx.fill();
-      ctx.lineWidth = 2.2 * scale;
-      ctx.strokeStyle = '#FFFDF7'; ctx.stroke();
+      ctx.lineWidth = (airWhite ? 2 : 2.2) * scale;
+      ctx.strokeStyle = airWhite ? 'rgba(255,255,255,0.95)' : '#FFFDF7'; ctx.stroke();
     }
   }
   // #endif

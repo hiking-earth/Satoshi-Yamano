@@ -15,11 +15,12 @@ import uuid
 from contextlib import closing
 from typing import Any
 
+from .ledger import map_to_ledger_category
 from .store import Store, now_iso
 
 ROUTE_SOURCES = {"ai", "manual", "favorite"}
 REC_STATUSES = {"active", "wishlist", "ignored", "owned"}
-THEME_IDS = {"alpine-pop", "trail-neon", "mist-mint", "sunset-ridge", "acid-cargo", "editorial-zine", "clay-pop"}
+THEME_IDS = {"alpine-pop", "trail-neon", "mist-mint", "air-white", "sunset-ridge", "acid-cargo", "editorial-zine", "clay-pop"}
 MAX_AGENT_MESSAGES = 50
 
 
@@ -131,6 +132,15 @@ def update_user_route(store: Store, owner: str, route_id: str, patch: dict[str, 
         if source not in ROUTE_SOURCES:
             raise ValueError("来源只能是 ai / manual / favorite")
         fields.append("source=?"); args.append(source)
+    # v0.8：支持部分更新活动类型/难度/数值/坐标/方案（边界已由 ledger.validate_user_route_fields 校验）
+    for key, column in (("activity", "activity"), ("difficulty", "difficulty")):
+        if patch.get(key) is not None:
+            fields.append(f"{column}=?"); args.append(_clamp_text(patch[key], 30 if key == "activity" else 20))
+    for key, column in (("distanceKm", "distance_km"), ("ascentM", "ascent_m"), ("durationHours", "duration_hours"), ("score", "score"), ("lat", "lat"), ("lon", "lon")):
+        if patch.get(key) is not None:
+            fields.append(f"{column}=?"); args.append(_float(patch[key]))
+    if patch.get("plan") is not None:
+        fields.append("plan_json=?"); args.append(json.dumps(patch["plan"], ensure_ascii=False)[:20000])
     with closing(store._connect()) as conn, conn:
         existing = conn.execute("SELECT id FROM user_routes WHERE id=? AND owner=?", (route_id, owner)).fetchone()
         if not existing:
@@ -164,6 +174,7 @@ def _public_rec(row: dict[str, Any]) -> dict[str, Any]:
         "retrievedAt": row["retrieved_at"],
         "uncertainty": row["uncertainty"],
         "status": row["status"],
+        "ledgerCategory": map_to_ledger_category(row["category"]),
         "createdAt": row["created_at"],
     }
 
@@ -302,3 +313,44 @@ def clear_agent_messages(store: Store, owner: str) -> int:
     with closing(store._connect()) as conn, conn:
         cursor = conn.execute("DELETE FROM agent_messages WHERE owner=?", (owner,))
     return cursor.rowcount
+
+
+def ensure_ai_route(store: Store, owner: str, card: dict[str, Any]) -> dict[str, Any]:
+    """Agent 推荐路线自动落入「我的路线（source=ai）」，按 libraryRouteId 或标题去重。
+
+    说明：同一路线若已被收藏/AI 收录则直接复用原记录（不重复插入）；返回含 savedRouteId 与 created 标记，
+    便于 Agent 卡片显示「已收录到我的路线」并避免前端重复调用。仅保存卡片已有字段，不补造坐标或评分。
+    """
+    library_id = _clamp_text(card.get("routeId"), 80)
+    title = _clamp_text(card.get("title") or card.get("name"), 100)
+    if not title:
+        raise ValueError("路线标题不能为空")
+    with closing(store._connect()) as conn:
+        existing = None
+        if library_id:
+            existing = conn.execute(
+                "SELECT * FROM user_routes WHERE owner=? AND library_route_id=?", (owner, library_id)
+            ).fetchone()
+        if existing is None:
+            existing = conn.execute(
+                "SELECT * FROM user_routes WHERE owner=? AND title=?", (owner, title)
+            ).fetchone()
+    if existing is not None:
+        public = _public_route(dict(existing))
+        return {**public, "savedRouteId": public["id"], "created": False}
+    item = create_user_route(store, owner, {
+        "source": "ai",
+        "libraryRouteId": library_id,
+        "title": title,
+        "activity": card.get("activity") or card.get("type") or "",
+        "summary": card.get("reason") or card.get("summary") or "",
+        "distanceKm": card.get("distanceKm") or 0,
+        "ascentM": card.get("ascentM") or 0,
+        "durationHours": card.get("durationHours") or 0,
+        "difficulty": card.get("difficulty") or "",
+        "score": card.get("score") or 0,
+        "lat": card.get("lat"),
+        "lon": card.get("lon"),
+        "plan": {"reasons": [card.get("reason")] if card.get("reason") else [], "sourceLabel": card.get("sourceLabel") or ""},
+    })
+    return {**item, "savedRouteId": item["id"], "created": True}

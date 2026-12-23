@@ -6,7 +6,7 @@
  * 401 保留表单草稿（I02）：登录态变化只置 dirty（store/dirty.ts），不清本 store 的草稿。
  */
 import { reactive } from 'vue';
-import type { AgentTraceItem, PlanBrief, PlanResponse } from '@/types';
+import type { AgentTraceItem, InsoleActivity, PlanBrief, PlanResponse } from '@/types';
 
 /** 规划页表单草稿（form 全字段 + 手动字段标记 + 解析提示/追问） */
 export interface PlanDraftState {
@@ -96,7 +96,7 @@ export const uiState = reactive({
 
   /** 足垫模拟参数与选中会话 */
   insoleState: {
-    activity: 'walk' as 'walk' | 'run',
+    activity: 'walk' as InsoleActivity,
     durationSec: 600,
     seed: 42,
     selectedId: '',

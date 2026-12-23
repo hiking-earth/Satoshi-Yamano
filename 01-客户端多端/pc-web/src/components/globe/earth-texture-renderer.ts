@@ -3,11 +3,13 @@
  * 输出扁平卡通球面 RGBA（海洋/大陆渐变 + 左上白色高光 + 1px 抗锯齿边缘）；
  * 去掉旧版星空压暗、蓝色大气混色与光晕，不使用 CPU 写实光照，保证旋转时阅读清晰。
  * 边界：球外透明（透明区域由首页天空舞台的 SVG 云朵/太阳/山丘承接）；输出 size×size 像素缓冲。 */
+import type { GlobeThemePalette } from '@/types';
 import { getAlpineTexture } from './alpine-globe-texture';
 
 /** 逆正交投影逐像素采样扁平地球贴图；longitude/latitude 为球心经纬度 */
-export function renderEarth(size: number, longitude: number, latitude: number) {
-  const tex = size <= 400 ? getAlpineTexture(768, 384) : getAlpineTexture(1024, 512);
+export function renderEarth(size: number, longitude: number, latitude: number, palette?: GlobeThemePalette, themeId = 'alpine-pop') {
+  // 主题调色板：air-white 用柔和浅色贴图；未传时沿用山野汽水贴图（不回归）
+  const tex = size <= 400 ? getAlpineTexture(768, 384, palette, themeId) : getAlpineTexture(1024, 512, palette, themeId);
   const tw = tex.width;
   const th = tex.height;
   const td = tex.data;

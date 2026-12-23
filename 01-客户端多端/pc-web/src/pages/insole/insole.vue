@@ -5,7 +5,7 @@
   （顺序固定 足跟/足弓/前掌/趾区 kPa）+ 后半程步频变化告警 + 提示（全部由后端 metrics 驱动，不在前端改判）。 -->
 <template>
   <PageShell active="insole" :version="version">
-    <PageHeader icon="heart" eyebrow="INSOLE TELEMETRY" title="足垫数据 · 模拟体验" desc="选择运动和时长，查看模拟步态、左右平衡和足底压力。数据并非硬件实测。" />
+    <PageHeader icon="heart" eyebrow="INSOLE TELEMETRY" title="足垫数据 · 模拟体验" desc="横向滑动选择徒步/越野跑/滑雪/攀岩/骑行，查看模拟步态、左右平衡和足底压力。数据并非硬件实测。" />
 
     <AppNotice tone="warn" :text="disclaimer" />
 
@@ -14,14 +14,18 @@
         <AppCard>
           <SectionTitle icon="tune" title="模拟参数" size="sm" />
           <view class="field">
-            <text class="field-label">活动类型</text>
-            <view role="group" aria-label="活动类型">
-              <wd-segmented
-                :value="state.activity === 'run' ? '越野跑 run' : '徒步 walk'"
-                :options="['徒步 walk', '越野跑 run']"
-                @change="onActivityChange"
-              />
+            <text class="field-label">活动类型（横向滑动切换 5 种运动）</text>
+            <!-- 横向滑动：H5 用 overflow-x auto（uni scroll-view 在 H5 下滚动内部节点易报错），小程序端同属可滚动容器 -->
+            <view class="sport-scroll" role="tablist" aria-label="活动类型">
+              <view class="sport-row">
+                <view
+                  v-for="s in sportOptions" :key="s.key" class="sport-chip" :class="{ on: state.activity === s.key }"
+                  role="tab" tabindex="0" :aria-selected="state.activity === s.key ? 'true' : 'false'"
+                  @click="selectSport(s.key)" @keydown.enter.prevent="selectSport(s.key)"
+                >{{ s.label }}</view>
+              </view>
             </view>
+            <text class="sport-note">{{ currentSport.note }}</text>
           </view>
           <view class="field">
             <text class="field-label">模拟时长（秒，30–1800）</text>
@@ -52,7 +56,7 @@
             <view v-for="s in sessions" :key="s.id" class="session-row" :class="{ on: s.id === currentId }" role="button" tabindex="0" :aria-current="s.id === currentId ? 'true' : undefined" :aria-label="s.name" @click="selectSession(s.id)">
               <view class="session-main">
                 <text class="session-name">{{ s.name }}</text>
-                <text class="tiny muted">{{ s.activity === 'run' ? '越野跑' : '徒步' }} · {{ s.metrics.durationSec }}s · {{ s.metrics.steps }} 步</text>
+                <text class="tiny muted">{{ activityLabel(s.activity) }} · {{ s.metrics.durationSec }}s · {{ s.metrics.steps }} 步</text>
               </view>
               <text class="session-date">{{ formatDate(s.createdAt) }}</text>
             </view>
@@ -68,15 +72,16 @@
             <view class="detail-head">
               <view class="detail-title-wrap">
                 <text class="detail-title">{{ currentSession.name }}</text>
-                <text class="tiny muted">{{ currentSession.activity === 'run' ? '越野跑' : '徒步' }} · {{ currentSession.metrics.durationSec }} 秒</text>
+                <text class="tiny muted">{{ activityLabel(currentSession.activity) }} · {{ currentSession.metrics.durationSec }} 秒</text>
               </view>
               <AppTag tone="info" label="模拟数据" />
             </view>
 
+            <AppNotice v-if="currentSession.metrics.scenarioNote" tone="info" :text="currentSession.metrics.scenarioNote" />
             <view class="metric-grid">
               <MetricTile icon="navigate" label="步数" :value="currentSession.metrics.steps" unit="步" />
-              <MetricTile icon="loop" label="平均步频" :value="fmt(currentSession.metrics.avgCadence, 1)" unit="步/分" />
-              <MetricTile icon="calendar" label="平均触地时间" :value="fmt(currentSession.metrics.avgContactMs, 0)" unit="ms" />
+              <MetricTile icon="loop" :label="currentSession.activity === 'ride' ? '平均步频（示意值）' : '平均步频'" :value="fmt(currentSession.metrics.avgCadence, 1)" unit="步/分" />
+              <MetricTile icon="calendar" :label="currentSession.activity === 'ride' ? '平均触地（示意值）' : '平均触地时间'" :value="fmt(currentSession.metrics.avgContactMs, 0)" unit="ms" />
               <MetricTile icon="fire" label="峰值冲击" :value="fmt(currentSession.metrics.peakImpactG, 2)" unit="g" :alert="currentSession.metrics.peakImpactG >= 5.5" />
             </view>
 
@@ -135,7 +140,7 @@ import { getMeta, listInsole, simulateInsole } from '@/api';
 import { showToast } from '@/components/ui/feedback';
 import { consumeDirty, markDirty } from '@/store/dirty';
 import { uiState } from '@/store/ui-state';
-import type { InsoleSession } from '@/types';
+import type { InsoleActivity, InsoleSession } from '@/types';
 
 const version = ref('v0.0.3');
 const disclaimer = ref('模拟数据：智能足垫为运动辅助与安全提示硬件，不是医疗器械，不用于疾病的诊断、治疗、监护或预防；当前数据为确定性模拟的特征帧，用于产品展示与算法回归，不代表真实硬件实测。');
@@ -147,6 +152,21 @@ const paramError = ref('');
 const loadedOnce = ref(false);
 const state = uiState.insoleState;
 const durations = [300, 600, 900, 1800];
+// v0.8：5 种运动横向滑动切换（walk/run 沿用既有模型；ski/climb/ride 为确定性示意模拟，非真实测量）
+const sportOptions: Array<{ key: InsoleActivity; label: string; note: string }> = [
+  { key: 'walk', label: '徒步 walk', note: '步态场景：步频、触地时间与四区压力按行走特征模拟。' },
+  { key: 'run', label: '越野跑 run', note: '步态场景：较高步频与更高冲击峰值，后程步频下降需关注疲劳。' },
+  { key: 'ski', label: '滑雪 ski', note: '非步态/低频大步幅场景的示意模拟：冲击峰值偏高、左右略不对称；不代表真实测量。' },
+  { key: 'climb', label: '攀岩 climb', note: '极低频近静态受力场景的示意模拟：前掌与趾区压力偏高、左右不对称更明显；不代表真实测量。' },
+  { key: 'ride', label: '骑行 ride', note: '非步态场景的示意模拟：步频/触地不适用（以低值示意）、低冲击坐姿受力；不代表真实测量。' },
+];
+const currentSport = computed(() => sportOptions.find((item) => item.key === state.activity) || sportOptions[0]);
+function activityLabel(activity: string): string {
+  return sportOptions.find((item) => item.key === activity)?.label.split(' ')[0] || '徒步';
+}
+function selectSport(next: InsoleActivity): void {
+  state.activity = next;
+}
 const seedText = ref(String(state.seed ?? 42));
 const currentId = computed(() => state.selectedId || '');
 
@@ -169,9 +189,6 @@ function hintTone(hint: string): 'ok' | 'info' | 'warn' | 'danger' {
   return 'info';
 }
 
-function onActivityChange(event: { value: string }): void {
-  state.activity = event.value.includes('run') ? 'run' : 'walk';
-}
 function randomSeed(): void {
   const next = Math.floor(Math.random() * 100000);
   state.seed = next;
@@ -277,4 +294,9 @@ onShow(() => {
 .secondary-metrics .metric-sub { font-size:12px; color:#3B5540; }
 .session-row { transition:background-color .2s; }
 .session-row.on { background:#EAF8CE !important; }
+.sport-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.sport-row { display: flex; flex-wrap: nowrap; gap: 6px; padding-bottom: 4px; }
+.sport-chip { flex: none; min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.sport-chip.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
+.sport-note { font-size: 11px; color: var(--he-color-muted); line-height: 1.5; display: block; margin-top: 2px; }
 </style>

@@ -11,7 +11,7 @@ from ..data import get_route, get_routes
 from ..deps import get_owner, get_settings, get_store, optional_auth
 from ..errors import ApiError
 from ..schemas import BriefInput, BriefParseInput, UserRouteInput, UserRoutePatchInput
-from ..services import community, planner
+from ..services import community, ledger, planner
 from ..services.agent import summarize_plan
 from ..services.weather import fetch_weather_window
 
@@ -62,6 +62,16 @@ def list_routes(
     return {"version": settings.version, "routes": items}
 
 
+@router.get("/routes/recommended")
+def recommended_routes(request: Request, season: str = "", limit: int = 6):
+    """v0.8 季节推荐榜单：公共路线库按季节规则排序；season 缺省按当前月份判定。"""
+    try:
+        ranked = planner.rank_recommended(season, limit)
+    except ValueError as error:
+        raise ApiError(400, "INVALID_ROUTE_QUERY", str(error)) from error
+    return {"version": get_settings(request).version, **ranked}
+
+
 @router.get("/routes/{route_id}")
 def route_detail(route_id: str):
     route = get_route(route_id)
@@ -103,8 +113,10 @@ def list_my_routes(request: Request, source: str = "", q: str = ""):
 @router.post("/me/routes", status_code=201)
 def create_my_route(body: UserRouteInput, request: Request):
     store, owner = get_store(request), get_owner(request)
+    raw = body.model_dump(by_alias=True)
     try:
-        item = community.create_user_route(store, owner, body.model_dump(by_alias=True))
+        checked = ledger.validate_user_route_fields(raw, partial=False)
+        item = community.create_user_route(store, owner, {**raw, **checked})
     except ValueError as error:
         raise ApiError(400, "INVALID_ROUTE", str(error)) from error
     return {"item": item}
@@ -113,8 +125,10 @@ def create_my_route(body: UserRouteInput, request: Request):
 @router.api_route("/me/routes/{route_id}", methods=["PUT", "PATCH"])
 def update_my_route(route_id: str, body: UserRoutePatchInput, request: Request):
     store, owner = get_store(request), get_owner(request)
+    raw = body.model_dump(by_alias=True, exclude_unset=True)
     try:
-        item = community.update_user_route(store, owner, route_id, body.model_dump(by_alias=True, exclude_unset=True))
+        checked = ledger.validate_user_route_fields(raw, partial=True)
+        item = community.update_user_route(store, owner, route_id, {**raw, **checked})
     except ValueError as error:
         raise ApiError(400, "INVALID_ROUTE", str(error)) from error
     if not item:

@@ -291,6 +291,35 @@ export function buildWotTheme(theme: ThemeDefinition): Record<string, string> {
       tableColor: t.text, progressBg: '#07160e', circleTextColor: t.text, pickerBg: t.panel, pickerColumnColor: t.text,
       pickerToolbarTitleColor: t.text, searchInputBg: '#0a1a11', searchInputColor: t.text,
     });
+  } else if (theme.id === 'air-white') {
+    // v0.7 M1 留白：白玻璃 + 发丝线 + 石墨主按钮 + 山野绿强调（对比度按正文/次要达标选取）
+    Object.assign(out, {
+      colorTheme: '#2E9E6B', colorSuccess: '#2E9E6B', colorWarning: '#B26A24', colorDanger: '#FF3B30', colorInfo: '#2F6FA8',
+      colorTitle: t.text, colorContent: t.text, colorSecondary: t.muted, colorAid: t.muted, colorTip: t.muted,
+      colorBorder: 'rgba(0,0,0,0.10)', colorIcon: t.muted, colorIconActive: t.text,
+      buttonPrimaryBgColor: '#1D1D1F', buttonPrimaryColor: '#FFFFFF',
+      buttonSuccessBgColor: '#2E9E6B', buttonSuccessColor: '#FFFFFF',
+      buttonWarningBgColor: '#FFF4E5', buttonWarningColor: '#B26A24',
+      buttonErrorBgColor: '#FF3B30', buttonErrorColor: '#FFFFFF',
+      inputBg: '#F2F2F7', inputCellBg: '#F2F2F7', inputColor: t.text, inputBorderColor: 'rgba(0,0,0,0.10)',
+      textareaBg: '#F2F2F7', textareaColor: t.text, textareaBorderColor: 'rgba(0,0,0,0.10)',
+      inputBorderRadius: '999px', buttonRadius: '999px',
+      messageBoxBg: '#FFFFFF', messageBoxTitleColor: t.text, messageBoxContentColor: t.muted,
+      overlayBg: '#FFFFFF', actionSheetBg: '#FFFFFF', actionSheetColor: t.text,
+      actionSheetCancelBg: '#F5F5F7', actionSheetCancelColor: t.text,
+      toastBg: '#FFFFFF', toastColor: t.text, cellTitleColor: t.text, cellValueColor: t.text, cellLabelColor: t.muted,
+      segmentedItemBgColor: '#F2F2F7', segmentedItemColor: t.muted, segmentedItemAcitveBg: '#2E9E6B',
+      segmentedPadding: '4px', tagInfoColor: '#2F6FA8', tagRoundColor: t.muted, tagRoundBorderColor: 'rgba(0,0,0,0.10)',
+      checkboxLabelColor: t.text, radioLabelColor: t.text, collapseTitleColor: t.text, collapseBodyColor: t.muted,
+      collapseMoreColor: '#238A5C', tableColor: t.text, progressBg: '#E5E5EA', progressColor: '#2E9E6B',
+      circleTextColor: t.text, pickerBg: '#FFFFFF', pickerColumnColor: t.text, pickerToolbarTitleColor: t.text,
+      searchInputBg: '#F2F2F7', searchInputColor: t.text, searchPlaceholderColor: '#86868B', searchIconColor: t.muted,
+      darkBackground: '#FFFFFF', darkBackground2: '#FFFFFF', darkBackground3: '#F5F5F7', darkColor: t.text,
+      darkColorGray: t.muted, darkBorderColor: 'rgba(0,0,0,0.10)',
+      skeletonBackgroundColor: 'rgba(0,0,0,0.05)', skeletonAnimationGradient: 'rgba(0,0,0,0.07)', skeletonAnimationFlashed: 'rgba(0,0,0,0.07)',
+      progressLabelColor: t.muted, stepsInactiveColor: '#86868B', stepsLineColor: 'rgba(0,0,0,0.10)',
+      dividerColor: t.muted, dividerLineColor: 'rgba(0,0,0,0.06)',
+    });
   } else if (theme.id === 'mist-mint') {
     Object.assign(out, {
       colorTheme: '#0e8a57', colorSuccess: '#0e8a57', colorWarning: t.caution,

@@ -57,5 +57,7 @@ export default defineConfig({
     fs: {
       allow: [path.resolve(__dirname, '..')],
     },
+    // 本机 SMB 共享盘原生 fs.watch 会间歇报 ECONNRESET 导致 dev server 退出：本地开发改用轮询（仅本机环境适配，不影响构建）
+    watch: { usePolling: true, interval: 900 },
   },
 });

@@ -7,7 +7,7 @@
  * 告警演示样本：seed=888888 → run 1800s + 疲劳加剧参数（步频降幅×2.2、右负荷恒定 −12%、冲击×1.6），
  * 保证三项阈值全部触发，用于演示危险色 + 三档预警。
  */
-import type { InsoleMetrics, InsoleZone } from '@/types';
+import type { InsoleActivity, InsoleMetrics, InsoleZone } from '@/types';
 
 export const INSOLE_PROTOCOL = 'insole-feature-frame-v1';
 export const INSOLE_DISCLAIMER = '智能足垫为运动辅助与安全提示硬件，不是医疗器械，不用于疾病的诊断、治疗、监护或预防；持续疼痛或明显异常请停止运动并咨询专业人员。';
@@ -34,7 +34,7 @@ function round(value: number, digits = 2): number {
 interface DemoFrame {
   seq: number;
   ts: number;
-  activity: 'walk' | 'run';
+  activity: InsoleActivity;
   steps: number;
   pressure: { left: number[]; right: number[] };
   impactG: number;
@@ -121,21 +121,41 @@ export function computeInsoleMetrics(frames: DemoFrame[]): InsoleMetrics {
 /** 告警演示样本约定 seed（ux-spec §2.9） */
 export const ALERT_SEED = 888888;
 
+/** v0.8 各运动确定性预设（walk/run 与旧版完全一致，新运动为低频/非步态示意参数） */
+const DEMO_PRESETS: Record<InsoleActivity, {
+  cadence: number; contactMs: number; impactG: number; zones: number[];
+  leftBase: number; rightBase: number; rightFatigue: number; cadenceDrop: number; contactRise: number; impactRise: number;
+  leftZoneFatigue: number; rightZoneFatigue: number;
+}> = {
+  walk: { cadence: 108, contactMs: 272, impactG: 2.4, zones: [112, 55, 92, 30], leftBase: 1.03, rightBase: 0.97, rightFatigue: -0.05, cadenceDrop: 0.08, contactRise: 0.07, impactRise: 0.06, leftZoneFatigue: 0.06, rightZoneFatigue: 0.03 },
+  run: { cadence: 168, contactMs: 222, impactG: 3.7, zones: [88, 62, 128, 40], leftBase: 1.03, rightBase: 0.97, rightFatigue: -0.05, cadenceDrop: 0.08, contactRise: 0.07, impactRise: 0.06, leftZoneFatigue: 0.06, rightZoneFatigue: 0.03 },
+  ski: { cadence: 76, contactMs: 340, impactG: 5.6, zones: [122, 46, 116, 44], leftBase: 1.10, rightBase: 0.90, rightFatigue: -0.04, cadenceDrop: 0.05, contactRise: 0.05, impactRise: 0.05, leftZoneFatigue: 0.04, rightZoneFatigue: 0.02 },
+  climb: { cadence: 26, contactMs: 620, impactG: 1.4, zones: [58, 86, 150, 112], leftBase: 1.13, rightBase: 0.87, rightFatigue: -0.02, cadenceDrop: 0.03, contactRise: 0.04, impactRise: 0.02, leftZoneFatigue: 0.02, rightZoneFatigue: 0.02 },
+  ride: { cadence: 18, contactMs: 180, impactG: 1.1, zones: [108, 86, 46, 14], leftBase: 1.015, rightBase: 0.985, rightFatigue: -0.01, cadenceDrop: 0.02, contactRise: 0.02, impactRise: 0.02, leftZoneFatigue: 0.01, rightZoneFatigue: 0.01 },
+};
+export const ACTIVITY_LABELS: Record<InsoleActivity, string> = { walk: '徒步', run: '越野跑', ski: '滑雪', climb: '攀岩', ride: '骑行' };
+export const SCENARIO_NOTES: Record<InsoleActivity, string> = {
+  walk: '', run: '',
+  ski: '滑雪为非步态低频大步幅场景的示意模拟，不代表真实测量。',
+  climb: '攀岩为极低步频静态受力场景的示意模拟，不代表真实测量。',
+  ride: '骑行为非步态场景的示意模拟（步频/触地不适用，仅作低值示意），不代表真实测量。',
+};
+
 /**
  * 对应 insole.simulate_insole_session：逐秒生成特征帧后解算。
  * 为什么用固定起始时间戳：保证同 seed 的帧序列与指标完全可复现（步骤 2 断言）。
+ * v0.8：支持 walk / run / ski / climb / ride（非步态或低步频场景为示意模拟）；seed=ALERT_SEED 仍强制 run 告警样本。
  */
-export function simulateInsoleSession(durationSec = 600, activity = 'walk', seed = 20261220): { metrics: InsoleMetrics; activity: 'walk' | 'run'; frameCount: number } {
+export function simulateInsoleSession(durationSec = 600, activity: InsoleActivity = 'walk', seed = 20261220): { metrics: InsoleMetrics; activity: InsoleActivity; frameCount: number } {
   const alert = seed === ALERT_SEED;
   // 告警样本强制 run 1800s（三项阈值全部触发）
   const seconds = alert ? 1800 : Math.min(1800, Math.max(30, Math.trunc(durationSec || 600)));
-  const mode: 'walk' | 'run' = alert || activity === 'run' ? 'run' : 'walk';
+  const mode: InsoleActivity = alert ? 'run' : (activity in DEMO_PRESETS ? activity : 'walk');
   const rng = mulberry32(Math.trunc(seed || 20261220));
-  const base = mode === 'run'
-    ? { cadence: 168, contactMs: 222, impactG: 3.7, zones: [88, 62, 128, 40] }
-    : { cadence: 108, contactMs: 272, impactG: 2.4, zones: [112, 55, 92, 30] };
+  const preset = DEMO_PRESETS[mode];
+  const base = { cadence: preset.cadence, contactMs: preset.contactMs, impactG: preset.impactG, zones: preset.zones };
   // 告警加剧参数：步频降幅×2.2、右负荷恒定 −12%（叠加疲劳 −5%）、冲击×1.6
-  const cadenceDrop = alert ? 0.08 * 2.2 : 0.08;
+  const cadenceDrop = alert ? 0.08 * 2.2 : preset.cadenceDrop;
   const rightBias = alert ? 0.12 : 0;
   const impactMul = alert ? 1.6 : 1;
 
@@ -146,15 +166,15 @@ export function simulateInsoleSession(durationSec = 600, activity = 'walk', seed
     const progress = i / seconds;
     const fatigueFactor = progress > 0.66 ? (progress - 0.66) / 0.34 : 0;
     const cadence = base.cadence * (1 - cadenceDrop * fatigueFactor) + (rng() - 0.5) * 4;
-    const contact = base.contactMs * (1 + 0.07 * fatigueFactor) + (rng() - 0.5) * 16;
-    const impact = base.impactG * impactMul * (1 + 0.06 * fatigueFactor) + (rng() - 0.5) * 0.35;
+    const contact = base.contactMs * (1 + preset.contactRise * fatigueFactor) + (rng() - 0.5) * 16;
+    const impact = base.impactG * impactMul * (1 + preset.impactRise * fatigueFactor) + (rng() - 0.5) * 0.35;
     stepAcc += cadence / 60;
     const steps = Math.trunc(stepAcc);
     stepAcc -= steps;
-    const leftScale = 1.03 + (rng() - 0.5) * 0.04;
-    const rightScale = 0.97 - rightBias - 0.05 * fatigueFactor + (rng() - 0.5) * 0.04;
-    const left = base.zones.map((z, j) => round(z * leftScale * (1 + (j === 0 ? 0.06 * fatigueFactor : 0)) + (rng() - 0.5) * 4, 1));
-    const right = base.zones.map((z, j) => round(z * rightScale * (1 + (j === 0 ? 0.03 * fatigueFactor : 0)) + (rng() - 0.5) * 4, 1));
+    const leftScale = preset.leftBase + (rng() - 0.5) * 0.04;
+    const rightScale = preset.rightBase - rightBias + preset.rightFatigue * fatigueFactor + (rng() - 0.5) * 0.04;
+    const left = base.zones.map((z, j) => round(z * leftScale * (1 + (j === 0 ? preset.leftZoneFatigue * fatigueFactor : 0)) + (rng() - 0.5) * 4, 1));
+    const right = base.zones.map((z, j) => round(z * rightScale * (1 + (j === 0 ? preset.rightZoneFatigue * fatigueFactor : 0)) + (rng() - 0.5) * 4, 1));
     frames.push({
       seq: i,
       ts: startMs + i * 1000,
@@ -165,5 +185,8 @@ export function simulateInsoleSession(durationSec = 600, activity = 'walk', seed
       contactMs: Math.round(Math.max(140, Math.min(900, contact))),
     });
   }
-  return { metrics: computeInsoleMetrics(frames), activity: mode, frameCount: frames.length };
+  const metrics = computeInsoleMetrics(frames);
+  metrics.activityLabel = ACTIVITY_LABELS[mode];
+  metrics.scenarioNote = SCENARIO_NOTES[mode];
+  return { metrics, activity: mode, frameCount: frames.length };
 }

@@ -56,6 +56,38 @@ def _find_route(message: str) -> dict[str, Any] | None:
     return None
 
 
+COMBINED_GEAR_CUES = ("装备", "带什么", "带啥", "买什么", "清单", "要带", "准备什么", "装备推荐", "推荐装备")
+COMBINED_PLAN_CUES = ("路线", "规划", "去哪", "哪里", "挑条", "挑一", "安排", "行程", "周末", "半天", "一天", "两天", "三日", "小时", "公里", "km")
+
+
+def _is_combined(message: str) -> bool:
+    """组合意图判定：同时出现「路线/行程线索」与「装备线索」时，路线+装备一起规划。
+
+    说明：单独说“徒步推荐装备”只走装备推荐（无行程/时长/地点线索）；说“周末香山半天新手要带什么装备”
+    则同时出现行程线索（周末/半天/香山）与装备线索（带什么/装备），返回路线卡+装备卡并各自落库。
+    """
+    text = message or ""
+    has_gear = any(word in text for word in COMBINED_GEAR_CUES)
+    if not has_gear:
+        return False
+    has_plan = any(word in text for word in COMBINED_PLAN_CUES)
+    if not has_plan:
+        routes = get_routes()
+        has_plan = any(route["name"] in text or route["region"] in text for route in routes) or any(word in text for word in planner.SHORT_PLACES)
+    return has_plan
+
+
+async def _save_route_cards(store: Store, owner: str, cards: list[dict[str, Any]]) -> None:
+    """Agent 推荐路线自动写入「我的路线（source=ai）」并按 routeId/标题去重；失败不阻断回复。"""
+    for card in cards:
+        try:
+            saved = community.ensure_ai_route(store, owner, card)
+            card["savedRouteId"] = saved["savedRouteId"]
+            card["saved"] = True
+        except Exception:  # noqa: BLE001 落库失败不影响卡片展示
+            card["saved"] = False
+
+
 async def _plan_tools(store: Store, settings: Settings, owner: str, message: str, brief_override: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None, list[dict[str, Any]], dict[str, Any], dict[str, Any] | None]:
     raw = dict(brief_override or {})
     raw["query"] = raw.get("query") or message
@@ -84,12 +116,16 @@ async def _plan_tools(store: Store, settings: Settings, owner: str, message: str
                 "lon": c.get("lon"),
                 "inLibrary": True,
                 "region": route.get("region", ""),
+                "activity": route.get("type", ""),
+                "difficulty": route.get("difficulty", ""),
                 "distanceKm": route.get("distanceKm", 0),
                 "ascentM": route.get("ascentM", 0),
                 "durationHours": route.get("durationHours", 0),
                 "updatedAt": route.get("updatedAt", ""),
                 "sourceLabel": (route.get("source") or {}).get("label", ""),
             })
+        # v0.8：推荐路线自动落入「我的路线（source=ai）」并标注 saved 状态（重复提问不重复插入）
+        await _save_route_cards(store, owner, recommendations["routes"])
         map_focus = {"lat": center["lat"], "lon": center["lon"], "zoom": 7.5, "routeId": top["route"]["id"]}
         w = await weather.fetch_weather_window(center["lat"], center["lon"], plan["brief"].get("date", ""), offline=settings.weather_offline)
         plan["weather"] = {**w, "targetRouteId": top["route"]["id"], "targetRouteName": top["route"]["name"]}
@@ -115,9 +151,8 @@ async def _plan_tools(store: Store, settings: Settings, owner: str, message: str
     return reply, plan, trace, recommendations, map_focus
 
 
-async def _recommend_gear(store: Store, settings: Settings, owner: str, message: str) -> tuple[str, None, list[dict[str, Any]], dict[str, Any], None]:
-    """装备推荐意图：联网搜索可插拔，失败/未配置回退内置装备库；结果去重写入推荐装备库。"""
-    trace: list[dict[str, Any]] = []
+async def _search_and_store_gear(store: Store, settings: Settings, owner: str, message: str, limit: int = 5) -> tuple[list[dict[str, Any]], dict[str, Any], list[str]]:
+    """联网/内置装备检索并写入推荐装备库（owner+name+category 去重）；返回 (卡片, meta, 文本行)。"""
     import re
 
     match = re.search(r"(?:预算|不超过|控制在)?\s*(\d{2,5})\s*(?:元|块|rmb)", message, re.IGNORECASE)
@@ -127,9 +162,8 @@ async def _recommend_gear(store: Store, settings: Settings, owner: str, message:
         if label in message:
             category = label
             break
-    result = await gear_search.search_gear(settings, message, category=category, budget=budget, limit=5)
+    result = await gear_search.search_gear(settings, message, category=category, budget=budget, limit=limit)
     meta = result["meta"]
-    trace.append({"tool": "web_search_gear", "args": {"provider": meta["provider"], "online": meta["online"], "budget": budget or None}, "summary": f"{meta['note']}，候选 {meta['count']} 条"})
     gear_cards: list[dict[str, Any]] = []
     for item in result["items"]:
         try:
@@ -139,21 +173,47 @@ async def _recommend_gear(store: Store, settings: Settings, owner: str, message:
                 "sourceUrl": item.get("sourceUrl", ""), "sourceTitle": item.get("sourceTitle", ""),
                 "retrievedAt": item.get("retrievedAt", ""), "uncertainty": item.get("uncertainty", ""),
             })
-            gear_cards.append({**item, "id": saved["id"], "saved": True})
+            gear_cards.append({**item, "id": saved["id"], "savedRecommendationId": saved["id"], "saved": True})
         except ValueError:
             continue
-    lines = [f"按「{gear_search.detect_activity(message)}」场景为你整理了几条装备建议（{meta['note']}）："]
+    lines = []
     for card in gear_cards:
         price = f"参考价 ¥{int(card['priceRange'][0])}–{int(card['priceRange'][1])}" if card.get("priceRange") else "参考价未核实"
         lines.append(f"· {card['name']}（{card['category']}，{price}）：{card['reason']}")
+    return gear_cards, meta, lines
+
+
+async def _recommend_gear(store: Store, settings: Settings, owner: str, message: str) -> tuple[str, None, list[dict[str, Any]], dict[str, Any], None]:
+    """装备推荐意图：联网搜索可插拔，失败/未配置回退内置装备库；结果去重写入推荐装备库。"""
+    gear_cards, meta, lines = await _search_and_store_gear(store, settings, owner, message)
+    trace: list[dict[str, Any]] = [{"tool": "web_search_gear", "args": {"provider": meta["provider"], "online": meta["online"]}, "summary": f"{meta['note']}，候选 {meta['count']} 条"}]
+    body = [f"按「{gear_search.detect_activity(message)}」场景为你整理了几条装备建议（{meta['note']}）：", *lines]
     if not gear_cards:
-        lines.append("暂未检索到合适的装备条目，可换用更具体的场景或品类再试。")
-    lines.append("说明：装备建议为通用行前参考，不是医疗器械、不做任何功效宣称，也不替代专业向导或属地管理方要求；价格与库存请以商家页面为准。推荐已写入「装备 → 推荐装备库」，可加入想买或忽略。")
-    return "\n".join(lines), None, trace, {"routes": [], "gear": gear_cards}, None
+        body.append("暂未检索到合适的装备条目，可换用更具体的场景或品类再试。")
+    body.append("说明：装备建议为通用行前参考，不是医疗器械、不做任何功效宣称，也不替代专业向导或属地管理方要求；价格与库存请以商家页面为准。推荐已写入「装备 → 推荐装备」，可加入我的装备、想买或忽略。")
+    return "\n".join(body), None, trace, {"routes": [], "gear": gear_cards}, None
+
+
+async def _combined_plan_gear(store: Store, settings: Settings, owner: str, message: str, brief_override: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None, list[dict[str, Any]], dict[str, Any], dict[str, Any] | None]:
+    """组合意图（v0.8）：同时给出路线方案与装备推荐，两类结果分别落入我的路线与推荐装备（去重）。"""
+    plan_reply, plan, trace, recommendations, map_focus = await _plan_tools(store, settings, owner, message, brief_override)
+    gear_cards, meta, gear_lines = await _search_and_store_gear(store, settings, owner, message)
+    trace.append({"tool": "web_search_gear", "args": {"provider": meta["provider"], "online": meta["online"]}, "summary": f"{meta['note']}，候选 {meta['count']} 条"})
+    recommendations["gear"] = gear_cards
+    lines = [plan_reply]
+    if gear_cards:
+        lines.append("")
+        lines.append(f"装备建议（{meta['note']}）：")
+        lines.extend(gear_lines)
+        lines.append("说明：装备建议为通用行前参考，不是医疗器械、不做任何功效宣称；价格与库存请以商家页面为准。路线已收录到「我的路线」，装备已收录到「推荐装备」。")
+    return "\n".join(lines), plan, trace, recommendations, map_focus
 
 
 async def _run_tools(store: Store, settings: Settings, owner: str, message: str, brief_override: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None, list[dict[str, Any]], dict[str, Any], dict[str, Any] | None]:
     empty = {"routes": [], "gear": []}
+    if _is_combined(message):
+        # 组合意图优先：同一句同时规划路线与装备（路线卡 + 装备卡，各自落库去重）
+        return await _combined_plan_gear(store, settings, owner, message, brief_override)
     intent = _detect_intent(message)
     trace: list[dict[str, Any]] = [{"tool": "intent_router", "args": {"message": message[:80]}, "summary": f"识别意图：{intent}"}]
     if intent == "insole":

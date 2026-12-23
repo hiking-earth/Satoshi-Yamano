@@ -248,12 +248,17 @@ export interface InsoleMetrics {
   hints: string[];
   confidence: string;
   disclaimer: string;
+  /** v0.8：新增运动的示意说明（滑雪/攀岩/骑行为非步态或低步频场景，不代表真实测量） */
+  scenarioNote?: string;
+  activityLabel?: string;
 }
+
+export type InsoleActivity = 'walk' | 'run' | 'ski' | 'climb' | 'ride';
 
 export interface InsoleSession {
   id: string;
   name: string;
-  activity: 'walk' | 'run';
+  activity: InsoleActivity;
   source: string;
   metrics: InsoleMetrics;
   createdAt: string;
@@ -377,7 +382,7 @@ export interface LLMTestResponse {
 
 /* ================= v0.4 / v0.5 新增契约 ================= */
 
-export type ThemeId = 'alpine-pop' | 'trail-neon' | 'mist-mint' | 'sunset-ridge' | 'acid-cargo' | 'editorial-zine' | 'clay-pop';
+export type ThemeId = 'alpine-pop' | 'trail-neon' | 'mist-mint' | 'air-white' | 'sunset-ridge' | 'acid-cargo' | 'editorial-zine' | 'clay-pop';
 export type ThemeMode = 'light' | 'dark';
 export type ThemeStatus = 'ready' | 'coming';
 
@@ -457,6 +462,8 @@ export interface GearRecommendation {
   retrievedAt: string;
   uncertainty: string;
   status: 'active' | 'wishlist' | 'ignored' | 'owned' | string;
+  /** v0.8：对应装备台账类别（护具/配件/饮水等映射为账本合法 10 类） */
+  ledgerCategory?: string;
   createdAt: string;
 }
 
@@ -501,6 +508,12 @@ export interface AgentRecommendationRoute {
   durationHours?: number;
   updatedAt?: string;
   sourceLabel?: string;
+  activity?: string;
+  difficulty?: string;
+  /** v0.8：Agent 推荐路线已自动收录到我的路线（source=ai） */
+  saved?: boolean;
+  savedRouteId?: string;
+  libraryRouteId?: string;
 }
 
 export interface AgentRecommendationGear {
@@ -514,6 +527,10 @@ export interface AgentRecommendationGear {
   sourceTitle: string;
   retrievedAt: string;
   uncertainty: string;
+  /** v0.8：Agent 推荐装备已写入推荐装备（去重）并标记 id；ledgerCategory 供「加入我的装备」映射 */
+  saved?: boolean;
+  savedRecommendationId?: string;
+  ledgerCategory?: string;
 }
 
 export interface AgentRecommendations {
@@ -571,4 +588,45 @@ export interface TranscribeResult {
 export interface MultimodalStatus {
   vision: { enabled: boolean; available: boolean; model: string };
   asr: { enabled: boolean; available: boolean; model: string };
+}
+
+
+/* ================= v0.8 新增契约（季节推荐榜单 / 公共装备库） ================= */
+
+export interface RecommendedRoute extends Route {
+  rank: number;
+  recommendScore: number;
+  reasons: string[];
+  season: string;
+}
+
+export interface RecommendedRoutesResponse {
+  version: string;
+  season: '春' | '夏' | '秋' | '冬' | string;
+  generatedAt: string;
+  rule: string;
+  items: RecommendedRoute[];
+}
+
+export interface GearLibraryItem {
+  id: string;
+  name: string;
+  category: string;
+  activities: string[];
+  priceRange: number[];
+  reason: string;
+  source: string;
+  updatedAt: string;
+  uncertainty: string;
+  ledgerCategory: string;
+}
+
+export interface GearLibraryResponse {
+  version: string;
+  items: GearLibraryItem[];
+  total: number;
+  source: string;
+  updatedAt: string;
+  categories: string[];
+  activities: string[];
 }

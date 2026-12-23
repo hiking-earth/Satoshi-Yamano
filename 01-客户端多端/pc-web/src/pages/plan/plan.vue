@@ -1,213 +1,268 @@
-<!-- 规划页（pages/plan/plan.vue · v0.4 精简手动规划）
-  职责：页头「规划」+ 首屏一张表单卡（运动类型胶囊 / 时长分段 / 日期 / 体能 / 同行 / 预算 / 风险偏好；
-  折叠「更多选项」：已有装备多选、紧急联系人）→ 生成三套方案 → 同页结果：三套方案横卡（稳妥/挑战/保底），
-  选中展开五维评分条 + 理由 + 风险提示；下方折叠面板收纳装备清单 / 检查单 / 应急卡 / 天气窗口 / 边界声明；
-  操作「保存到我的路线」（POST /api/me/routes source=manual）与「查看路线详情」。
-  说明：条件与评分全部由后端 /api/plan 规则引擎计算；LLM 只做摘要不改判必需项与安全提示。 -->
+<!-- 规划页（pages/plan/plan.vue · v0.8 双模式：AI 推荐 / 手动规划）
+  职责：模式分段 [AI 推荐] [手动规划]（?mode=ai|manual 直达，默认 ai）。
+  - AI 推荐：唯一承载 AgentPanel（山野搭子 · AI 规划助手）的页面：文字/语音/拍照识别装备、路线/装备/组合规划卡片；
+    推荐路线自动收录到「我的路线（source=ai）」、推荐装备自动写入「推荐装备（source=ai）」并展示已收录状态。
+  - 手动规划：保留 v0.4 全部表单与结果（三套方案、五维评分、检查单、应急卡、天气、边界声明），
+    新增结果卡片「保存到我的路线」（已保存态）、装备清单逐项「加入我的装备 / 想买」与「查看推荐装备」。
+  红线：规则引擎负责安全必需项与风险提示，AI 只做摘要不改判；平台不是导航、向导或救援机构。 -->
 <template>
   <PageShell active="plan" :version="version">
-    <PageHeader icon="paperplane" eyebrow="PLANNER" title="规划" desc="按你的条件，手动算三套方案；评分与安全提示由规则引擎计算。" />
+    <!-- 移动端 AI 模式隐藏大页头，让聊天面板与输入行一屏可见（手动模式保留页头） -->
+    <PageHeader v-if="!isMobile || mode === 'manual'" icon="paperplane" eyebrow="PLANNER" title="规划" desc="AI 推荐可直接对话规划路线与装备；手动规划按条件生成三套方案。评分与安全提示由规则引擎计算。" />
 
-    <view v-if="!result" class="plan-form-wrap">
-      <AppCard class="plan-form-card">
-        <view class="pf-section">
-          <text class="field-label">运动类型</text>
-          <view class="chip-row">
-            <AppChip v-for="a in activities" :key="a" :label="a" :selected="form.activity === a" @change="form.activity = a" />
-          </view>
-        </view>
-        <view class="pf-section">
-          <text class="field-label">可支配时长</text>
-          <view class="pf-seg">
-            <view v-for="d in durations" :key="d.key" class="pf-seg-item" :class="{ on: form.durationKey === d.key }" role="button" tabindex="0" @click="form.durationKey = d.key" @keydown.enter.prevent="form.durationKey = d.key">
-              <text class="pf-seg-title">{{ d.label }}</text><text class="pf-seg-sub">{{ d.hours }}h</text>
-            </view>
-          </view>
-        </view>
-        <view class="pf-grid">
-          <view class="pf-section">
-            <text class="field-label">出发日期</text>
-            <picker mode="date" :value="form.date" @change="onDatePick">
-              <view class="he-input pf-picker">{{ form.date || '选择日期（可留空）' }} ▾</view>
-            </picker>
-          </view>
-          <view class="pf-section">
-            <text class="field-label">预算（元，可留空）</text>
-            <input v-model="budgetText" class="he-input" type="number" maxlength="7" placeholder="如 500" aria-label="预算" />
-          </view>
-        </view>
-        <view class="pf-section">
-          <text class="field-label">体能自评</text>
-          <view class="chip-row">
-            <AppChip v-for="f in fitOptions" :key="f" :label="f" :selected="form.fitness === f" @change="form.fitness = f" />
-          </view>
-        </view>
-        <view class="pf-section">
-          <text class="field-label">同行</text>
-          <view class="chip-row">
-            <AppChip v-for="p in partyOptions" :key="p" :label="p" :selected="form.party === p" @change="form.party = p" />
-          </view>
-        </view>
-        <view class="pf-section">
-          <text class="field-label">风险偏好</text>
-          <view class="chip-row">
-            <AppChip v-for="r in riskOptions" :key="r" :label="r" :selected="form.riskTolerance === r" @change="form.riskTolerance = r" />
-          </view>
-        </view>
-
-        <view class="pf-more-toggle" role="button" tabindex="0" :aria-expanded="moreOpen ? 'true' : 'false'" @click="moreOpen = !moreOpen" @keydown.enter.prevent="moreOpen = !moreOpen">
-          <text>{{ moreOpen ? '收起更多选项' : '更多选项（已有装备 / 紧急联系人）' }}</text>
-        </view>
-        <view v-if="moreOpen" class="pf-more">
-          <text class="field-label">已有装备（可多选）</text>
-          <view class="chip-row">
-            <AppChip v-for="g in ownedOptions" :key="g" :label="g" :selected="form.ownedGear.includes(g)" @change="toggleOwned(g)" />
-          </view>
-          <text class="field-label">紧急联系人（可选）</text>
-          <input v-model="form.emergencyContact" class="he-input" maxlength="100" placeholder="姓名与电话，例如：李四 13900000000" aria-label="紧急联系人" />
-        </view>
-
-        <text v-if="hintRoute" class="pf-hint">已从「{{ hintRoute }}」带入，可调整条件后生成方案。</text>
-        <text v-if="error" class="field-error">{{ error }}</text>
-        <view class="pf-submit">
-          <AppButton variant="primary" size="lg" icon="paperplane" :loading="loading" loading-text="生成中…" :disabled="loading" @click="generate">生成三套方案</AppButton>
-        </view>
-      </AppCard>
+    <view class="plan-mode-row">
+      <view class="plan-mode-seg" role="tablist" aria-label="规划模式">
+        <view
+          v-for="m in modeItems" :key="m.key" class="plan-mode-item" :class="{ on: mode === m.key }"
+          role="tab" tabindex="0" :aria-selected="mode === m.key ? 'true' : 'false'"
+          @click="switchMode(m.key)" @keydown.enter.prevent="switchMode(m.key)"
+        >{{ m.label }}</view>
+      </view>
+      <text class="plan-mode-hint">{{ mode === 'ai' ? '对话结果自动收录到「我的路线」与「推荐装备」' : '手动填条件生成方案，可保存到我的路线并加入装备台账' }}</text>
     </view>
 
-    <view v-else class="plan-result">
-      <view class="pr-head">
-        <view>
-          <text class="pr-title">为你生成 {{ result.options.length }} 套方案</text>
-          <text class="pr-sub">{{ result.summary?.headline || '规则引擎按匹配分排序，安全必需项与风险提示不可被 AI 改写。' }}</text>
-        </view>
-        <AppButton variant="ghost" size="sm" icon="undo" @click="backToForm">修改条件</AppButton>
-      </view>
-
-      <AppEmpty v-if="!result.options.length" title="暂无可用方案" desc="当前条件过严或信息不足，请调整时长、体能或预算后重试。" cta-text="修改条件" @cta="backToForm" />
-
-      <scroll-view v-else scroll-x class="pr-options">
-        <view class="pr-options-row">
-          <view
-            v-for="opt in result.options" :key="opt.roleKey" class="pr-option" :class="{ on: activeRole === opt.roleKey }"
-            role="button" tabindex="0" :aria-pressed="activeRole === opt.roleKey" @click="activeRole = opt.roleKey" @keydown.enter.prevent="activeRole = opt.roleKey"
-          >
-            <view class="pr-option-top">
-              <text class="pr-role">{{ opt.role }}</text>
-              <text class="pr-score">{{ opt.score }}<text class="pr-score-unit"> 分</text></text>
-            </view>
-            <text class="pr-name">{{ opt.route.name }}</text>
-            <text class="pr-meta">{{ opt.route.distanceKm }} km · 爬升 {{ opt.route.ascentM }} m · {{ opt.route.durationHours }} h</text>
-            <text class="pr-reason">{{ opt.reasons[0] || opt.route.summary }}</text>
-          </view>
-        </view>
-      </scroll-view>
-
-      <template v-if="activeOption">
-        <AppCard class="pr-detail">
-          <view class="pr-detail-head">
-            <text class="pr-detail-title">{{ activeOption.role }} · {{ activeOption.route.name }}</text>
-            <AppTag :tone="activeOption.roleKey === 'challenge' ? 'warn' : activeOption.roleKey === 'bailout' ? 'info' : 'accent'" :label="activeOption.score + ' 分'" />
-          </view>
-          <text class="pr-detail-meta">{{ activeOption.route.region }} · {{ activeOption.route.type }} · 难度 {{ activeOption.route.difficulty }} · 风险{{ activeOption.route.riskLevel }} · 来源 {{ activeOption.source.label }} · 更新 {{ activeOption.updatedAt }}</text>
-
-          <text class="pr-block-title">五维评分</text>
-          <view class="pr-bars">
-            <view v-for="bar in breakdownBars" :key="bar.key" class="bar-row">
-              <text class="bar-label">{{ bar.label }}</text>
-              <view class="bar-track"><view class="bar-fill" :style="{ width: Math.max(4, bar.value) + '%' }" /></view>
-              <text class="bar-val">{{ bar.value }}</text>
-            </view>
-          </view>
-
-          <view v-if="activeOption.reasons.length" class="pr-lines">
-            <text class="pr-block-title">推荐理由</text>
-            <text v-for="(line, i) in activeOption.reasons" :key="'rs' + i" class="pr-line">· {{ line }}</text>
-          </view>
-          <view v-if="activeOption.cautions.length" class="pr-lines">
-            <text class="pr-block-title">风险提示</text>
-            <text v-for="(line, i) in activeOption.cautions" :key="'ct' + i" class="pr-line warn">· {{ line }}</text>
-          </view>
-          <view v-if="activeOption.uncertainties.length" class="pr-lines">
-            <text class="pr-block-title">不确定项</text>
-            <text v-for="(line, i) in activeOption.uncertainties" :key="'un' + i" class="pr-line">· {{ line }}</text>
-          </view>
-
-          <!-- 折叠面板：装备清单 / 检查单 / 应急卡 / 天气窗口 / 边界声明 -->
-          <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.gear ? 'true' : 'false'" @click="fold.gear = !fold.gear" @keydown.enter.prevent="fold.gear = !fold.gear">
-            <text class="pr-fold-title">装备清单（{{ activeOption.gear.summary.total }} 项，缺口 {{ activeOption.gear.summary.missingRequired }} 项，约 ¥{{ activeOption.gear.summary.estimatedCost.low }}–{{ activeOption.gear.summary.estimatedCost.high }}）</text>
-            <text class="pr-fold-icon">{{ fold.gear ? '−' : '+' }}</text>
-          </view>
-          <view v-if="fold.gear" class="pr-fold-body">
-            <view v-for="item in activeOption.gear.items" :key="item.id" class="gear-row">
-              <view class="gear-check" :class="{ owned: item.owned }"><text>{{ item.owned ? '✓' : item.necessity.slice(0, 1) }}</text></view>
-              <view class="gear-main">
-                <text class="gear-name">{{ item.name }} <text class="tiny muted">{{ item.category }} · {{ item.necessity }} · ¥{{ item.priceRange[0] }}–{{ item.priceRange[1] }}</text></text>
-                <text class="gear-sub">{{ item.why }}</text>
-              </view>
-            </view>
-            <text v-if="activeOption.gear.notes.length" class="tiny muted">{{ activeOption.gear.notes.join('；') }}</text>
-          </view>
-
-          <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.checklist ? 'true' : 'false'" @click="fold.checklist = !fold.checklist" @keydown.enter.prevent="fold.checklist = !fold.checklist">
-            <text class="pr-fold-title">出发前检查单（{{ activeOption.checklist.length }} 项）</text>
-            <text class="pr-fold-icon">{{ fold.checklist ? '−' : '+' }}</text>
-          </view>
-          <view v-if="fold.checklist" class="pr-fold-body">
-            <text v-for="item in activeOption.checklist" :key="item.id" class="pr-line">· {{ item.label }}：{{ item.detail }}</text>
-          </view>
-
-          <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.emergency ? 'true' : 'false'" @click="fold.emergency = !fold.emergency" @keydown.enter.prevent="fold.emergency = !fold.emergency">
-            <text class="pr-fold-title">应急卡</text>
-            <text class="pr-fold-icon">{{ fold.emergency ? '−' : '+' }}</text>
-          </view>
-          <view v-if="fold.emergency" class="pr-fold-body">
-            <text class="pr-line">紧急联系人：{{ activeOption.emergencyCard.contact || '未填写（建议出发前告知亲友行程）' }}</text>
-            <text class="pr-line">最近救援：{{ activeOption.emergencyCard.nearestRescue.name }} {{ activeOption.emergencyCard.nearestRescue.phone }}</text>
-            <text class="pr-line">下撤出口：{{ activeOption.emergencyCard.exits.join(' / ') }}</text>
-            <text class="pr-line">集合点：{{ activeOption.emergencyCard.meetingPoint }}</text>
-            <text class="pr-line tiny muted">{{ activeOption.emergencyCard.boundary }}</text>
-          </view>
-
-          <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.weather ? 'true' : 'false'" @click="fold.weather = !fold.weather" @keydown.enter.prevent="fold.weather = !fold.weather">
-            <text class="pr-fold-title">天气窗口（{{ result.weather?.available ? '可用' : '不可用/降级' }}）</text>
-            <text class="pr-fold-icon">{{ fold.weather ? '−' : '+' }}</text>
-          </view>
-          <view v-if="fold.weather" class="pr-fold-body">
-            <template v-if="result.weather?.available">
-              <text class="pr-line">来源 {{ result.weather.source }} · 获取时间 {{ result.weather.fetchedAt || '—' }}</text>
-              <view v-for="day in result.weather.window || []" :key="day.date" class="day-row" :class="{ target: day.date === result.weather.targetDate }">
-                <text class="day-date">{{ day.date }}</text>
-                <text class="day-weather">{{ day.weather }} {{ day.tempMinC }}~{{ day.tempMaxC }}℃</text>
-                <text class="day-risk">{{ day.risks.join('；') || '常规关注' }}</text>
-              </view>
-              <text v-if="result.weather.warnings?.length" class="pr-line warn">{{ result.weather.warnings.join('；') }}</text>
-              <text class="pr-line tiny muted">{{ result.weather.note || '天气为模型预报，出发前请复核当地气象部门最新预警。' }}</text>
-            </template>
-            <text v-else class="pr-line">天气暂不可用（{{ result.weather?.reason || '未获取' }}），请以当地气象部门为准；不以猜测替代。</text>
-          </view>
-
-          <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.boundary ? 'true' : 'false'" @click="fold.boundary = !fold.boundary" @keydown.enter.prevent="fold.boundary = !fold.boundary">
-            <text class="pr-fold-title">边界声明</text>
-            <text class="pr-fold-icon">{{ fold.boundary ? '−' : '+' }}</text>
-          </view>
-          <view v-if="fold.boundary" class="pr-fold-body">
-            <text v-for="(line, i) in result.boundaries || []" :key="'bd' + i" class="pr-line tiny muted">· {{ line }}</text>
+    <!-- ============ AI 推荐（Agent 对话） ============ -->
+    <view v-show="mode === 'ai'" class="plan-ai">
+      <view v-if="!isMobile" class="plan-ai-aside">
+        <AppCard>
+          <text class="pa-title">山野搭子 · AI 规划助手</text>
+          <text class="pa-desc">可以让我：</text>
+          <text class="pa-line">· 只规划路线：说目的地、天数、体能，获得三套可解释方案；</text>
+          <text class="pa-line">· 只规划装备：说场景与预算，获得来源与不确定项清晰的装备建议；</text>
+          <text class="pa-line">· 路线和装备一起：如「周末香山半天新手要带什么装备」。</text>
+          <text class="pa-line">· 拍照识别装备：拍照 → 识别确认卡（低置信默认不勾选）→ 勾选批量入库；</text>
+          <text class="pa-line">· 语音提问：按住/点击麦克风，上滑或 Esc 取消，转写文本只回填输入框。</text>
+          <text class="pa-note">推荐路线自动落入「我的路线」，推荐装备自动写入「推荐装备」并去重；装备须你确认「加入我的装备」才进入台账。结论为行前参考，出发前请向官方复核开放、预约与天气。</text>
+          <view class="pa-actions">
+            <AppButton variant="ghost" size="sm" icon="map-pin" @click="goIndex">在地球上查看</AppButton>
+            <AppButton variant="ghost" size="sm" icon="list" @click="goMyRoutes">我的路线</AppButton>
+            <AppButton variant="ghost" size="sm" icon="gear" @click="goRecommendGear">推荐装备</AppButton>
           </view>
         </AppCard>
+        <AppCard v-if="recentRoutes.length">
+          <text class="pa-title">已收录的 AI 路线</text>
+          <view v-for="item in recentRoutes" :key="item.id" class="pa-recent-row">
+            <text class="pa-recent-name">{{ item.title }}</text>
+            <text class="pa-recent-go" role="button" tabindex="0" @click="openMyRoutes" @keydown.enter.prevent="openMyRoutes">查看 ›</text>
+          </view>
+        </AppCard>
+      </view>
+      <view class="plan-ai-chat" :class="{ mobile: isMobile }">
+        <AgentPanel :agent-info="agentInfo" :initial-draft="agentDraft" @locate="onLocate" />
+      </view>
+    </view>
 
-        <view class="pr-actions">
-          <AppButton variant="primary" size="lg" icon="star" :loading="saving" :disabled="saving || saved" @click="saveToMine">{{ saved ? '已保存到我的路线' : '保存到我的路线' }}</AppButton>
-          <AppButton variant="ghost" size="lg" icon="map-pin" @click="openDetail">查看路线详情</AppButton>
+    <!-- ============ 手动规划 ============ -->
+    <view v-show="mode === 'manual'">
+      <view v-if="!result" class="plan-form-wrap">
+        <AppCard class="plan-form-card">
+          <view class="pf-section">
+            <text class="field-label">运动类型</text>
+            <view class="chip-row">
+              <AppChip v-for="a in activities" :key="a" :label="a" :selected="form.activity === a" @change="form.activity = a" />
+            </view>
+          </view>
+          <view class="pf-section">
+            <text class="field-label">可支配时长</text>
+            <view class="pf-seg">
+              <view v-for="d in durations" :key="d.key" class="pf-seg-item" :class="{ on: form.durationKey === d.key }" role="button" tabindex="0" @click="form.durationKey = d.key" @keydown.enter.prevent="form.durationKey = d.key">
+                <text class="pf-seg-title">{{ d.label }}</text><text class="pf-seg-sub">{{ d.hours }}h</text>
+              </view>
+            </view>
+          </view>
+          <view class="pf-grid">
+            <view class="pf-section">
+              <text class="field-label">出发日期</text>
+              <picker mode="date" :value="form.date" @change="onDatePick">
+                <view class="he-input pf-picker">{{ form.date || '选择日期（可留空）' }} ▾</view>
+              </picker>
+            </view>
+            <view class="pf-section">
+              <text class="field-label">预算（元，可留空）</text>
+              <input v-model="budgetText" class="he-input" type="number" maxlength="7" placeholder="如 500" aria-label="预算" />
+            </view>
+          </view>
+          <view class="pf-section">
+            <text class="field-label">体能自评</text>
+            <view class="chip-row">
+              <AppChip v-for="f in fitOptions" :key="f" :label="f" :selected="form.fitness === f" @change="form.fitness = f" />
+            </view>
+          </view>
+          <view class="pf-section">
+            <text class="field-label">同行</text>
+            <view class="chip-row">
+              <AppChip v-for="p in partyOptions" :key="p" :label="p" :selected="form.party === p" @change="form.party = p" />
+            </view>
+          </view>
+          <view class="pf-section">
+            <text class="field-label">风险偏好</text>
+            <view class="chip-row">
+              <AppChip v-for="r in riskOptions" :key="r" :label="r" :selected="form.riskTolerance === r" @change="form.riskTolerance = r" />
+            </view>
+          </view>
+
+          <view class="pf-more-toggle" role="button" tabindex="0" :aria-expanded="moreOpen ? 'true' : 'false'" @click="moreOpen = !moreOpen" @keydown.enter.prevent="moreOpen = !moreOpen">
+            <text>{{ moreOpen ? '收起更多选项' : '更多选项（已有装备 / 紧急联系人）' }}</text>
+          </view>
+          <view v-if="moreOpen" class="pf-more">
+            <text class="field-label">已有装备（可多选）</text>
+            <view class="chip-row">
+              <AppChip v-for="g in ownedOptions" :key="g" :label="g" :selected="form.ownedGear.includes(g)" @change="toggleOwned(g)" />
+            </view>
+            <text class="field-label">紧急联系人（可选）</text>
+            <input v-model="form.emergencyContact" class="he-input" maxlength="100" placeholder="姓名与电话，例如：李四 13900000000" aria-label="紧急联系人" />
+          </view>
+
+          <text v-if="hintRoute" class="pf-hint">已从「{{ hintRoute }}」带入，可调整条件后生成方案。</text>
+          <text v-if="error" class="field-error">{{ error }}</text>
+          <view class="pf-submit">
+            <AppButton variant="primary" size="lg" icon="paperplane" :loading="loading" loading-text="生成中…" :disabled="loading" @click="generate">生成三套方案</AppButton>
+          </view>
+        </AppCard>
+      </view>
+
+      <view v-else class="plan-result">
+        <view class="pr-head">
+          <view>
+            <text class="pr-title">为你生成 {{ result.options.length }} 套方案</text>
+            <text class="pr-sub">{{ result.summary?.headline || '规则引擎按匹配分排序，安全必需项与风险提示不可被 AI 改写。' }}</text>
+          </view>
+          <AppButton variant="ghost" size="sm" icon="undo" @click="backToForm">修改条件</AppButton>
         </view>
-        <text class="pr-foot">以上为行前参考；路线开放、预约与天气请向官方复核。平台不是导航、专业向导或救援机构。</text>
-      </template>
+
+        <AppEmpty v-if="!result.options.length" title="暂无可用方案" desc="当前条件过严或信息不足，请调整时长、体能或预算后重试。" cta-text="修改条件" @cta="backToForm" />
+
+        <scroll-view v-else scroll-x class="pr-options">
+          <view class="pr-options-row">
+            <view
+              v-for="opt in result.options" :key="opt.roleKey" class="pr-option" :class="{ on: activeRole === opt.roleKey }"
+              role="button" tabindex="0" :aria-pressed="activeRole === opt.roleKey" @click="activeRole = opt.roleKey" @keydown.enter.prevent="activeRole = opt.roleKey"
+            >
+              <view class="pr-option-top">
+                <text class="pr-role">{{ opt.role }}</text>
+                <text class="pr-score">{{ opt.score }}<text class="pr-score-unit"> 分</text></text>
+              </view>
+              <text class="pr-name">{{ opt.route.name }}</text>
+              <text class="pr-meta">{{ opt.route.distanceKm }} km · 爬升 {{ opt.route.ascentM }} m · {{ opt.route.durationHours }} h</text>
+              <text class="pr-reason">{{ opt.reasons[0] || opt.route.summary }}</text>
+            </view>
+          </view>
+        </scroll-view>
+
+        <template v-if="activeOption">
+          <AppCard class="pr-detail">
+            <view class="pr-detail-head">
+              <text class="pr-detail-title">{{ activeOption.role }} · {{ activeOption.route.name }}</text>
+              <AppTag :tone="activeOption.roleKey === 'challenge' ? 'warn' : activeOption.roleKey === 'bailout' ? 'info' : 'accent'" :label="activeOption.score + ' 分'" />
+            </view>
+            <text class="pr-detail-meta">{{ activeOption.route.region }} · {{ activeOption.route.type }} · 难度 {{ activeOption.route.difficulty }} · 风险{{ activeOption.route.riskLevel }} · 来源 {{ activeOption.source.label }} · 更新 {{ activeOption.updatedAt }}</text>
+
+            <text class="pr-block-title">五维评分</text>
+            <view class="pr-bars">
+              <view v-for="bar in breakdownBars" :key="bar.key" class="bar-row">
+                <text class="bar-label">{{ bar.label }}</text>
+                <view class="bar-track"><view class="bar-fill" :style="{ width: Math.max(4, bar.value) + '%' }" /></view>
+                <text class="bar-val">{{ bar.value }}</text>
+              </view>
+            </view>
+
+            <view v-if="activeOption.reasons.length" class="pr-lines">
+              <text class="pr-block-title">推荐理由</text>
+              <text v-for="(line, i) in activeOption.reasons" :key="'rs' + i" class="pr-line">· {{ line }}</text>
+            </view>
+            <view v-if="activeOption.cautions.length" class="pr-lines">
+              <text class="pr-block-title">风险提示</text>
+              <text v-for="(line, i) in activeOption.cautions" :key="'ct' + i" class="pr-line warn">· {{ line }}</text>
+            </view>
+            <view v-if="activeOption.uncertainties.length" class="pr-lines">
+              <text class="pr-block-title">不确定项</text>
+              <text v-for="(line, i) in activeOption.uncertainties" :key="'un' + i" class="pr-line">· {{ line }}</text>
+            </view>
+
+            <!-- 折叠面板：装备清单 / 检查单 / 应急卡 / 天气窗口 / 边界声明 -->
+            <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.gear ? 'true' : 'false'" @click="fold.gear = !fold.gear" @keydown.enter.prevent="fold.gear = !fold.gear">
+              <text class="pr-fold-title">装备清单（{{ activeOption.gear.summary.total }} 项，缺口 {{ activeOption.gear.summary.missingRequired }} 项，约 ¥{{ activeOption.gear.summary.estimatedCost.low }}–{{ activeOption.gear.summary.estimatedCost.high }}）</text>
+              <text class="pr-fold-icon">{{ fold.gear ? '−' : '+' }}</text>
+            </view>
+            <view v-if="fold.gear" class="pr-fold-body">
+              <view v-for="item in activeOption.gear.items" :key="item.id" class="gear-row">
+                <view class="gear-check" :class="{ owned: item.owned }"><text>{{ item.owned ? '✓' : item.necessity.slice(0, 1) }}</text></view>
+                <view class="gear-main">
+                  <text class="gear-name">{{ item.name }} <text class="tiny muted">{{ item.category }} · {{ item.necessity }} · ¥{{ item.priceRange[0] }}–{{ item.priceRange[1] }}</text></text>
+                  <text class="gear-sub">{{ item.why }}</text>
+                  <view class="gear-item-actions">
+                    <AppButton variant="ghost" size="sm" icon="plus" :loading="gearBusy === gearItemKey(item) + ':join'" :disabled="gearJoined[gearItemKey(item)]" @click="joinPlanGear(item)">{{ gearJoined[gearItemKey(item)] ? '已加入' : '加入我的装备' }}</AppButton>
+                    <AppButton variant="ghost" size="sm" icon="star" :loading="gearBusy === gearItemKey(item) + ':wish'" :disabled="gearWished[gearItemKey(item)]" @click="wishPlanGear(item)">{{ gearWished[gearItemKey(item)] ? '已想买' : '想买' }}</AppButton>
+                  </view>
+                </view>
+              </view>
+              <text v-if="activeOption.gear.notes.length" class="tiny muted">{{ activeOption.gear.notes.join('；') }}</text>
+              <view class="gear-foot-action">
+                <AppButton variant="text" size="sm" icon="gear" @click="goRecommendGear">查看推荐装备 ›</AppButton>
+              </view>
+            </view>
+
+            <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.checklist ? 'true' : 'false'" @click="fold.checklist = !fold.checklist" @keydown.enter.prevent="fold.checklist = !fold.checklist">
+              <text class="pr-fold-title">出发前检查单（{{ activeOption.checklist.length }} 项）</text>
+              <text class="pr-fold-icon">{{ fold.checklist ? '−' : '+' }}</text>
+            </view>
+            <view v-if="fold.checklist" class="pr-fold-body">
+              <text v-for="item in activeOption.checklist" :key="item.id" class="pr-line">· {{ item.label }}：{{ item.detail }}</text>
+            </view>
+
+            <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.emergency ? 'true' : 'false'" @click="fold.emergency = !fold.emergency" @keydown.enter.prevent="fold.emergency = !fold.emergency">
+              <text class="pr-fold-title">应急卡</text>
+              <text class="pr-fold-icon">{{ fold.emergency ? '−' : '+' }}</text>
+            </view>
+            <view v-if="fold.emergency" class="pr-fold-body">
+              <text class="pr-line">紧急联系人：{{ activeOption.emergencyCard.contact || '未填写（建议出发前告知亲友行程）' }}</text>
+              <text class="pr-line">最近救援：{{ activeOption.emergencyCard.nearestRescue.name }} {{ activeOption.emergencyCard.nearestRescue.phone }}</text>
+              <text class="pr-line">下撤出口：{{ activeOption.emergencyCard.exits.join(' / ') }}</text>
+              <text class="pr-line">集合点：{{ activeOption.emergencyCard.meetingPoint }}</text>
+              <text class="pr-line tiny muted">{{ activeOption.emergencyCard.boundary }}</text>
+            </view>
+
+            <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.weather ? 'true' : 'false'" @click="fold.weather = !fold.weather" @keydown.enter.prevent="fold.weather = !fold.weather">
+              <text class="pr-fold-title">天气窗口（{{ result.weather?.available ? '可用' : '不可用/降级' }}）</text>
+              <text class="pr-fold-icon">{{ fold.weather ? '−' : '+' }}</text>
+            </view>
+            <view v-if="fold.weather" class="pr-fold-body">
+              <template v-if="result.weather?.available">
+                <text class="pr-line">来源 {{ result.weather.source }} · 获取时间 {{ result.weather.fetchedAt || '—' }}</text>
+                <view v-for="day in result.weather.window || []" :key="day.date" class="day-row" :class="{ target: day.date === result.weather.targetDate }">
+                  <text class="day-date">{{ day.date }}</text>
+                  <text class="day-weather">{{ day.weather }} {{ day.tempMinC }}~{{ day.tempMaxC }}℃</text>
+                  <text class="day-risk">{{ day.risks.join('；') || '常规关注' }}</text>
+                </view>
+                <text v-if="result.weather.warnings?.length" class="pr-line warn">{{ result.weather.warnings.join('；') }}</text>
+                <text class="pr-line tiny muted">{{ result.weather.note || '天气为模型预报，出发前请复核当地气象部门最新预警。' }}</text>
+              </template>
+              <text v-else class="pr-line">天气暂不可用（{{ result.weather?.reason || '未获取' }}），请以当地气象部门为准；不以猜测替代。</text>
+            </view>
+
+            <view class="pr-fold" role="button" tabindex="0" :aria-expanded="fold.boundary ? 'true' : 'false'" @click="fold.boundary = !fold.boundary" @keydown.enter.prevent="fold.boundary = !fold.boundary">
+              <text class="pr-fold-title">边界声明</text>
+              <text class="pr-fold-icon">{{ fold.boundary ? '−' : '+' }}</text>
+            </view>
+            <view v-if="fold.boundary" class="pr-fold-body">
+              <text v-for="(line, i) in result.boundaries || []" :key="'bd' + i" class="pr-line tiny muted">· {{ line }}</text>
+            </view>
+          </AppCard>
+
+          <view class="pr-actions">
+            <AppButton variant="primary" size="lg" icon="star" :loading="saving" :disabled="saving || saved" @click="saveToMine">{{ saved ? '已保存到我的路线' : '保存到我的路线' }}</AppButton>
+            <AppButton variant="ghost" size="lg" icon="map-pin" @click="openDetail">查看路线详情</AppButton>
+            <AppButton variant="ghost" size="lg" icon="gear" @click="goRecommendGear">查看推荐装备</AppButton>
+          </view>
+          <text class="pr-foot">以上为行前参考；路线开放、预约与天气请向官方复核。平台不是导航、专业向导或救援机构。</text>
+        </template>
+      </view>
     </view>
   </PageShell>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
@@ -216,12 +271,27 @@ import AppChip from '@/components/ui/AppChip.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import AppTag from '@/components/ui/AppTag.vue';
 import AppEmpty from '@/components/ui/AppEmpty.vue';
+import AgentPanel from '@/components/agent/AgentPanel.vue';
 import { showToast } from '@/components/ui/feedback';
-import { createMyRoute, createPlan, getMeta } from '@/api';
+import {
+  createGear, createGearRecommendation, createMyRoute, createPlan, getMeta, listMyRoutes, updateGearRecommendationStatus,
+} from '@/api';
 import { navigateSafe, takePlanningQuery, withQuery } from '@/services/nav';
-import type { PlanOption, PlanResponse } from '@/types';
+import type { AgentRecommendationRoute, GearItem, PlanOption, PlanResponse, UserRoute } from '@/types';
 
 const version = ref('v0.0.3');
+type PlanMode = 'ai' | 'manual';
+const modeItems: Array<{ key: PlanMode; label: string }> = [
+  { key: 'ai', label: 'AI 推荐' },
+  { key: 'manual', label: '手动规划' },
+];
+const mode = ref<PlanMode>('ai');
+const isMobile = ref(uni.getWindowInfo().windowWidth <= 900);
+const agentInfo = ref<Record<string, unknown>>({});
+const agentDraft = ref('');
+const recentRoutes = ref<UserRoute[]>([]);
+let pendingQuery = '';
+
 const activities = ['徒步登山', '越野跑', '骑行', '滑雪', '自驾', '攀岩', '水上'];
 const durations = [
   { key: 'half', label: '半日', hours: 4 },
@@ -253,7 +323,10 @@ const saving = ref(false);
 const saved = ref(false);
 const hintRoute = ref('');
 const fold = reactive({ gear: true, checklist: false, emergency: false, weather: true, boundary: false });
-let pendingQuery = '';
+const gearBusy = ref('');
+const gearJoined = reactive<Record<string, boolean>>({});
+const gearWished = reactive<Record<string, boolean>>({});
+const LEDGER_CATS = ['鞋靴', '鞋垫', '匹配袜', '背负', '服装', '照明', '导航', '急救', '露营', '其他'];
 
 const activeOption = computed<PlanOption | null>(() => {
   const options = result.value?.options || [];
@@ -270,6 +343,64 @@ const breakdownBars = computed(() => {
     { key: 'support', label: '补给支援', value: Number((b as Record<string, number>).support) || 0 },
   ];
 });
+
+function switchMode(next: PlanMode): void {
+  mode.value = next;
+}
+function gearItemKey(item: GearItem): string {
+  return `${activeRole.value || 'opt'}::${item.id}`;
+}
+function ledgerCategoryOf(category: string): string {
+  if (LEDGER_CATS.includes(category)) return category;
+  if (category === '背包') return '背负';
+  if (category === '安全') return '急救';
+  return '其他';
+}
+async function joinPlanGear(item: GearItem): Promise<void> {
+  const key = gearItemKey(item);
+  if (gearBusy.value || gearJoined[key]) return;
+  gearBusy.value = key + ':join';
+  try {
+    const mid = item.priceRange && item.priceRange.length >= 2 ? Math.round((item.priceRange[0] + item.priceRange[1]) / 2) : 0;
+    await createGear({
+      name: item.name, category: ledgerCategoryOf(item.category), purchasePrice: mid,
+      notes: `来自手动规划装备清单；${item.why}`.slice(0, 300),
+    });
+    gearJoined[key] = true;
+    showToast('已加入「我的装备」', 'success');
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : '加入失败，请稍后重试', 'error');
+  } finally {
+    gearBusy.value = '';
+  }
+}
+async function wishPlanGear(item: GearItem): Promise<void> {
+  const key = gearItemKey(item);
+  if (gearBusy.value || gearWished[key]) return;
+  gearBusy.value = key + ':wish';
+  try {
+    const created = await createGearRecommendation({
+      name: item.name, category: ledgerCategoryOf(item.category), priceRange: item.priceRange || [],
+      reason: item.why, sourceType: 'builtin', uncertainty: '来自规划装备清单的品类参考，非实时价格；以商家页面为准。',
+    });
+    await updateGearRecommendationStatus(created.item.id, 'wishlist');
+    gearWished[key] = true;
+    showToast('已标记想买，可在「装备 → 推荐装备」查看', 'success');
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : '操作失败，请稍后重试', 'error');
+  } finally {
+    gearBusy.value = '';
+  }
+}
+function goRecommendGear(): void { navigateSafe('/pages/gear/gear?tab=recommended'); }
+function goMyRoutes(): void { navigateSafe('/pages/routes/routes?tab=mine'); }
+function openMyRoutes(): void { navigateSafe('/pages/routes/routes?tab=mine'); }
+function goIndex(): void { navigateSafe('/pages/index/index'); }
+/** AI 路线卡「在地球上查看」：跳回首页并按 routeId 触发落地镜头 */
+function onLocate(route: AgentRecommendationRoute): void {
+  if (!route.routeId) return;
+  navigateSafe(withQuery('/pages/index/index', { focusRouteId: route.routeId }));
+}
 
 function onDatePick(e: { detail: { value: string } }): void {
   form.date = e.detail.value || '';
@@ -346,26 +477,71 @@ function openDetail(): void {
   navigateSafe(withQuery('/pages/route/detail', { id: route.id }));
 }
 
-onLoad((options: Record<string, string> | undefined) => {
-  if (options?.routeName) hintRoute.value = options.routeName;
+function applyModeFromOptions(options: Record<string, string> | undefined): void {
+  if (options?.mode === 'manual' || options?.mode === 'ai') mode.value = options.mode;
+  if (options?.mode === 'manual') {
+    // 从旧入口（如路线详情「带入规划」）进入时走手动规划并预填
+    if (options?.routeName) { hintRoute.value = options.routeName; mode.value = 'manual'; }
+  }
   if (options?.activity && activities.includes(options.activity)) form.activity = options.activity;
+  if (options?.routeName && mode.value === 'ai' && !agentDraft.value) {
+    // AI 模式：只预填输入框，不自动发送
+    agentDraft.value = `帮我规划「${options.routeName}」${options.activity ? `（${options.activity}）` : ''}的路线和装备`.slice(0, 500);
+  }
+}
+onLoad((options: Record<string, string> | undefined) => {
+  // 兼容旧参数（无 mode 且有 routeName）：按手动规划带入，保持旧链接语义
+  applyModeFromOptions(options);
+  if (!options?.mode && options?.routeName) mode.value = 'manual';
 });
 onShow(() => {
-  // 首页/路线页「带入规划」通过 startPlanning 或路由 query 传递，不写入地址栏
   const text = takePlanningQuery();
   if (text) pendingQuery = text;
   if (pendingQuery) {
     hintRoute.value = pendingQuery;
+    mode.value = 'manual';
     pendingQuery = '';
   }
+  if (mode.value === 'ai') void refreshRecent();
 });
-onMountedSafe();
-function onMountedSafe(): void {
-  void getMeta().then((meta) => { version.value = meta.version; }).catch(() => undefined);
+onMounted(async () => {
+  try {
+    const meta = await getMeta();
+    version.value = meta.version;
+    agentInfo.value = (meta.agent as Record<string, unknown>) || {};
+  } catch { /* 版本号与 Agent 信息非阻塞 */ }
+  void refreshRecent();
+});
+async function refreshRecent(): Promise<void> {
+  try {
+    const data = await listMyRoutes({ source: 'ai' });
+    recentRoutes.value = (data.items || []).slice(0, 5);
+  } catch { /* 忽略侧栏刷新失败 */ }
 }
 </script>
 
 <style scoped>
+.plan-mode-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.plan-mode-seg { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); border-radius: 18px; padding: 4px; box-shadow: 2px 2px 0 var(--pop-ink); min-width: 260px; }
+.plan-mode-item { min-height: 42px; padding: 0 18px; display: flex; align-items: center; justify-content: center; border-radius: 13px; border: 2px solid transparent; font-size: 14px; font-weight: 800; color: var(--he-color-muted); cursor: pointer; }
+.plan-mode-item.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
+.plan-mode-hint { font-size: 12px; color: var(--he-color-muted); line-height: 1.5; }
+
+.plan-ai { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; align-items: start; max-width: 1180px; }
+.plan-ai-aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pa-title { font-size: 15px; font-weight: 800; color: var(--he-color-text); display: block; margin-bottom: 6px; }
+.pa-desc { font-size: 12.5px; color: var(--he-color-muted); display: block; margin-bottom: 4px; }
+.pa-line { font-size: 12.5px; color: var(--he-color-text); line-height: 1.65; display: block; }
+.pa-note { font-size: 11.5px; color: var(--he-color-muted); line-height: 1.6; display: block; margin-top: 8px; }
+.pa-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pa-recent-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; border-top: 1px dashed var(--he-line); }
+.pa-recent-row:first-of-type { border-top: 0; }
+.pa-recent-name { font-size: 12.5px; font-weight: 700; color: var(--he-color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pa-recent-go { font-size: 12px; font-weight: 800; color: var(--he-info, var(--he-color-info)); cursor: pointer; flex: none; min-height: 32px; display: inline-flex; align-items: center; }
+.plan-ai-chat { min-width: 0; height: calc(100vh - 250px); min-height: 540px; max-height: 820px; }
+.plan-ai-chat.mobile { height: calc(100dvh - 232px); min-height: 380px; max-height: none; }
+.plan-ai-chat :deep(.agent-panel) { height: 100%; }
+
 .plan-form-wrap { max-width: 760px; margin: 0 auto; }
 .plan-form-card { display: flex; flex-direction: column; gap: 14px; }
 .pf-section { display: flex; flex-direction: column; gap: 6px; }
@@ -414,16 +590,27 @@ function onMountedSafe(): void {
 .pr-fold-icon { font-size: 18px; font-weight: 800; color: var(--he-color-text); }
 .pr-fold-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 4px 2px; }
 .gear-row { display: flex; gap: 8px; align-items: flex-start; }
-.grade-row { display: flex; }
-.gear-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gear-check { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); display: grid; place-items: center; font-size: 12px; font-weight: 800; color: var(--he-color-text); flex: none; }
+.gear-check.owned { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); }
+.gear-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.gear-name { font-size: 13px; font-weight: 800; color: var(--he-color-text); line-height: 1.45; }
+.gear-sub { font-size: 12px; color: var(--he-color-muted); line-height: 1.55; }
+.gear-item-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.gear-foot-action { display: flex; justify-content: flex-end; }
 .pr-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .pr-foot { font-size: 12px; color: var(--he-color-muted); line-height: 1.6; }
 .day-row { display: grid; grid-template-columns: 92px 1fr; gap: 4px 10px; padding: 8px 10px; border-radius: 12px; background: var(--he-color-surface); font-size: 12px; }
 .day-row.target { outline: 2px solid var(--he-color-caution); }
 .day-weather { font-weight: 700; color: var(--he-color-text); }
 .day-risk { grid-column: 1 / -1; color: var(--he-color-caution); font-weight: 700; }
+@media (max-width: 900px) {
+  .plan-ai { display: flex; flex-direction: column; }
+  .plan-ai-aside { display: none; }
+  .plan-ai-chat { width: 100%; }
+}
 @media (max-width: 560px) {
   .pf-grid { grid-template-columns: 1fr; }
   .pf-submit :deep(.app-btn-wrap) { width: 100%; }
+  .plan-mode-seg { min-width: 0; width: 100%; }
 }
 </style>

@@ -444,3 +444,97 @@ def build_plan(raw: dict[str, Any] | None, routes: list[dict[str, Any]] | None =
         "boundaries": BOUNDARY_NOTES,
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
     }
+
+
+# ---------------- v0.8：季节推荐榜单（公共路线库，确定性规则） ----------------
+SEASONS = ("春", "夏", "秋", "冬")
+ADJACENT_SEASONS = {"春": {"夏", "冬"}, "夏": {"春", "秋"}, "秋": {"夏", "冬"}, "冬": {"秋", "春"}}
+
+
+def current_season() -> str:
+    """按服务器当前月份判定季节：3–5 春 / 6–8 夏 / 9–11 秋 / 12–2 冬。"""
+    month = datetime.now(timezone.utc).month
+    if 3 <= month <= 5:
+        return "春"
+    if 6 <= month <= 8:
+        return "夏"
+    if 9 <= month <= 11:
+        return "秋"
+    return "冬"
+
+
+def rank_recommended(season: str = "", limit: int = 6, routes: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """按季节对公共路线库打分排序（规则透明、可复现，不编造官方开放状态）。
+
+    评分规则（总分 clamp 0–100，同分按 id 稳定排序）：
+    - 基础分 0；bestSeasons 含当前季节 +60，季节相邻 +15，其余 0（季节匹配优先于其他因子）；
+    - 风险：低 +15 / 中 +6 / 高 0（榜单优先低风险）；
+    - 难度适配：新手 +10（春/秋 新手友好），进阶 +5，挑战 +2（夏/冬保留高难度/雪场探索位但不额外加权）；
+    - 里程与耗时：≤12 km 且 ≤8 h +10（半日/一日友好），≤20 km 且 ≤12 h +4，超长（>20 km 或 >12 h）−5；
+    - 补给/下撤成熟度：supplies ≥2 条或 exits ≥3 条 +5。
+    reasons 仅由数据字段生成固定中文短语（季节匹配 / 低风险 / 难度适配 / 半日友好 / 补给与下撤成熟），
+    不生成“官方开放/已预约”等未提供事实；示例档案仍需出发前向官方复核。
+    """
+    season = (season or "").strip() or current_season()
+    if season not in SEASONS:
+        raise ValueError("季节只能是 春 / 夏 / 秋 / 冬")
+    try:
+        limit_num = int(limit)
+    except (TypeError, ValueError):
+        raise ValueError("limit 需为 1–20 的整数") from None
+    limit_num = max(1, min(20, limit_num))
+    pool = routes if routes is not None else get_routes()
+    scored: list[dict[str, Any]] = []
+    for route in pool:
+        reasons: list[str] = []
+        score = 0.0
+        best = list(route.get("bestSeasons") or [])
+        if season in best:
+            score += 60
+            reasons.append(f"最佳季节匹配（{'/'.join(best)}）")
+        elif ADJACENT_SEASONS[season] & set(best):
+            score += 15
+            reasons.append(f"季节相近可考虑（最佳 {'/'.join(best)}）")
+        risk = route.get("riskLevel") or ""
+        if risk == "低":
+            score += 15
+            reasons.append("风险等级低，适合稳健出行")
+        elif risk == "中":
+            score += 6
+            reasons.append("风险中等，需关注天气与路段提示")
+        difficulty = route.get("difficulty") or ""
+        if difficulty == "新手":
+            score += 10
+            reasons.append("难度新手，适合作为入门选择")
+        elif difficulty == "进阶":
+            score += 5
+            reasons.append("难度进阶，适合有一定经验者")
+        elif difficulty == "挑战":
+            score += 2
+            reasons.append("难度挑战，需充分准备与评估体能")
+        distance = float(route.get("distanceKm") or 0)
+        hours = float(route.get("durationHours") or 0)
+        if distance <= 12 and hours <= 8:
+            score += 10
+            reasons.append("半日/一日里程友好")
+        elif distance <= 20 and hours <= 12:
+            score += 4
+            reasons.append("一日行程可安排")
+        elif distance > 20 or hours > 12:
+            score -= 5
+        if len(route.get("supplies") or []) >= 2 or len(route.get("exits") or []) >= 3:
+            score += 5
+            reasons.append("补给与下撤点相对完善")
+        final_score = int(round(max(0.0, min(100.0, score))))
+        summary = {key: value for key, value in route.items() if key not in ("elevationProfile", "track")}
+        scored.append({**summary, "rank": 0, "recommendScore": final_score, "reasons": reasons, "bestSeasons": best, "season": season})
+    scored.sort(key=lambda item: (-item["recommendScore"], item["id"]))
+    items = scored[:limit_num]
+    for index, item in enumerate(items, start=1):
+        item["rank"] = index
+    return {
+        "season": season,
+        "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "rule": "季节匹配优先(含当季+60/相邻+15) → 风险与难度适配 → 里程耗时友好度 → 补给下撤成熟度；总分 0–100，同分按路线 id 稳定排序。示例档案，出发前请向官方复核开放、预约与天气。",
+        "items": items,
+    }

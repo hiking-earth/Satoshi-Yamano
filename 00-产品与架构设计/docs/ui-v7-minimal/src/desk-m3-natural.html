@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>M3 暖白 Natural · 桌面首页</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{font-family:-apple-system,"SF Pro Display","PingFang SC","Hiragino Sans GB",sans-serif;-webkit-font-smoothing:antialiased;background:#faf9f5;}
+svg{display:block}
+.page{position:relative;width:1440px;height:900px;overflow:hidden;display:flex;flex-direction:column;color:var(--text);}
+/* 顶栏 */
+.topbar{height:78px;flex:none;padding:0 40px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:11px;flex:none}
+.logo{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:12px;background:linear-gradient(160deg,#7fa27a,#5b7f5e);color:#fff;box-shadow:0 4px 10px rgba(91,127,94,.28);}
+.logo svg{width:19px;height:19px}
+.bname{font-size:19px;font-weight:600;letter-spacing:.01em;line-height:1.1}
+.bsub{margin-top:3px;font:500 8.5px "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.16em;color:var(--muted)}
+.nav{display:flex;align-items:center;gap:2px}
+.nav span{padding:9px 18px;border-radius:999px;font-size:13.5px;font-weight:500;color:var(--muted2);white-space:nowrap}
+.nav .on{font-weight:600;background:#ffffff;color:#1f1f1c;box-shadow:0 1px 3px rgba(60,50,30,.08),0 4px 12px rgba(60,50,30,.06);}
+.top-right{display:flex;align-items:center;gap:10px;flex:none}
+.wpill{display:flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:500;background:rgba(255,255,255,.82);border:1px solid rgba(31,31,28,.06);color:#1f1f1c;box-shadow:0 2px 8px rgba(60,50,30,.06);backdrop-filter:blur(14px);}
+.wpill svg{width:15px;height:15px;color:var(--accent)}
+.ava{width:36px;height:36px;display:grid;place-items:center;font-size:12px;font-weight:600;border-radius:50%;background:#ffffff;border:1px solid rgba(31,31,28,.07);color:#1f1f1c;box-shadow:0 2px 8px rgba(60,50,30,.07);}
+/* 主区 */
+.main{flex:1;min-height:0;padding:4px 40px 26px;display:grid;grid-template-columns:1fr 430px;gap:22px}
+.left{min-width:0;min-height:0;display:flex;flex-direction:column;gap:16px}
+.stage-card{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:30px;border:1px solid rgba(31,31,28,.06);box-shadow:0 2px 8px rgba(60,50,30,.03),0 22px 50px rgba(60,50,30,.08);background:linear-gradient(180deg,#fbf7ee,#f1efe2 58%,#e9efe4);}
+.stage-bg{position:absolute;inset:0;width:100%;height:100%}
+.stage-head{position:absolute;z-index:6;left:22px;top:20px;padding:11px 16px 12px;background:rgba(255,255,255,.74);border:1px solid rgba(31,31,28,.06);border-radius:18px;color:#1f1f1c;box-shadow:0 4px 16px rgba(60,50,30,.07);backdrop-filter:blur(18px) saturate(180%);}
+.stage-head b{display:block;font-size:15px;font-weight:600;letter-spacing:.01em}
+.stage-head span{display:block;margin-top:3px;font-size:11px;color:var(--muted2);white-space:nowrap}
+.globe{position:absolute;z-index:2;left:50%;top:50%;width:376px;height:376px;transform:translate(-50%,-52%)}
+.globe svg{width:100%;height:100%;filter:var(--globefilter)}
+.pin{position:absolute;z-index:5;display:flex;align-items:center;gap:7px;padding:7px 12px;font-size:11.5px;font-weight:600;white-space:nowrap;background:rgba(255,255,255,.86);border:1px solid rgba(31,31,28,.06);border-radius:999px;color:#1f1f1c;box-shadow:0 4px 14px rgba(60,50,30,.12);backdrop-filter:blur(14px) saturate(180%);}
+.pin i{width:7px;height:7px;display:block;flex:none;border-radius:50%;background:#5b7f5e;box-shadow:0 0 0 3px rgba(91,127,94,.18);}
+.pin.p1{left:146px;top:236px}
+.pin.p2{right:126px;top:296px}
+.pin.p3{left:198px;bottom:116px}
+.pin.sel{background:#ffffff;border-color:rgba(91,127,94,.42);box-shadow:0 4px 16px rgba(91,127,94,.22),0 0 0 3px rgba(91,127,94,.13);}
+.zoomstack{position:absolute;z-index:6;right:20px;top:96px;display:flex;flex-direction:column;gap:8px}
+.zoomstack b{width:38px;height:38px;display:grid;place-items:center;font-size:12px;font-weight:600;border-radius:50%;background:rgba(255,255,255,.84);border:1px solid rgba(31,31,28,.06);color:#1f1f1c;box-shadow:0 4px 12px rgba(60,50,30,.1);backdrop-filter:blur(14px);}
+.zoomstack b svg{width:16px;height:16px}
+.zoomstack .on{background:#1f1f1c;color:#fbfaf6;border-color:#1f1f1c;}
+.scalebar{position:absolute;z-index:6;left:24px;bottom:22px;font-size:10px;font-weight:500;color:#77776e;font-family:-apple-system,"SF Mono",monospace;}
+.scalebar i{display:block;width:64px;height:3px;margin-top:3px;border-radius:2px;background:#1f1f1c;opacity:.65;}
+.hint{position:absolute;z-index:6;left:50%;bottom:20px;transform:translateX(-50%);font-size:10.5px;font-weight:500;white-space:nowrap;color:#77776e;background:rgba(255,255,255,.64);padding:6px 12px;border-radius:999px;border:1px solid rgba(31,31,28,.05);backdrop-filter:blur(10px);}
+.mini-pill{position:absolute;z-index:6;right:20px;bottom:20px;display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:11px;font-weight:500;background:rgba(255,255,255,.74);border:1px solid rgba(31,31,28,.06);border-radius:18px;color:#1f1f1c;box-shadow:0 4px 16px rgba(60,50,30,.07);backdrop-filter:blur(18px) saturate(180%);}
+.mini-pill svg{width:14px;height:14px;color:var(--accent)}
+.mini-pill b{font-weight:600}
+/* 三方案 mini 卡 */
+.plans{height:124px;flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.plan{position:relative;padding:15px 18px 14px;display:flex;flex-direction:column;justify-content:space-between;border-radius:22px;background:#ffffff;border:1px solid rgba(31,31,28,.06);box-shadow:0 2px 6px rgba(60,50,30,.04),0 10px 26px rgba(60,50,30,.06);}
+.plan-top{display:flex;align-items:center;justify-content:space-between}
+.ptag{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}
+.ptag i{width:7px;height:7px;border-radius:50%;display:block;background:var(--accent)}
+.ptag.o i{background:var(--warn)}
+.ptag.b i{background:var(--info)}
+.pscore{font:700 30px/1 "SF Pro Display","DIN Alternate",sans-serif;letter-spacing:-.02em;color:var(--accent)}
+.plan.o .pscore{color:var(--warn)}
+.plan.b .pscore{color:var(--info)}
+.pmeta{font-size:10.5px;color:var(--muted2);font-family:-apple-system,"SF Mono",monospace;letter-spacing:.01em}
+.plan.sel{border-color:rgba(91,127,94,.38);box-shadow:0 2px 6px rgba(91,127,94,.08),0 12px 28px rgba(91,127,94,.14);}
+/* Agent 面板 */
+.agent{min-height:0;display:flex;flex-direction:column;overflow:hidden;border-radius:30px;background:rgba(255,255,255,.88);border:1px solid rgba(31,31,28,.06);box-shadow:0 2px 8px rgba(60,50,30,.03),0 22px 50px rgba(60,50,30,.09);backdrop-filter:blur(24px) saturate(180%);}
+.a-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:17px 20px 15px;border-bottom:1px solid var(--hair)}
+.atitle{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:600}
+.atitle .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accentsoft)}
+.atitle em{font-style:normal;font-weight:400;font-size:11.5px;color:var(--muted)}
+.a-right{display:flex;align-items:center;gap:9px}
+.mchip{font-size:10px;font-weight:600;padding:4px 9px;border-radius:999px;background:var(--chip);color:var(--chip-text)}
+.newchat{font-size:11.5px;font-weight:600;color:var(--accent);padding:4px 2px;white-space:nowrap}
+.msgs{flex:1;min-height:0;padding:16px 20px 8px;display:flex;flex-direction:column;gap:11px;overflow:hidden}
+.u-msg{align-self:flex-end;max-width:82%;padding:9px 14px;border-radius:18px 18px 5px 18px;font-size:12.5px;line-height:1.5;font-weight:500;background:#eef2e8;color:#1f1f1c;}
+.a-msg{align-self:flex-start;max-width:100%;font-size:12.5px;line-height:1.65;color:#1f1f1c;}
+.rcard{margin-top:9px;padding:13px 14px 12px;background:#ffffff;border:1px solid rgba(31,31,28,.07);border-radius:20px;box-shadow:0 2px 6px rgba(60,50,30,.04),0 10px 24px rgba(60,50,30,.06);}
+.rc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.rc-top b{display:block;font-size:14.5px;font-weight:600;letter-spacing:.01em}
+.rc-top span{display:block;margin-top:4px;font:500 10px "SF Mono",ui-monospace,Menlo,monospace;color:var(--muted)}
+.rscore{flex:none;font:700 32px/1 "SF Pro Display","DIN Alternate",sans-serif;letter-spacing:-.02em;color:var(--accent);padding-top:2px}
+.rc-tags{display:flex;gap:6px;margin-top:10px}
+.rc-tags i{font-style:normal;font-size:10px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--chip-text)}
+.rc-actions{display:flex;align-items:center;gap:12px;margin-top:11px}
+.rc-actions span{font-size:11px;font-weight:600;color:var(--accent);white-space:nowrap}
+.rc-actions .pri{padding:6px 13px;border-radius:999px;background:var(--pri-bg);color:var(--pri-fg)}
+.followups{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.followups span{font-size:10.5px;font-weight:500;padding:6px 11px;border-radius:999px;border:1px solid var(--hair);color:var(--muted2);background:var(--surface)}
+.gcard{margin-top:9px;padding:11px 13px;background:#ffffff;border:1px solid rgba(31,31,28,.07);border-radius:20px;box-shadow:0 2px 6px rgba(60,50,30,.04),0 10px 24px rgba(60,50,30,.06);}
+.grow{display:flex;align-items:center;gap:9px;padding:5px 0}
+.grow+.grow{border-top:1px solid var(--hair)}
+.gic{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:9px;background:var(--chip);color:var(--accent);font-size:10px;font-weight:600}
+.grow div{flex:1;min-width:0}
+.grow b{display:block;font-size:12px;font-weight:600;line-height:1.3}
+.grow span{display:block;margin-top:2px;font:500 9.5px "SF Mono",ui-monospace,Menlo,monospace;color:var(--muted)}
+.grow em{font-style:normal;font-size:10.5px;font-weight:600;color:var(--accent);white-space:nowrap}
+.gsrc{margin-top:6px;font-size:9.5px;color:var(--muted)}
+.a-input{flex:none;display:flex;align-items:center;gap:8px;padding:12px 16px 16px}
+.ibtn{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:50%;background:#f3f1ea;color:#1f1f1c;}
+.ibtn svg{width:17px;height:17px}
+.ifield{flex:1;height:44px;display:flex;align-items:center;padding:0 16px;font-size:12px;white-space:nowrap;overflow:hidden;border-radius:999px;background:#f3f1ea;color:#8a897e;}
+.sendbtn{flex:none;height:44px;padding:0 16px;display:flex;align-items:center;gap:6px;border-radius:999px;font-size:12px;font-weight:600;background:#1f1f1c;color:#fbfaf6;}
+.sendbtn svg{width:15px;height:15px}
+:root{--text:#1f1f1c;--muted:#8a897e;--muted2:#77776e;--accent:#5b7f5e;--accentsoft:rgba(91,127,94,.15);--warn:#c07a52;--info:#5b8f8a;--hair:rgba(31,31,28,.07);--chip:#f4f2ea;--chip-text:#77776e;--pri-bg:#1f1f1c;--pri-fg:#fbfaf6;--surface:#ffffff;--globefilter:drop-shadow(0 18px 30px rgba(61,90,74,.16));}
+</style></head><body>
+<div class="page">
+  <div class="topbar">
+    <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19.5 8.8 8l3.6 6 2.2-3.4 6.9 8.9H2.5Z"/><circle cx="17.2" cy="6" r="1.7"/></svg></span><div><div class="bname">山野智途</div><div class="bsub">SHANYE · AI TRAIL</div></div></div>
+    <div class="nav"><span class="on">地球</span><span>规划</span><span>路线</span><span>装备</span><span>论坛</span></div>
+    <div class="top-right"><div class="wpill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.2 5.2l1.8 1.8M17 17l1.8 1.8M5.2 18.8 7 17M17 7l1.8-1.8"/></svg>北京 · 12°C 晴</div><div class="ava">野</div></div>
+  </div>
+  <div class="main">
+    <div class="left">
+      <div class="stage-card">
+        <svg class="stage-bg" viewBox="0 0 908 648" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="m3dsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf7ee"/><stop offset=".58" stop-color="#f1efe2"/><stop offset="1" stop-color="#e9efe4"/></linearGradient>
+<radialGradient id="m3dsun" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe9c2" stop-opacity=".95"/><stop offset="1" stop-color="#ffe9c2" stop-opacity="0"/></radialGradient>
+<linearGradient id="m3dh1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfdcc9"/><stop offset="1" stop-color="#e6ecdf"/></linearGradient>
+<linearGradient id="m3dh2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9cbb4"/><stop offset="1" stop-color="#dbe4d4"/></linearGradient>
+</defs>
+<rect width="908" height="648" fill="url(#m3dsky)"/>
+<circle cx="190" cy="140" r="210" fill="url(#m3dsun)"/>
+<g fill="#fff" opacity=".7"><ellipse cx="670" cy="176" rx="62" ry="18"/><ellipse cx="712" cy="162" rx="36" ry="19"/><ellipse cx="150" cy="392" rx="46" ry="14"/></g>
+<path d="M-10 566 C150 508 300 538 470 520 C640 502 780 536 920 508 V660 H-10Z" fill="url(#m3dh1)" opacity=".9"/>
+<path d="M-10 608 C180 570 380 594 580 578 C740 566 850 584 920 572 V660 H-10Z" fill="url(#m3dh2)" opacity=".85"/>
+</svg>
+        <div class="stage-head"><b>探索地球</b><span>拖拽旋转 · 滚轮缩放 · 放大进入街道图 · 点击锚点落地</span></div>
+        <div class="globe"><svg viewBox="0 0 240 240">
+<defs>
+<radialGradient id="m3docean" cx="36%" cy="30%" r="82%"><stop offset="0" stop-color="#f2faf6"/><stop offset="45%" stop-color="#c3e0de"/><stop offset="100%" stop-color="#8dc0c4"/></radialGradient>
+<linearGradient id="m3dland" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cfe2c0"/><stop offset="55%" stop-color="#9fc09a"/><stop offset="100%" stop-color="#6f9a78"/></linearGradient>
+<radialGradient id="m3dshade" cx="72%" cy="78%" r="72%"><stop offset="0" stop-color="#3d5a4a" stop-opacity=".26"/><stop offset="55%" stop-color="#3d5a4a" stop-opacity=".08"/><stop offset="100%" stop-color="#3d5a4a" stop-opacity="0"/></radialGradient>
+<radialGradient id="m3dgloss" cx="32%" cy="24%" r="46%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<clipPath id="clipM3d"><circle cx="120" cy="120" r="96"/></clipPath>
+</defs>
+<ellipse cx="120" cy="228" rx="72" ry="8" fill="#3d5a4a" opacity=".1"/>
+<circle cx="120" cy="120" r="96" fill="url(#m3docean)"/>
+<g clip-path="url(#clipM3d)">
+<path d="M62 58c20-19 58-20 76-4 14 13 6 29 20 39 15 10 29 20 25 40-4 19-27 21-35 38-7 15-6 31-23 34-18 3-27-16-29-32-3-18-20-25-21-44-1-19-8-51-13-71Z" fill="url(#m3dland)" opacity=".95"/>
+<path d="M164 58c14-6 30 3 33 18s-4 27-16 30-24-9-25-23 0-19 8-25Z" fill="url(#m3dland)" opacity=".92"/>
+<path d="M56 164c11-4 21 5 24 16s-4 22-14 24-20-8-21-20 2-17 11-20Z" fill="url(#m3dland)" opacity=".88"/>
+<g stroke="rgba(255,255,255,.35)" stroke-width=".8" fill="none"><ellipse cx="120" cy="120" rx="96" ry="31"/><ellipse cx="120" cy="120" rx="96" ry="62"/><ellipse cx="120" cy="120" rx="32" ry="96"/><ellipse cx="120" cy="120" rx="65" ry="96"/></g>
+<circle cx="120" cy="120" r="96" fill="url(#m3dshade)"/>
+<path d="M68 148 Q116 96 172 118" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 7" opacity=".95"/>
+<circle cx="68" cy="148" r="5.5" fill="#5b7f5e" stroke="#fff" stroke-width="2"/><circle cx="172" cy="118" r="5" fill="#c07a52" stroke="#fff" stroke-width="2"/>
+</g>
+<circle cx="120" cy="120" r="96" fill="url(#m3dgloss)"/>
+<circle cx="120" cy="120" r="96" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.5"/>
+</svg></div>
+        <div class="pin p1 sel"><i></i>香山 · 92</div>
+        <div class="pin p2"><i></i>麦理浩径 · 94</div>
+        <div class="pin p3"><i></i>大环线 · 84</div>
+        <div class="zoomstack"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></b><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></b><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 4-8 4-8-4 8-4Z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></b><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></b></div>
+        <div class="scalebar">5 km<i></i></div>
+        <div class="hint">拖拽旋转 · 放大进入街道图</div>
+        <div class="mini-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19.5 8.8 8l3.6 6 2.2-3.4 6.9 8.9H2.5Z"/><circle cx="17.2" cy="6" r="1.7"/></svg><span>当前选中 · <b>香山经典环线</b> 6.8 km</span></div>
+      </div>
+      <div class="plans">
+        <div class="plan sel"><div class="plan-top"><span class="ptag"><i></i>稳妥方案</span><span class="pscore">92</span></div><div class="pmeta">6.8 km · 爬升 320 m · 2.5 h · 新手友好</div></div>
+        <div class="plan o"><div class="plan-top"><span class="ptag o"><i></i>挑战方案</span><span class="pscore">84</span></div><div class="pmeta">11.2 km · 爬升 640 m · 4.2 h · 进阶</div></div>
+        <div class="plan b"><div class="plan-top"><span class="ptag b"><i></i>保底方案</span><span class="pscore">78</span></div><div class="pmeta">4.2 km · 爬升 160 m · 1.6 h · 随时可撤</div></div>
+      </div>
+    </div>
+    <div class="agent">
+      <div class="a-head">
+        <div class="atitle"><span class="dot"></span>山野搭子 <em>· AI 路线助手</em></div>
+        <div class="a-right"><span class="mchip">规则引擎</span><span class="newchat">新对话</span></div>
+      </div>
+      <div class="msgs">
+        <div class="u-msg">周末想在北京周边徒步半天，新手，预算 500</div>
+        <div class="a-msg">
+          给你挑了条稳妥的：香山经典环线，地铁可达、补给明确，适合第一次半日徒步。
+          <div class="rcard">
+            <div class="rc-top"><div><b>香山 · 经典环线</b><span>6.8 km · 爬升 320 m · 2.5 h</span></div><div class="rscore">92</div></div>
+            <div class="rc-tags"><i>稳妥</i><i>新手友好</i><i>半日</i></div>
+            <div class="rc-actions"><span class="pri">在地球上查看</span><span>查看详情</span><span>收录</span></div>
+          </div>
+        </div>
+        <div class="a-msg">
+          顺手帮你看了装备，这两件更适合香山半日线：
+          <div class="gcard">
+            <div class="grow"><span class="gic">鞋靴</span><div><b>防滑徒步鞋</b><span>参考价 ¥399–599</span></div><em>收录</em></div>
+            <div class="grow"><span class="gic">袜</span><div><b>速干徒步袜</b><span>参考价 ¥29–49</span></div><em>收录</em></div>
+            <div class="gsrc">AI 联网检索 · 以商家页面为准</div>
+          </div>
+        </div>
+        <div class="followups"><span>看 7 天天气窗口</span><span>换成挑战方案</span></div>
+      </div>
+      <div class="a-input">
+        <div class="ibtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4V8Z"/><circle cx="12" cy="13" r="3.2"/></svg></div>
+        <div class="ifield">说点什么，或按住麦克风</div>
+        <div class="ibtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
+        <div class="sendbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-6-7-2Z"/></svg>发送</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>

@@ -92,12 +92,13 @@ class TripPatchInput(ApiModel):
 
 class InsoleSessionInput(ApiModel):
     name: str = Field(default="足垫记录", max_length=60)
-    activity: Literal["walk", "run"] = "walk"
+    # v0.8：新增滑雪 ski / 攀岩 climb / 骑行 ride（非步态或低步频场景的示意模拟）
+    activity: Literal["walk", "run", "ski", "climb", "ride"] = "walk"
     frames: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class InsoleSimulateInput(ApiModel):
-    activity: Literal["walk", "run"] = "walk"
+    activity: Literal["walk", "run", "ski", "climb", "ride"] = "walk"
     duration_sec: int = 600
     seed: int = 20261220
 
@@ -150,7 +151,8 @@ class LLMConfigInput(ApiModel):
 class UserRouteInput(ApiModel):
     source: Literal["ai", "manual", "favorite"] = "manual"
     library_route_id: str = Field(default="", max_length=80)
-    title: str = Field(min_length=1, max_length=100)
+    # 非空校验由 ledger.validate_user_route_fields 统一处理（返回 400 INVALID_ROUTE 中文消息）
+    title: str = Field(default="", max_length=100)
     activity: str = Field(default="", max_length=30)
     summary: str = Field(default="", max_length=400)
     distance_km: float = 0
@@ -167,6 +169,16 @@ class UserRoutePatchInput(ApiModel):
     title: str | None = Field(default=None, max_length=100)
     summary: str | None = Field(default=None, max_length=400)
     source: Literal["ai", "manual", "favorite"] | None = None
+    # v0.8：已登记字段可部分更新（边界由 ledger.validate_user_route_fields 统一校验）
+    activity: str | None = Field(default=None, max_length=30)
+    difficulty: str | None = Field(default=None, max_length=20)
+    distance_km: float | None = None
+    ascent_m: float | None = None
+    duration_hours: float | None = None
+    score: float | None = None
+    lat: float | None = None
+    lon: float | None = None
+    plan: dict[str, Any] | None = None
 
 
 class GearRecommendationInput(ApiModel):

@@ -6,8 +6,8 @@
 import { del, get, post, put, upload } from './http';
 import type {
   AgentMessageRecord, AgentResponse, AuthResponse, ForumComment, ForumPost, GearRecord, GearRecommendation,
-  GearScanResult, InsoleSession, Meta, PlatformInfo, LLMConfigResponse, LLMTestResponse, PlanBrief, PlanResponse,
-  Route, TranscribeResult, Trip, User, UserRoute, VerificationCodeResponse, WeatherWindow,
+  GearLibraryResponse, GearScanResult, InsoleActivity, InsoleSession, Meta, PlatformInfo, LLMConfigResponse, LLMTestResponse, PlanBrief, PlanResponse,
+  RecommendedRoutesResponse, Route, TranscribeResult, Trip, User, UserRoute, VerificationCodeResponse, WeatherWindow,
 } from '@/types';
 
 // —— 系统与多端 ——
@@ -24,6 +24,11 @@ export const listRoutes = (params: { q?: string; activity?: string; difficulty?:
   return get<{ version: string; routes: Route[] }>(query ? `/api/routes?${query}` : '/api/routes');
 };
 export const getRoute = (id: string) => get<{ route: Route }>(`/api/routes/${id}`);
+/** v0.8：按季节的路线推荐榜单（公共路线库，规则确定性排序；季节缺省按服务器当前月份） */
+export const getRecommendedRoutes = (season = '', limit = 6) => {
+  const query = [season ? `season=${encodeURIComponent(season)}` : '', limit ? `limit=${limit}` : ''].filter(Boolean).join('&');
+  return get<RecommendedRoutesResponse>(query ? `/api/routes/recommended?${query}` : '/api/routes/recommended');
+};
 export const parseBrief = (text: string) => post<{ brief: PlanBrief; hints: string[]; followUps: PlanResponse['followUps'] }>('/api/brief/parse', { text });
 export const createPlan = (brief: Partial<PlanBrief> & Record<string, unknown>) => post<PlanResponse>('/api/plan', brief);
 export const getWeather = (lat: number, lon: number, date = '') => get<WeatherWindow>(`/api/weather?lat=${lat}&lon=${lon}&date=${date}`);
@@ -49,6 +54,15 @@ export const deleteGear = (id: string) => del<{ ok: boolean }>(`/api/gear/${id}`
 /** v0.5：拍照识别确认后批量入库（1–10 件，服务端整体校验原子写入） */
 export const bulkCreateGear = (items: Record<string, unknown>[]) => post<{ items: GearRecord[]; count: number }>('/api/gear/bulk', { items });
 
+/** v0.8：公共装备库（内置装备库，公开只读；品类级参考价，非实时价格） */
+export const listGearLibrary = (params: { q?: string; category?: string; activity?: string } = {}) => {
+  const query = Object.entries(params)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+    .join('&');
+  return get<GearLibraryResponse>(query ? `/api/gear/library?${query}` : '/api/gear/library');
+};
+
 // —— 推荐装备库（v0.4） ——
 export const listGearRecommendations = (params: { source?: string; category?: string; q?: string } = {}) => {
   const query = Object.entries(params)
@@ -72,7 +86,7 @@ export const deleteTrip = (id: string) => del<{ ok: boolean }>(`/api/trips/${id}
 // —— 足垫数据 ——
 export const listInsole = () => get<{ items: InsoleSession[] }>('/api/insole/sessions');
 /** R5 扩展：可选 seed（同 seed 结果可复现；不传时后端用默认种子） */
-export const simulateInsole = (activity: 'walk' | 'run', durationSec: number, seed?: number) =>
+export const simulateInsole = (activity: InsoleActivity, durationSec: number, seed?: number) =>
   post<{ session: InsoleSession }>('/api/insole/simulate', seed === undefined ? { activity, durationSec } : { activity, durationSec, seed });
 /** R5 新增：会话详情兜底（列表已含 metrics 时优先用列表，缺字段才调用） */
 export const getInsoleSession = (id: string) => get<{ session: InsoleSession }>(`/api/insole/sessions/${id}`);

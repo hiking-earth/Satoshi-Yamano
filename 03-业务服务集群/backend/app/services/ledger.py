@@ -19,6 +19,24 @@ def _non_negative(value: Any) -> float:
     return number if number >= 0 and number == number and number not in (float("inf"),) else 0.0
 
 
+# 装备推荐/公共装备库品类 → 装备账本 10 类（GEAR_CATEGORIES）的统一映射。
+# 账本健康阈值仅对 鞋靴/鞋垫/匹配袜/其他 定义，公共库的细分类（护具/配件/饮水等）写入账本时统一归入「其他」，
+# 避免非法类别写入 gear 表；未知类别（不在任何已知集合）仍由 sanitize_gear_input 拒绝。
+LIBRARY_CATEGORY_MAP = {
+    "鞋靴": "鞋靴", "鞋垫": "鞋垫", "匹配袜": "匹配袜", "背包": "背负", "服装": "服装",
+    "照明": "照明", "导航": "导航", "急救": "急救", "安全": "急救", "露营": "露营",
+    "护具": "其他", "配件": "其他", "饮水": "其他", "消耗品": "其他", "推荐": "其他", "其他": "其他",
+}
+
+
+def map_to_ledger_category(category: Any) -> str:
+    """把推荐装备/公共库品类映射为合法账本类别；未知值原样返回（由调用方决定拒绝）。"""
+    text = str(category or "").strip()
+    if text in GEAR_CATEGORIES:
+        return text
+    return LIBRARY_CATEGORY_MAP.get(text, text)
+
+
 def sanitize_gear_input(body: dict[str, Any], partial: bool = False) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if not partial or "name" in body:
@@ -27,7 +45,8 @@ def sanitize_gear_input(body: dict[str, Any], partial: bool = False) -> dict[str
             raise ValueError("装备名称不能为空")
         out["name"] = name
     if "category" in body and body.get("category") is not None:
-        category = str(body.get("category") or "").strip()
+        raw_category = str(body.get("category") or "").strip()
+        category = map_to_ledger_category(raw_category)
         if category not in GEAR_CATEGORIES:
             raise ValueError("装备类别无效")
         out["category"] = category
@@ -117,3 +136,69 @@ def build_trip_report(trip: dict[str, Any]) -> dict[str, Any]:
         "suggestions": suggestions,
         "boundary": "报告为个人复盘参考，不构成安全承诺或医疗建议。",
     }
+
+
+def validate_user_route_fields(data: dict[str, Any], *, partial: bool = False) -> dict[str, Any]:
+    """我的路线字段边界校验（v0.8）：数值范围与枚举非法时抛 ValueError（由路由转 400 INVALID_ROUTE）。
+
+    - title 1–100（非空）；activity 可选但非空时必须属于活动列表；difficulty 非空时必须为 新手/进阶/挑战；
+    - distanceKm 0–500（manual 来源必须 >0）、ascentM 0–10000、durationHours 0–240、score 0–100；
+    - lat ∈ [-90, 90]、lon ∈ [-180, 180]（成对或空）；plan 必须为对象（上层由 schema 保证）。
+    说明：旧调用（source=ai/favorite）可能只带标题或 0 距离，故仅 manual 强制里程 >0，避免破坏既有接口语义。
+    """
+    activities = {"徒步登山", "越野跑", "骑行", "滑雪", "自驾", "攀岩", "水上"}
+    out: dict[str, Any] = {}
+    source = str(data.get("source") or ("manual" if not partial else ""))
+    if not partial or "title" in data:
+        title = str(data.get("title") or "").strip()
+        if not title or len(title) > 100:
+            raise ValueError("路线标题需为 1–100 个字符")
+        out["title"] = title
+    if "activity" in data and data.get("activity") is not None:
+        activity = str(data.get("activity") or "").strip()
+        if activity and activity not in activities:
+            raise ValueError("运动类型无效")
+        out["activity"] = activity
+    if "difficulty" in data and data.get("difficulty") is not None:
+        difficulty = str(data.get("difficulty") or "").strip()
+        if difficulty and difficulty not in ("新手", "进阶", "挑战"):
+            raise ValueError("难度只能是 新手 / 进阶 / 挑战")
+        out["difficulty"] = difficulty
+    ranges = {"distanceKm": (0.0, 500.0, "里程需在 0–500 km"), "ascentM": (0.0, 10000.0, "爬升需在 0–10000 m"),
+              "durationHours": (0.0, 240.0, "耗时需在 0–240 h"), "score": (0.0, 100.0, "评分需在 0–100")}
+    for key, (low, high, message) in ranges.items():
+        if key in data and data.get(key) is not None:
+            try:
+                number = float(data[key])
+            except (TypeError, ValueError):
+                raise ValueError(message) from None
+            if number != number or number < low or number > high:
+                raise ValueError(message)
+            out[key] = number
+    if source == "manual" and (not partial or "distanceKm" in data):
+        distance = float(out.get("distanceKm", data.get("distanceKm") or 0) or 0)
+        if distance <= 0 and data.get("distanceKm") is not None:
+            raise ValueError("手动登记路线里程需大于 0")
+    lat, lon = data.get("lat"), data.get("lon")
+    if lat is not None:
+        try:
+            lat_f = float(lat)
+        except (TypeError, ValueError):
+            raise ValueError("纬度需在 -90–90") from None
+        if lat_f != lat_f or lat_f < -90 or lat_f > 90:
+            raise ValueError("纬度需在 -90–90")
+        out["lat"] = lat_f
+    if lon is not None:
+        try:
+            lon_f = float(lon)
+        except (TypeError, ValueError):
+            raise ValueError("经度需在 -180–180") from None
+        if lon_f != lon_f or lon_f < -180 or lon_f > 180:
+            raise ValueError("经度需在 -180–180")
+        out["lon"] = lon_f
+    if "summary" in data and data.get("summary") is not None:
+        summary = str(data.get("summary") or "")
+        if len(summary) > 400:
+            raise ValueError("简介不能超过 400 字")
+        out["summary"] = summary
+    return out

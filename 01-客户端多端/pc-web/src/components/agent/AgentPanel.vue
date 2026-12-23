@@ -9,7 +9,7 @@
   <view class="agent-panel">
     <view class="agent-head">
       <view class="agent-head-main">
-        <text class="agent-brand">山野搭子 · AI 路线助手</text>
+        <text class="agent-brand">山野搭子 · AI 规划助手</text>
         <text class="agent-mode" :title="modeTitle">{{ modeLabel }}</text>
       </view>
       <view class="agent-head-actions">
@@ -54,10 +54,12 @@
             <text class="rec-reason">{{ item.reason }}</text>
             <text class="rec-source">{{ item.sourceLabel ? '来源：' + item.sourceLabel + ' · ' : '' }}{{ item.updatedAt ? '更新 ' + item.updatedAt : '示例路线' }} · 开放/天气请向官方复核</text>
             <text v-if="!item.inLibrary" class="rec-warn">示例库暂无此路线，无法在地球上打点</text>
+            <text v-if="item.saved" class="rec-saved">已收录到我的路线 · 可在路线页「我的路线」查看</text>
             <view class="rec-actions">
               <AppButton variant="ghost" size="sm" icon="map-pin" @click="openRoute(item.routeId)">查看详情</AppButton>
               <AppButton v-if="item.inLibrary && item.lat !== null && item.lon !== null" variant="ghost" size="sm" icon="location" @click="emit('locate', item)">在地球上查看</AppButton>
-              <AppButton v-if="item.inLibrary" variant="primary" size="sm" icon="star" :loading="savingId === 'route:' + item.routeId" @click="saveRoute(item)">收录到我的路线</AppButton>
+              <AppButton v-if="item.saved" variant="ghost" size="sm" icon="list" @click="goMyRoutes">去我的路线</AppButton>
+              <AppButton v-else-if="item.inLibrary" variant="primary" size="sm" icon="star" :loading="savingId === 'route:' + item.routeId" @click="saveRoute(item)">收录到我的路线</AppButton>
             </view>
           </view>
 
@@ -72,7 +74,9 @@
             <text v-if="item.retrievedAt" class="rec-source">抓取/收录：{{ item.retrievedAt }}{{ item.sourceTitle ? ' · ' + item.sourceTitle : '' }}</text>
             <text class="rec-warn">{{ item.uncertainty || '信息来自推荐来源，价格与库存请以商家页面为准。' }}</text>
             <text v-if="item.sourceUrl" class="rec-link" role="link" tabindex="0" @click="openExternal(item.sourceUrl)" @keydown.enter.prevent="openExternal(item.sourceUrl)">来源链接（外部页面，注意离开本站）</text>
+            <text v-if="item.saved" class="rec-saved">已收录到推荐装备 · 可在装备页「推荐装备」查看</text>
             <view class="rec-actions">
+              <AppButton variant="primary" size="sm" icon="plus" :loading="savingId === 'join:' + (item.id || item.name)" :disabled="gearJoined[gearKey(item)]" @click="joinGear(item)">{{ gearJoined[gearKey(item)] ? '已加入我的装备' : '加入我的装备' }}</AppButton>
               <AppButton variant="ghost" size="sm" icon="star" :loading="savingId === 'gear:' + (item.id || item.name)" @click="wantGear(item, msg)">{{ gearStatus(item.id) === 'wishlist' ? '已想买' : '想买' }}</AppButton>
               <AppButton variant="ghost" size="sm" icon="close" :loading="savingId === 'ignore:' + (item.id || item.name)" @click="ignoreGear(item, msg)">忽略</AppButton>
             </view>
@@ -137,7 +141,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 // @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
 import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import AppButton from '@/components/ui/AppButton.vue';
@@ -146,7 +150,7 @@ import VoiceInput from './VoiceInput.vue';
 import GearScanCard from './GearScanCard.vue';
 import { showToast } from '@/components/ui/feedback';
 import {
-  agentChat, clearAgentMessages, createGearRecommendation, createMyRoute, listAgentMessages, updateGearRecommendationStatus,
+  agentChat, clearAgentMessages, createGear, createGearRecommendation, createMyRoute, listAgentMessages, updateGearRecommendationStatus,
 } from '@/api';
 import { navigateSafe, withQuery } from '@/services/nav';
 import type {
@@ -154,7 +158,7 @@ import type {
   GearScanResult, PlanResponse,
 } from '@/types';
 
-const props = withDefaults(defineProps<{ agentInfo?: Record<string, unknown> }>(), { agentInfo: () => ({}) });
+const props = withDefaults(defineProps<{ agentInfo?: Record<string, unknown>; initialDraft?: string }>(), { agentInfo: () => ({}), initialDraft: '' });
 const emit = defineEmits<{
   (e: 'locate', route: AgentRecommendationRoute): void;
   (e: 'results', payload: { routes: AgentRecommendationRoute[]; mapFocus?: AgentMapFocus | null }): void;
@@ -185,13 +189,23 @@ const CACHE_KEY = 'syzt_agent_chat_v04';
 const draft = ref('');
 const messages = ref<ChatMessage[]>([]);
 const savingId = ref('');
+const gearJoined = ref<Record<string, boolean>>({});
+const LEDGER_MAP: Record<string, string> = { 背包: '背负', 安全: '急救', 护具: '其他', 配件: '其他', 饮水: '其他', 消耗品: '其他', 推荐: '其他' };
+const LEDGER_CATS = ['鞋靴', '鞋垫', '匹配袜', '背负', '服装', '照明', '导航', '急救', '露营', '其他'];
+function gearKey(item: { id?: string; name: string }): string { return item.id || item.name; }
+function ledgerCategoryOf(item: { category?: string; ledgerCategory?: string }): string {
+  if (item.ledgerCategory && LEDGER_CATS.includes(item.ledgerCategory)) return item.ledgerCategory;
+  const cat = item.category || '';
+  if (LEDGER_CATS.includes(cat)) return cat;
+  return LEDGER_MAP[cat] || '其他';
+}
 const loadingHistory = ref(false);
 const scrollTarget = ref('');
 const voicePlaceholder = '说点什么，或按住麦克风';
 const quickPrompts = [
-  '周末半天新手徒步，帮我挑条线',
-  '去山里两天要带什么装备',
-  '查一下这周末天气窗口',
+  '推荐一条周末半日路线',
+  '帮我列一份徒步装备清单',
+  '路线和装备一起规划',
 ];
 const busy = computed(() => messages.value.some((m) => m.pending));
 const pending = computed(() => busy.value);
@@ -387,12 +401,14 @@ async function saveRoute(item: AgentRecommendationRoute): Promise<void> {
   if (savingId.value) return;
   savingId.value = 'route:' + item.routeId;
   try {
-    await createMyRoute({
-      source: 'ai', libraryRouteId: item.routeId, title: item.name, activity: '',
+    const created = await createMyRoute({
+      source: 'ai', libraryRouteId: item.routeId, title: item.name, activity: item.activity || '',
       summary: item.reason, distanceKm: item.distanceKm || 0, ascentM: item.ascentM || 0,
-      durationHours: item.durationHours || 0, score: item.score || 0,
+      durationHours: item.durationHours || 0, difficulty: item.difficulty || '', score: item.score || 0,
       lat: item.lat, lon: item.lon, plan: {},
     });
+    item.saved = true;
+    item.savedRouteId = created.item.id;
     showToast('已收录到「我的路线」', 'success');
   } catch (error) {
     showToast(error instanceof Error ? error.message : '收录失败，请稍后重试', 'error');
@@ -400,6 +416,27 @@ async function saveRoute(item: AgentRecommendationRoute): Promise<void> {
     savingId.value = '';
   }
 }
+async function joinGear(item: AgentRecommendationGear): Promise<void> {
+  if (savingId.value || gearJoined.value[gearKey(item)]) return;
+  savingId.value = 'join:' + gearKey(item);
+  try {
+    const mid = item.priceRange && item.priceRange.length >= 2 ? Math.round((item.priceRange[0] + item.priceRange[1]) / 2) : 0;
+    await createGear({
+      name: item.name, category: ledgerCategoryOf(item), purchasePrice: mid,
+      notes: `来自${gearSourceLabel(item.sourceType)}；${item.uncertainty || '参考价以商家页面为准'}`.slice(0, 300),
+    });
+    gearJoined.value[gearKey(item)] = true;
+    showToast('已加入「我的装备」，可在装备页查看与编辑', 'success');
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : '加入失败，请稍后重试', 'error');
+  } finally {
+    savingId.value = '';
+  }
+}
+function goMyRoutes(): void {
+  navigateSafe('/pages/routes/routes?tab=mine');
+}
+
 async function wantGear(item: AgentRecommendationGear, msg: ChatMessage): Promise<void> {
   if (savingId.value) return;
   savingId.value = 'gear:' + (item.id || item.name);
@@ -470,6 +507,11 @@ function openExternal(url: string): void {
   // #endif
 }
 
+watch(() => props.initialDraft, (value) => {
+  // v0.8：从首页/路线卡带入的提示只预填输入框，不自动发送，用户可编辑后再发
+  if (value) draft.value = String(value).slice(0, 500);
+}, { immediate: true });
+
 onMounted(() => {
   loadLocalCache();
   void loadHistory();
@@ -529,6 +571,7 @@ onMounted(() => {
 .rec-reason { font-size: 12px; color: var(--he-color-muted); line-height: 1.6; }
 .rec-source { font-size: 11px; color: var(--he-color-muted); line-height: 1.5; }
 .rec-warn { font-size: 11px; color: var(--he-color-caution); line-height: 1.5; }
+.rec-saved { font-size: 11px; color: var(--he-color-success, var(--he-color-info)); font-weight: 700; line-height: 1.5; }
 .rec-link { font-size: 12px; color: var(--he-color-info); text-decoration: underline; cursor: pointer; min-height: 28px; display: inline-flex; align-items: center; }
 .rec-badge { font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); white-space: nowrap; max-width: 62%; text-align: right; }
 .rec-badge.ai { background: var(--he-color-warning, #FFD43B); color: #14261C; }

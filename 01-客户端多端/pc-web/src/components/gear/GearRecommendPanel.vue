@@ -7,7 +7,7 @@
 <template>
   <view class="rec-panel">
     <view class="rec-toolbar">
-      <view class="rec-search">
+      <view v-if="!hideSearch" class="rec-search">
         <input v-model="keyword" class="rec-input" maxlength="60" placeholder="搜索推荐装备 / 理由" aria-label="搜索推荐装备" confirm-type="search" @input="onSearchInput" @confirm="applySearch" />
         <view v-if="keyword" class="rec-clear" role="button" tabindex="0" aria-label="清空搜索" @click="clearSearch" @keydown.enter.prevent="clearSearch">清空</view>
       </view>
@@ -53,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import AppCard from '@/components/ui/AppCard.vue';
 import AppTag from '@/components/ui/AppTag.vue';
 import AppChip from '@/components/ui/AppChip.vue';
@@ -66,6 +66,7 @@ import { createGear, listGearRecommendations, updateGearRecommendationStatus } f
 import { navigateSafe, withQuery } from '@/services/nav';
 import type { GearRecommendation } from '@/types';
 
+const props = withDefaults(defineProps<{ query?: string; hideSearch?: boolean }>(), { query: '', hideSearch: false });
 const emit = defineEmits<{ (e: 'saved'): void }>();
 const LEDGER_CATEGORIES = ['鞋靴', '鞋垫', '匹配袜', '背负', '服装', '照明', '导航', '急救', '露营', '其他'];
 
@@ -148,7 +149,10 @@ async function addToLedger(item: GearRecommendation): Promise<void> {
   if (busyId.value) return;
   busyId.value = item.id + ':ledger';
   try {
-    const category = LEDGER_CATEGORIES.includes(item.category) ? item.category : '其他';
+    const ledgerMap: Record<string, string> = { 背包: '背负', 安全: '急救', 护具: '其他', 配件: '其他', 饮水: '其他', 消耗品: '其他', 推荐: '其他' };
+    const mapped = item.ledgerCategory && LEDGER_CATEGORIES.includes(item.ledgerCategory) ? item.ledgerCategory
+      : (LEDGER_CATEGORIES.includes(item.category) ? item.category : (ledgerMap[item.category] || '其他'));
+    const category = mapped;
     const price = item.priceRange && item.priceRange.length >= 2 ? Math.round((item.priceRange[0] + item.priceRange[1]) / 2) : 0;
     await createGear({
       name: item.name, category, brand: '', size: '', purchaseDate: '', notes: `来自推荐装备库：${item.reason}`.slice(0, 300),
@@ -178,7 +182,19 @@ async function setStatus(item: GearRecommendation, status: 'wishlist' | 'ignored
   }
 }
 
-onMounted(() => { void load(); });
+watch(() => props.query, (value) => {
+  // v0.8：父页统一搜索框（装备页顶部）传入关键词；400ms 防抖已在父页完成
+  const next = String(value || '').trim();
+  keyword.value = next;
+  if (appliedKeyword.value === next) return;
+  appliedKeyword.value = next;
+  void load();
+});
+
+onMounted(() => {
+  if (props.query) { keyword.value = props.query; appliedKeyword.value = props.query; }
+  void load();
+});
 defineExpose({ reload: load });
 </script>
 

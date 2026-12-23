@@ -14,7 +14,7 @@
       icon="person"
       eyebrow="MY · SETTINGS"
       title="我的"
-      desc="账号、外观主题、AI 模型与多端设备都在这里管理。"
+      desc="外观主题、行程复盘、足垫数据、AI 模型与账号安全都在这里管理；登录后跨设备同步装备、路线与足垫记录。"
     >
       <template #actions>
         <template v-if="loggedIn">
@@ -42,6 +42,13 @@
         <view class="mine-row-main">
           <text class="mine-row-title">足垫数据</text>
           <text class="mine-row-desc">模拟步态、左右平衡与足底压力分区（非医疗器械）</text>
+        </view>
+        <text class="mine-row-go">进入 ›</text>
+      </view>
+      <view class="mine-row" role="button" tabindex="0" aria-label="进入行程与复盘" @click="goTrips" @keydown.enter.prevent="goTrips">
+        <view class="mine-row-main">
+          <text class="mine-row-title">行程与复盘</text>
+          <text class="mine-row-desc">新建行程、记录实际数据并查看计划 vs 实际复盘建议</text>
         </view>
         <text class="mine-row-go">进入 ›</text>
       </view>
@@ -503,6 +510,10 @@ function pickTheme(item: ThemeDefinition): void {
   const changed = setTheme(item.id);
   if (changed) showToast(`已切换主题：${item.name}`, 'success');
 }
+function goTrips(): void {
+  navigateSafe('/pages/trips/trips');
+}
+
 function goInsole(): void {
   navigateSafe('/pages/insole/insole');
 }

@@ -2,6 +2,7 @@
  * 职责：程序化生成 1024×512（移动降采样 768×384）等距圆柱贴图：海洋纵向渐变 + 简化大陆色块（粗墨绿外缘）
  * + 极淡经纬网；纯 Uint8ClampedArray 计算（不依赖 DOM/Canvas API），H5 / 小程序 / App 通用且离屏缓存。
  * 边界：大陆为示意轮廓（非精确地理数据），仅用于首页可旋转地球视觉，不作为导航或地图依据。 */
+import type { GlobeThemePalette } from '@/types';
 export interface AlpineTexture { width: number; height: number; data: Uint8ClampedArray }
 
 // [中心经度, 中心纬度, 经度半径, 纬度半径, 旋转角度] —— 概括各大洲轮廓的椭圆色块（视觉示意）
@@ -41,17 +42,31 @@ function isLand(lon: number, lat: number): boolean {
   return false;
 }
 
-/** 生成并缓存扁平地球贴图（同一尺寸只算一次，纯函数结果可跨端复用） */
-export function getAlpineTexture(width = 1024, height = 512): AlpineTexture {
-  const key = `${width}x${height}`;
+function hexToRgb(hex: string | undefined, fallback: number[]): number[] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return fallback;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/**
+ * 生成并缓存扁平地球贴图（纯函数结果可跨端复用）。
+ * v0.7：可选传入主题 globe 调色板（缓存键带 themeId），air-white 下用柔和海陆渐变 + 发丝级浅色陆缘由 + 白色细经纬网；
+ * 不传调色板时保持原山野汽水「粗墨绿描边」贴图逐像素不变（alpine-pop 默认视觉不回归）。
+ */
+export function getAlpineTexture(width = 1024, height = 512, palette?: GlobeThemePalette, themeId = 'alpine-pop'): AlpineTexture {
+  const key = `${themeId}:${width}x${height}`;
   if (cache[key]) return cache[key];
   const data = new Uint8ClampedArray(width * height * 4);
   const mask = new Uint8Array(width * height);
-  const landLight = [216, 251, 134]; // #D8FB86
-  const landDark = [111, 208, 106]; // #6FD06A
-  const landEdge = [47, 158, 87]; // #2F9E57 粗描边
-  const oceanLight = [143, 224, 255]; // #8FE0FF
-  const oceanDeep = [77, 183, 230]; // #4DB7E6
+  const themed = !!palette;
+  const landLight = palette ? hexToRgb(palette.landLight, [201, 239, 201]) : [216, 251, 134]; // 默认 #D8FB86 / 留白 #C9EFC9
+  const landDark = palette ? hexToRgb(palette.landDark, [95, 185, 135]) : [111, 208, 106]; // 默认 #6FD06A / 留白 #5FB987
+  const landEdge = palette ? hexToRgb(palette.landEdge, [168, 223, 180]) : [47, 158, 87]; // 默认 #2F9E57 粗描边 / 留白 #A8DFB4 柔和过渡
+  const oceanLight = palette ? hexToRgb(palette.oceanLight, [223, 242, 255]) : [143, 224, 255]; // 默认 #8FE0FF / 留白 #DFF2FF
+  const oceanDeep = palette ? hexToRgb(palette.oceanDeep, [107, 169, 221]) : [77, 183, 230]; // 默认 #4DB7E6 / 留白 #6BA9DD
+  const gratColor = palette ? hexToRgb(palette.graticule, [255, 255, 255]) : [255, 253, 247];
+  const gratMix = themed ? 0.3 : 0.14;
   // 第一遍：大陆遮罩
   for (let y = 0; y < height; y++) {
     const lat = 90 - ((y + 0.5) / height) * 180;
@@ -70,7 +85,7 @@ export function getAlpineTexture(width = 1024, height = 512): AlpineTexture {
     const latStep = height / 6;
     return Math.abs((x % lonStep)) < 0.9 || Math.abs((y % latStep)) < 0.9;
   };
-  const edge = Math.max(2, Math.round(width / 340));
+  const edge = themed ? Math.max(1, Math.round(width / 680)) : Math.max(2, Math.round(width / 340));
   for (let y = 0; y < height; y++) {
     const lat = 90 - ((y + 0.5) / height) * 180;
     const oceanT = Math.max(0, Math.min(1, (lat + 70) / 140));
@@ -89,11 +104,11 @@ export function getAlpineTexture(width = 1024, height = 512): AlpineTexture {
         const lon = ((x + 0.5) / width) * 360 - 180;
         const t = 0.5 + 0.28 * Math.sin(lon * 0.035) + 0.22 * (0.5 - lat / 180);
         col = mix(landLight, landDark, t);
-        if (boundary) col = mix(col, landEdge, 0.92);
+        if (boundary) col = mix(col, landEdge, themed ? 0.6 : 0.92);
       } else {
         col = ocean;
       }
-      if (graticule(x, y)) col = mix(col, [255, 253, 247], 0.14);
+      if (graticule(x, y)) col = mix(col, gratColor, gratMix);
       data[o] = Math.round(col[0]);
       data[o + 1] = Math.round(col[1]);
       data[o + 2] = Math.round(col[2]);
