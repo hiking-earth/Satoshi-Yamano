@@ -1,0 +1,86 @@
+/* 山野图志 · 路线、装备、论坛、个人中心 */
+.atlas-section.atlas {
+  --he-line:#ded1bb;
+  --pop-ink:#213e2a;
+  --pop-action:none;
+  --pop-hero:none;
+  --he-color-on-accent:#fffaf0;
+  --he-color-panel:#fffaf1;
+  --he-color-surface:#fffaf3;
+  --he-color-subtle:#f2e9da;
+  --he-color-border:#d6cab7;
+  --he-color-accent-soft:#e2ead9;
+  --he-color-text:#19351f;
+  --he-color-muted:#625c4e;
+}
+.atlas-section.atlas .page-body { max-width:1512px!important; margin:auto }
+.atlas-section .page-body .page-header {
+  position:relative; isolation:isolate; display:flex!important; align-items:center;
+  flex-wrap:wrap; justify-content:space-between; margin:0 0 24px;
+  min-height:200px; padding:32px 4%!important;
+  background:linear-gradient(105deg,#faf3e6,#e9e5d6);
+  border:0!important; border-bottom:1px solid #d5c6ac!important;
+  border-radius:0!important; box-shadow:none!important;box-sizing:border-box
+}
+.atlas-section .page-header:before,.atlas-section .page-header:after {
+  content:'';position:absolute;inset:0 0 0 auto;z-index:-1;pointer-events:none
+}
+.atlas-section .page-header:before {
+  width:min(52%,560px);
+  background:url('/static/atlas/1.png') 99% 13.85% / 427% 372% no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 76%)
+}
+.atlas-section .page-header:after {
+  width:40%;right:27%;opacity:.16;
+  background:repeating-radial-gradient(ellipse at 30% 145%,transparent 0 12px,#947739 13px,transparent 14px);
+  mask-image:linear-gradient(90deg,transparent,black,transparent)
+}
+.atlas-section .page-header .page-header-main {display:block!important;max-width:62%;min-width:0}
+.atlas-section .page-header .page-header-eyebrow-row {display:none!important}
+.atlas-section .page-header .page-header-title {
+  color:var(--ink)!important;font:900 clamp(36px,3.8vw,60px)/1.2 'Noto Serif SC','Songti SC',SimSun,serif!important;
+  letter-spacing:.06em;overflow-wrap:anywhere
+}
+.atlas-section .page-header-title:after {content:'';display:block;width:52px;height:3px;margin:12px 0;background:linear-gradient(90deg,var(--gold),#c29145)}
+.atlas-section .page-header .page-header-desc {color:#454538!important;font-size:16px!important;line-height:1.75;max-width:40em}
+.atlas-section .page-header .page-header-actions {align-self:center;flex-wrap:wrap!important;gap:10px!important}
+.atlas-section .page-header-actions:empty {display:none}
+.atlas-section .page-body :is(.rt-tabs,.gear-tabs,.fm-sorts,.filter-bar,.rt-search,.gear-search,.fm-search,.he-input,.he-textarea,.theme-sheet,.fm-ref,.cost-cell,.auth-tabs) {
+  background:#fffaf1!important;border:1px solid #d9cbb4!important;border-radius:12px!important;box-shadow:none!important;color:var(--ink)!important
+}
+.atlas-section .page-body :is(.rt-tab,.gear-tab,.fm-sort,.app-chip,.auth-tab,.fm-like,.fav-btn,.rt-filter-toggle,.rt-active-chip,.rm-item,.mine-trip-entry) {
+  box-shadow:none!important;color:#374a37!important;background:#f8f2e7!important;border:1px solid #e1d6c3!important;border-radius:9px!important;min-height:44px;box-sizing:border-box
+}
+.atlas-section .page-body :is(.rt-tab,.gear-tab,.fm-sort,.app-chip,.auth-tab,.fm-like,.fav-btn,.rm-item).on,
+.atlas-section .page-body .app-btn-wrap.vb-primary .wd-button,.atlas-section .page-body .fm-fab {
+  background:#305332!important;border-color:#305332!important;color:#fffaf0!important;box-shadow:none!important
+}
+.atlas-section .page-body .app-btn-wrap.vb-ghost .wd-button,.atlas-section .page-body .app-btn-wrap.vb-secondary .wd-button {
+  background:#fffbf2!important;color:#26472d!important;border:1px solid #aeb39b!important;box-shadow:none!important
+}
+.atlas-section .page-body .app-card {background:#fffaf1cc!important;border-radius:14px!important;border-color:#ddcfb8!important;box-shadow:0 4px 14px #48381907!important}
+.atlas-section .page-body .app-card:before,.atlas-section .page-body .app-card:after {display:none!important}
+.atlas-section .page-body .app-card.hoverable:hover {border-color:#9c854c!important;transform:none!important}
+.atlas-section .page-body :is(.gear-icon,.fm-avatar,.user-monogram,.rec-rank-badge,.app-tag-accent,.app-tag-info,.mine-score,.metric-tile) {
+  background:#e9ecdc!important;color:#294a2c!important;border:1px solid #d3dac3!important;box-shadow:none!important
+}
+.atlas-section .page-body :is(.route-name,.fm-title,.gear-name,.mine-row-title,.card-title,.section-title) {
+  color:#183822!important;font-family:'Noto Serif SC','Songti SC',SimSun,serif!important;font-weight:800;letter-spacing:.025em
+}
+.atlas-section .mine-section-label {padding-left:12px;border-left:4px solid var(--gold);font-size:20px!important;color:var(--ink)!important}
+.atlas-section .page-body :is(.rt-search,.gear-search,.fm-search,.he-input):focus-within {outline:2px solid #8e6d30;outline-offset:2px}
+.atlas-section .page-body :is(.rt-input,.gear-search-input,.fm-input) {background:transparent!important;color:var(--ink)!important}
+@media(max-width:900px){
+  .atlas-section .page-body .page-header {min-height:158px;flex-direction:column;align-items:flex-start;justify-content:center;margin-bottom:16px;padding:22px 14px!important;gap:10px}
+  .atlas-section .page-header .page-header-main {max-width:100%;flex:0 0 auto!important}
+  .atlas-section .page-header .page-header-actions {align-self:flex-start;justify-content:flex-start}
+  .atlas-section .page-header .page-header-desc {font-size:14px!important;max-width:85%}
+  .atlas-section .page-header:before {width:64%;mask-image:linear-gradient(90deg,transparent,#0003 55%,#000b)}
+  .atlas-section .page-header .page-header-title {font-size:32px!important}
+  .atlas-section .page-header-title:after {margin:9px 0}
+  .atlas-section .page-body .fm-fab {bottom:calc(84px + env(safe-area-inset-bottom))!important}
+}
+.atlas-section .ap-cover {border:1px solid #d5c7ac;background:#ebe6d7;border-radius:9px}
+.atlas-section .page-body .app-empty-icon {background:#e8e8d5!important;color:#305332!important;box-shadow:none!important}
+.atlas-section .page-body .app-tag-warn {background:#f7e6be!important;color:#73460d!important;border-color:#c5a36d!important;box-shadow:none!important}
+.atlas-section .page-body .app-chip.on .chip-check {color:#fffaf0!important}

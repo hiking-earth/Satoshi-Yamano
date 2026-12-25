@@ -69,14 +69,7 @@
       <view v-else class="route-grid">
         <AppCard v-for="route in filteredLibrary" :key="route.id" hoverable clickable class="route-card" @click="openDetail(route.id)">
           <view class="ap-cover" aria-hidden="true">
-            <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
-              <rect width="320" height="120" fill="#BFE9F7" />
-              <circle cx="62" cy="26" r="17" fill="#FFD43B" stroke="#14261C" stroke-width="3" />
-              <path d="M60 34c6-8 20-8 24 0 8-2 14 4 14 9H52c0-6 6-10 12-9Z" fill="#FFFDF7" stroke="#14261C" stroke-width="2.5" />
-              <path d="M0 98 66 40l30 30 38-42 54 54 32-24v62H0Z" fill="#6FD084" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
-              <path d="M0 112 60 82l46 18 52-14 62 20 100-12v26H0Z" fill="#2F9E57" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
-              <path d="M28 116c30-20 58-8 84-26s52-12 92-6 56 4 88-6" fill="none" stroke="#FFFDF7" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" />
-            </svg>
+            <AtlasSeries mountain :profile="route.elevationProfile" />
           </view>
           <view class="route-card-head">
             <view class="chip-row">
@@ -267,6 +260,7 @@
 </template>
 
 <script setup lang="ts">
+import AtlasSeries from '@/components/ui/AtlasSeries.vue';
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
@@ -396,7 +390,7 @@ async function loadLibrary(): Promise<void> {
   loadingLibrary.value = true;
   errorLibrary.value = '';
   try {
-    const data = await listRoutes();
+    const data = await listRoutes({ includeProfile: true });
     library.value = data.routes || [];
   } catch (error) {
     errorLibrary.value = error instanceof Error ? error.message : '路线库加载失败';
