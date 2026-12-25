@@ -7,7 +7,7 @@
   首页舞台模式传 fluid（去掉 max 宽容器，3b 使用）。 -->
 <template>
   <wd-config-provider theme="dark" :theme-vars="wotVars">
-    <view class="page-shell" :class="[motion, { 'app-page': !fluid }]" :data-theme="themeState.id" :data-mode="themeDef.mode">
+    <view class="page-shell"   :class="[motion, { atlas: ['index','plan','insole'].includes(active || ''), 'app-page': !fluid }]" :data-theme="themeState.id" :data-mode="themeDef.mode">
       <view class="star-layer"></view>
       <view :class="fluid ? 'page-shell-fluid' : 'page-body'" :style="!fluid && maxWidth ? { maxWidth: maxWidth + 'px' } : undefined" role="main" aria-label="页面主内容">
         <AppNav v-if="showNav" :active="active || ''" :version="version" />
@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import '@/styles/atlas.css';
 import { pageMotion } from '@/services/motion';
 import { computed, onMounted, onUnmounted } from 'vue';
 import { useToast, useMessage, useNotify } from 'wot-design-uni';
@@ -63,6 +64,7 @@ const handlers: FeedbackHandlers = { toast, message, notify };
 onMounted(() => registerFeedback(handlers));
 onUnmounted(() => unregisterFeedback(handlers));
 </script>
+
 
 <style scoped>
 .page-shell {

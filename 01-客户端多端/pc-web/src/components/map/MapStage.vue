@@ -15,7 +15,7 @@
         v-if="globeReady"
         :routes="globeRoutes"
         :selected-id="selectedId"
-        :zoom-level="z3d"
+        :max-diameter="960" :zoom-level="z3d"
         @select="onGlobeSelect"
         @zoom="onGlobeZoom"
         @zoom-max="enterMap"

@@ -5,7 +5,26 @@
   （顺序固定 足跟/足弓/前掌/趾区 kPa）+ 后半程步频变化告警 + 提示（全部由后端 metrics 驱动，不在前端改判）。 -->
 <template>
   <PageShell active="insole" :version="version">
-    <PageHeader icon="heart" eyebrow="INSOLE TELEMETRY" title="足垫数据 · 模拟体验" desc="横向滑动选择徒步/越野跑/滑雪/攀岩/骑行，查看模拟步态、左右平衡和足底压力。数据并非硬件实测。" />
+    <view class="atlas-analysis">
+      <view class="atlas-aside">足底压力分析<text>洞察足底受力，优化行走表现</text></view>
+      <view class="atlas-banner">足垫数据<text>足底压力分析 · 步频监测 · 徒步支撑评估</text></view>
+      <template v-if="currentSession">
+        <view class="atlas-pressure">
+          <picker :range="sessions.map(s=>formatDate(s.createdAt)+' · '+activityLabel(s.activity))" :value="sessions.indexOf(currentSession)" @change="selectSession(sessions[$event.detail.value].id)">分析会话　{{ formatDate(currentSession.createdAt) }} ▾</picker>
+          <view class="atlas-note">分区模拟示意 · 非医疗用途</view>
+          <PressureMap :zones="currentSession.metrics.pressureByZone" />
+          <view class="atlas-sub">左脚 {{ currentSession.metrics.loadShare.left }}%　｜　右脚 {{ currentSession.metrics.loadShare.right }}%</view>
+        </view>
+        <view class="atlas-cadence">
+          平均步频 · 模拟
+          <view class="atlas-number">{{ fmt(currentSession.metrics.avgCadence,1) }} <text>步/分</text></view>
+          <view class="atlas-sub">步频趋势</view>
+          <view class="atlas-note">趋势暂无数据 · 当前会话仅提供汇总指标</view>
+          后半程变化 {{ fmtSigned(currentSession.metrics.cadenceChangePct,1) }}%
+        </view>
+      </template>
+      <view v-else class="atlas-cadence">{{ loading ? '正在加载会话…' : '暂无会话，请在下方生成模拟会话' }}</view>
+    </view>
 
     <AppNotice tone="warn" :text="disclaimer" />
 
@@ -101,7 +120,7 @@
 
           <AppCard>
             <SectionTitle icon="bars" title="足底四区平均压力" size="sm" />
-            <PressureMap :zones="currentSession.metrics.pressureByZone" />
+
           </AppCard>
           <AppCard>
             <SectionTitle icon="loop" title="左右负荷分布" size="sm" />

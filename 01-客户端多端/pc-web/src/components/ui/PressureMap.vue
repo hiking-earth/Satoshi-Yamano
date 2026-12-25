@@ -10,6 +10,7 @@
         </view>
         <text>{{ side==='leftAvg' ? '左足' : '右足' }}</text>
       </view>
+      <view class="foot-key">{{ max.toFixed(0) }}<view class="foot-key-line" />0</view>
     </view>
     <view class="zone-list">
       <view class="line header"><text>区域</text><text>左 kPa</text><text>右 kPa</text></view>
@@ -32,7 +33,7 @@ const chosen=ref(0);
 const max=computed(()=>Math.max(0,...props.zones.flatMap(z=>[z.leftAvg,z.rightAvg])));
 function color(value:number) {
   const fraction=max.value ? Math.max(0,value/max.value) : 0;
-  return 'hsl('+(195-180*fraction)+', 78%, '+(79-22*fraction)+'%)';
+  return 'hsl('+(215-205*fraction)+', 78%, '+(55)+'%)';
 }
 </script>
 <style scoped>

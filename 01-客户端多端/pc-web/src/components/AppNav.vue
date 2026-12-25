@@ -69,6 +69,7 @@
     </scroll-view>
 
     <view class="ap-nav-right">
+      <view v-if="['index','plan','insole'].includes(active)" class="atlas-more" @click="moreTabs">更多 ▾</view>
       <view class="ap-login" role="button" data-kbd-own="true" tabindex="0" aria-label="账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount">{{ session.token ? '我的' : '登录' }}</view>
       <view class="ap-ava" role="button" data-kbd-own="true" tabindex="0" aria-label="账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount"><text v-if="session.token">{{ session.user?.nickname?.slice(0, 1) || '我' }}</text><UniIcons v-else type="person" size="18" color="currentColor" /></view>
     </view>
@@ -130,6 +131,10 @@ function currentHashPath(): string {
 function go(item: NavItem) {
   if (currentHashPath() === item.url) return;
   relaunchGuard(item.url);
+}
+function moreTabs() {
+  const extra = tabs.filter(t => ['gear','forum'].includes(t.key))
+  uni.showActionSheet({ itemList:extra.map(t=>t.label), success:r=>go(extra[r.tapIndex]) })
 }
 function goAccount() {
   if (currentHashPath() === '/pages/account/account') return;

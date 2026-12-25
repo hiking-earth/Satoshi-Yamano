@@ -9,8 +9,9 @@
   <PageShell active="plan" :version="version">
     <view class="plan-wrap">
     <!-- v0.9：移动端 AI 模式也保留紧凑页头（标题+一行说明），不再隐藏 -->
-    <PageHeader :class="{ compact: isMobile && mode === 'ai' }" icon="paperplane" eyebrow="PLANNER" title="规划" desc="AI 推荐对话规划路线与装备；手动规划按条件匹配路线并生成方案。评分与安全提示由规则引擎计算。" />
+    <PageHeader v-if="mode === 'ai'" :class="{ compact: isMobile && mode === 'ai' }" icon="paperplane" eyebrow="PLANNER" title="规划" desc="AI 推荐对话规划路线与装备；手动规划按条件匹配路线并生成方案。评分与安全提示由规则引擎计算。" />
 
+    <view v-if="mode==='manual'" class="atlas-banner">手动规划<text>在山野间，规划属于你的徒步路线</text></view>
     <view class="plan-mode-row">
       <view class="plan-mode-seg" role="tablist" aria-label="规划模式">
         <view
@@ -56,21 +57,17 @@
     <!-- ============ 手动规划 ============ -->
     <view v-show="mode === 'manual'">
       <view v-if="!result" class="plan-form-wrap">
+        <view class="atlas-aside">规划你的<view>下一段山野</view><text>从一条合适的路线开始，走进山林。</text></view>
+        <view class="atlas-filter">
+          <picker :range="activities" :value="activities.indexOf(form.activity)" @change="form.activity=activities[$event.detail.value]">{{ form.activity }} ▾</picker>
+          <picker :range="fitOptions" :value="fitOptions.indexOf(form.fitness)" @change="form.fitness=fitOptions[$event.detail.value]">{{ form.fitness }} ▾</picker>
+          <picker :range="durations" range-key="label" :value="durations.findIndex(d=>d.key===form.durationKey)" @change="form.durationKey=durations[$event.detail.value].key">{{ currentHours() }} 小时 ▾</picker>
+          <text class="atlas-note">活动类型 · 体能自评 · 目标时长</text>
+        </view>
+        <TrailSketch />
         <AppCard class="plan-form-card">
-          <view class="pf-section">
-            <text class="field-label">运动类型</text>
-            <view class="chip-row">
-              <AppChip v-for="a in activities" :key="a" :label="a" :selected="form.activity === a" @change="form.activity = a" />
-            </view>
-          </view>
-          <view class="pf-section">
-            <text class="field-label">可支配时长</text>
-            <view class="pf-seg">
-              <view v-for="d in durations" :key="d.key" class="pf-seg-item" :class="{ on: form.durationKey === d.key }" role="button" tabindex="0" @click="form.durationKey = d.key" @keydown.enter.prevent="form.durationKey = d.key">
-                <text class="pf-seg-title">{{ d.label }}</text><text class="pf-seg-sub">{{ d.hours }}h</text>
-              </view>
-            </view>
-          </view>
+          <view class="atlas-pines" />
+          <view class="atlas-sub">行程偏好</view>
           <view class="pf-grid">
             <view class="pf-section">
               <text class="field-label">出发日期</text>
@@ -83,12 +80,7 @@
               <input v-model="budgetText" class="he-input" type="number" maxlength="7" placeholder="如 500" aria-label="预算" />
             </view>
           </view>
-          <view class="pf-section">
-            <text class="field-label">体能自评</text>
-            <view class="chip-row">
-              <AppChip v-for="f in fitOptions" :key="f" :label="f" :selected="form.fitness === f" @change="form.fitness = f" />
-            </view>
-          </view>
+
           <view class="pf-section">
             <text class="field-label">同行</text>
             <view class="chip-row">
@@ -264,6 +256,7 @@
 </template>
 
 <script setup lang="ts">
+import TrailSketch from "@/components/map/TrailSketch.vue";
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';

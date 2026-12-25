@@ -1,15 +1,32 @@
-/** 扁平地球纹理解算器（earth-texture-renderer.ts）
- * 职责：按当前中心经纬度做逆正交投影，从 alpine-globe-texture 生成的等距圆柱贴图采样，
- * 输出扁平卡通球面 RGBA（海洋/大陆渐变 + 左上白色高光 + 1px 抗锯齿边缘）；
- * 去掉旧版星空压暗、蓝色大气混色与光晕，不使用 CPU 写实光照，保证旋转时阅读清晰。
- * 边界：球外透明（透明区域由首页天空舞台的 SVG 云朵/太阳/山丘承接）；输出 size×size 像素缓冲。 */
 import type { GlobeThemePalette } from '@/types';
 import { getAlpineTexture } from './alpine-globe-texture';
+
+// H5 复用项目内置的索引色地球贴图。其他平台保留原渲染路径。
+// #ifdef H5
+import atlas from './earth-texture.json'
+let pixels: Uint8ClampedArray | undefined
+function earthPixels() {
+  if (!pixels) {
+    const indices = atob(atlas.indices)
+    pixels = new Uint8ClampedArray(indices.length * 4)
+    for (let i=0; i<indices.length; i++) {
+      const offset=indices.charCodeAt(i)*3
+      for (let c=0;c<3;c++) pixels[i*4+c]=atlas.palette[offset+c]
+      pixels[i*4+3]=255
+    }
+  }
+  return {width:atlas.width,height:atlas.height,data:pixels}
+}
+// #endif
 
 /** 逆正交投影逐像素采样扁平地球贴图；longitude/latitude 为球心经纬度 */
 export function renderEarth(size: number, longitude: number, latitude: number, palette?: GlobeThemePalette, themeId = 'alpine-pop') {
   // 主题调色板：air-white 用柔和浅色贴图；未传时沿用山野汽水贴图（不回归）
-  const tex = size <= 400 ? getAlpineTexture(768, 384, palette, themeId) : getAlpineTexture(1024, 512, palette, themeId);
+  const tex =
+    // #ifdef H5
+    typeof atob === 'function' ? earthPixels() :
+    // #endif
+    size <= 400 ? getAlpineTexture(768, 384, palette, themeId) : getAlpineTexture(1024, 512, palette, themeId);
   const tw = tex.width;
   const th = tex.height;
   const td = tex.data;

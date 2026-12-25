@@ -39,7 +39,7 @@
       </view>
     </view>
     <view class="globe-hint" aria-hidden="true"><text>拖动地球 · 点选路线</text></view>
-    <text class="globe-credit">扁平示意地球 · 非精确地图</text>
+    <text class="globe-credit">示意地球 · 非导航地图</text>
   </view>
 </template>
 
@@ -339,7 +339,7 @@ function geometry() {
   const cx = width / 2;
   const cy = h * 0.47;
   // 纹理与锚点共用半径，底部预留缩放控件空间。
-  const r = Math.min(width * 0.39, h * 0.405, props.maxDiameter / 2) * zoom;
+  const r = Math.min(width * 0.45, h * (width > 580 ? 0.68 : 0.49), props.maxDiameter / 2) * zoom;
   return { cx, cy, r, h };
 }
 

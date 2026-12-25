@@ -8,6 +8,11 @@
   <PageShell fluid active="index" :version="version">
     <view class="earth-layout" :class="{ mobile: isMobile }">
       <view class="earth-stage-col">
+        <view class="atlas-heading">探索山野<text>发现山川 · 规划路线 · 记录足迹</text></view>
+        <view class="atlas-search">
+          <input v-model="query" placeholder="搜索山峰、路线、地区" confirm-type="search" @confirm="searchRoute" />
+          <button @click="navigateSafe('/pages/plan/plan?mode=ai')">✦　AI 规划路线</button>
+        </view>
         <view class="earth-stage">
           <MapStage ref="stageRef" :markers="markers" :selected-id="selectedId" @select="onSelect" />
         </view>
@@ -18,17 +23,19 @@
         <view class="rec-section">
           <view class="rec-section-head">
             <view class="rec-section-title-wrap">
-              <text class="rec-section-title">路线推荐 · 当前季节{{ season ? `（${season}季）` : '' }}</text>
+              <text class="rec-section-title">精选路线</text>
               <text class="rec-section-sub">季节榜单前 3 · 规则排序，示例档案请向官方复核</text>
             </view>
-            <view class="rec-more" role="button" tabindex="0" aria-label="查看全部推荐路线" @click="goRecommended" @keydown.enter.prevent="goRecommended">全部 ›</view>
+            <view class="rec-more" role="button" tabindex="0" aria-label="查看全部推荐路线" @click="goRecommended" @keydown.enter.prevent="goRecommended">查看更多路线 →</view>
           </view>
 
           <AppSkeleton v-if="loadingRoutes" variant="card" :rows="2" :loading="true" />
           <AppError v-else-if="routeError" :message="routeError" title="路线推荐加载失败" @retry="reload" />
           <AppEmpty v-else-if="!homeRoutes.length" title="暂无当季推荐" desc="调整条件生成方案，或到路线库浏览全部示例路线。" cta-text="去规划" @cta="goPlan()" />
+          <view v-else-if="!previewRoutes.length">推荐中暂无匹配，试试其他山名或地区。</view>
           <view v-else class="home-route-list">
             <AppCard v-for="route in previewRoutes" :key="route.id" padding="sm" class="home-route-card" hoverable>
+              <view class="atlas-ridge" role="img" aria-label="山野风景示意" />
               <!-- v0.9 卡片头部：第一行 [序号][标题 15px/800][分数右对齐]；第二行单独放元信息（nowrap 片段 flex 换行） -->
               <view class="hr-top">
                 <view class="hr-rank" aria-hidden="true">#{{ route.rank }}</view>
@@ -49,7 +56,7 @@
               </view>
               <text class="hr-reason">{{ route.reasons[0] || route.summary }}</text>
               <text class="hr-source">来源：{{ route.source?.label || '示例档案' }} · 更新 {{ route.updatedAt }} · {{ route.uncertainty?.[0] || '示例路线，开放/预约/天气请向官方复核' }}</text>
-              <view class="hr-actions">
+              <text class="hr-source">海拔剖面 · 暂无高程采样</text><view class="hr-actions">
                 <AppButton variant="primary" size="sm" icon="map-pin" @click="openDetail(route.id)">查看详情</AppButton>
                 <AppButton variant="ghost" size="sm" icon="location" @click="locateRoute(route)">在地球上查看</AppButton>
                 <text class="hr-plan-link" role="button" tabindex="0" @click="goPlan(route)" @keydown.enter.prevent="goPlan(route)" @keydown.space.prevent="goPlan(route)">去规划 ›</text>
@@ -182,7 +189,16 @@ function previewCountOf(): number {
   if (viewHeight.value >= 720) return 2;
   return 1;
 }
-const previewRoutes = computed(() => homeRoutes.value.slice(0, previewCountOf()));
+const query = ref('')
+const previewRoutes = computed(() => {
+  const term = query.value.trim().toLowerCase()
+  return term ? homeRoutes.value.filter(r => [r.name,r.region,r.summary].join(' ').toLowerCase().includes(term)) : homeRoutes.value.slice(0, 3)
+})
+function searchRoute() {
+  const r = previewRoutes.value[0]
+  if (r?.center) locateRoute(r)
+  else uni.showToast({title:'未找到可定位的推荐路线',icon:'none'})
+}
 const previewGear = computed(() => homeGear.value.slice(0, previewCountOf()));
 const markers = computed<StreetMarker[]>(() => {
   const target = focusTarget.value;
@@ -228,7 +244,7 @@ async function loadRoutes(): Promise<void> {
   try {
     const data = await getRecommendedRoutes('', 6);
     season.value = data.season || '';
-    homeRoutes.value = (data.items || []).slice(0, 3);
+    homeRoutes.value = data.items || [];
     if (focusTarget.value) {
       const target = focusTarget.value;
       selectedId.value = target.routeId;
