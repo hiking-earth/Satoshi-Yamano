@@ -10,7 +10,7 @@
       <view class="earth-stage-col">
         <view class="atlas-heading">探索山野<text>发现山川 · 规划路线 · 记录足迹</text></view>
         <view class="atlas-search">
-          <input v-model="query" placeholder="搜索山峰、路线、地区" confirm-type="search" @confirm="searchRoute" />
+          <view class="search-field"><input v-model="query" placeholder="搜索山峰、路线、地区" confirm-type="search" @confirm="searchRoute" /><button @click="searchRoute">搜索</button></view>
           <button @click="navigateSafe('/pages/plan/plan?mode=ai')">✦　AI 规划路线</button>
         </view>
         <view class="earth-stage">
@@ -23,24 +23,25 @@
         <view class="rec-section">
           <view class="rec-section-head">
             <view class="rec-section-title-wrap">
-              <text class="rec-section-title">精选路线</text>
-              <text class="rec-section-sub">季节榜单前 3 · 规则排序，示例档案请向官方复核</text>
+              <text class="rec-section-title">{{ term ? '搜索结果' : '精选路线' }}</text>
+              <text v-if="!term" class="rec-section-sub">季节榜单前 3 · 规则排序，示例档案请向官方复核</text>
             </view>
             <view class="rec-more" role="button" tabindex="0" aria-label="查看全部推荐路线" @click="goRecommended" @keydown.enter.prevent="goRecommended">查看更多路线 →</view>
           </view>
 
-          <AppSkeleton v-if="loadingRoutes" variant="card" :rows="2" :loading="true" />
-          <AppError v-else-if="routeError" :message="routeError" title="路线推荐加载失败" @retry="reload" />
-          <AppEmpty v-else-if="!homeRoutes.length" title="暂无当季推荐" desc="调整条件生成方案，或到路线库浏览全部示例路线。" cta-text="去规划" @cta="goPlan()" />
-          <view v-else-if="!previewRoutes.length">推荐中暂无匹配，试试其他山名或地区。</view>
+          <AppSkeleton v-if="term ? pending : loadingRoutes" variant="card" :rows="2" :loading="true" />
+          <AppError v-else-if="term && failed" :message="failed" title="查询失败" @retry="searchRoute" />
+          <AppError v-else-if="!term && routeError" :message="routeError" title="路线推荐加载失败" @retry="reload" />
+          <AppEmpty v-else-if="!term && !homeRoutes.length" title="暂无当季推荐" desc="调整条件生成方案，或到路线库浏览全部示例路线。" cta-text="去规划" @cta="goPlan()" />
+          <view v-else-if="!previewRoutes.length">路线库暂无匹配，试试其他山名或地区。</view>
           <view v-else class="home-route-list">
             <AppCard v-for="route in previewRoutes" :key="route.id" padding="sm" class="home-route-card" hoverable>
-              <view class="atlas-ridge" role="img" aria-label="山野风景示意" />
+              <view class="atlas-ridge"><AtlasSeries mountain :profile="route.elevationProfile" /></view>
               <!-- v0.9 卡片头部：第一行 [序号][标题 15px/800][分数右对齐]；第二行单独放元信息（nowrap 片段 flex 换行） -->
               <view class="hr-top">
-                <view class="hr-rank" aria-hidden="true">#{{ route.rank }}</view>
+                <view v-if="route.rank" class="hr-rank" aria-hidden="true">#{{ route.rank }}</view>
                 <text class="hr-name">{{ route.name }}</text>
-                <text class="hr-score">{{ route.recommendScore }}<text class="hr-score-unit"> 分</text></text>
+                <text v-if="route.recommendScore != null" class="hr-score">{{ route.recommendScore }}<text class="hr-score-unit"> 分</text></text>
               </view>
               <view class="hr-meta-row">
                 <text class="hr-meta-item">{{ route.type }}</text>
@@ -54,9 +55,9 @@
                 <AppTag :tone="route.riskLevel === '高' ? 'danger' : route.riskLevel === '中' ? 'warn' : 'accent'" :label="'风险 ' + route.riskLevel" />
                 <AppTag tone="info" :label="route.difficulty" />
               </view>
-              <text class="hr-reason">{{ route.reasons[0] || route.summary }}</text>
+              <text class="hr-reason">{{ route.reasons?.[0] || route.summary }}</text>
               <text class="hr-source">来源：{{ route.source?.label || '示例档案' }} · 更新 {{ route.updatedAt }} · {{ route.uncertainty?.[0] || '示例路线，开放/预约/天气请向官方复核' }}</text>
-              <text class="hr-source">海拔剖面 · 暂无高程采样</text><view class="hr-actions">
+              <TrailProfile :route="route" :key="route.id" /><view class="hr-actions">
                 <AppButton variant="primary" size="sm" icon="map-pin" @click="openDetail(route.id)">查看详情</AppButton>
                 <AppButton variant="ghost" size="sm" icon="location" @click="locateRoute(route)">在地球上查看</AppButton>
                 <text class="hr-plan-link" role="button" tabindex="0" @click="goPlan(route)" @keydown.enter.prevent="goPlan(route)" @keydown.space.prevent="goPlan(route)">去规划 ›</text>
@@ -104,7 +105,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
+import AtlasSeries from "@/components/ui/AtlasSeries.vue";
+import { computed, watch, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
 import MapStage from '@/components/map/MapStage.vue';
@@ -116,12 +118,13 @@ import AppError from '@/components/ui/AppError.vue';
 import AppEmpty from '@/components/ui/AppEmpty.vue';
 import { showToast } from '@/components/ui/feedback';
 import {
-  createGear, createGearRecommendation, getMeta, getRecommendedRoutes, listGearLibrary, listGearRecommendations,
+  createGear, createGearRecommendation, getMeta, getRecommendedRoutes, listRoutes, listGearLibrary, listGearRecommendations,
   updateGearRecommendationStatus,
 } from '@/api';
 import { navigateSafe, withQuery } from '@/services/nav';
 import type { StreetMarker } from '@/components/map/street-canvas';
-import type { RecommendedRoute } from '@/types';
+import TrailProfile from "@/components/ui/TrailProfile.vue";
+import type { Route, RecommendedRoute } from '@/types';
 
 const version = ref('v0.0.3');
 const season = ref('');
@@ -133,6 +136,7 @@ function syncLayout(): void {
   viewHeight.value = info.windowHeight || 900;
 }
 
+type CardRoute = Route & Partial<Pick<RecommendedRoute,'rank'|'recommendScore'|'reasons'>>;
 const homeRoutes = ref<RecommendedRoute[]>([]);
 const loadingRoutes = ref(true);
 const routeError = ref('');
@@ -171,12 +175,10 @@ function ledgerCategoryOf(category: string, provided?: string): string {
 }
 
 /** 地球锚点：当前季节推荐路线前 3 个带有效经纬度的点（v0.8） */
-const baseMarkers = computed<StreetMarker[]>(() => homeRoutes.value
-  .filter((route) => route.center && Number.isFinite(route.center.lat) && Number.isFinite(route.center.lon))
-  .slice(0, 3)
+const baseMarkers = computed<StreetMarker[]>(() => previewRoutes.value.filter(validCenter)
   .map((route) => ({
     id: route.id, name: route.name, lat: route.center.lat, lon: route.center.lon,
-    score: route.recommendScore, selected: route.id === selectedId.value,
+    score: route.recommendScore ?? 0, selected: route.id === selectedId.value,
   })));
 /**
  * 桌面推荐栏每屏可见条数（v0.9）：右栏上下两组都需在首屏出现；
@@ -190,27 +192,58 @@ function previewCountOf(): number {
   return 1;
 }
 const query = ref('')
-const previewRoutes = computed(() => {
-  const term = query.value.trim().toLowerCase()
-  return term ? homeRoutes.value.filter(r => [r.name,r.region,r.summary].join(' ').toLowerCase().includes(term)) : homeRoutes.value.slice(0, 3)
-})
-function searchRoute() {
-  const r = previewRoutes.value[0]
-  if (r?.center) locateRoute(r)
-  else uni.showToast({title:'未找到可定位的推荐路线',icon:'none'})
+const term = computed(() => query.value.trim())
+const matches = ref<Route[]>([])
+const pending = ref(false)
+const failed = ref('')
+let sequence = 0
+let timer: ReturnType<typeof setTimeout> | undefined
+const previewRoutes = computed<CardRoute[]>(() => term.value ? matches.value : homeRoutes.value.slice(0,3))
+function validCenter(r: Route) {
+  return r.center && Number.isFinite(r.center.lat) && Math.abs(r.center.lat)<=90 &&
+    Number.isFinite(r.center.lon) && Math.abs(r.center.lon)<=180
 }
+function schedule(immediate=false) {
+  clearTimeout(timer)
+  const ticket = ++sequence
+  const q = term.value
+  matches.value = []
+  failed.value = ''
+  selectedId.value = ''
+  pending.value = !!q
+  if (!q) return
+  timer = setTimeout(async () => {
+    try {
+      const data = await listRoutes({q,includeProfile:true})
+      if (ticket !== sequence) return
+      matches.value = data.routes
+      const first = data.routes.find(validCenter)
+      if (immediate && first) {
+        await nextTick()
+        if (ticket === sequence) locateRoute(first)
+      }
+    } catch {
+      if (ticket === sequence) failed.value = '暂时无法查询路线，请重试'
+    } finally {
+      if (ticket === sequence) pending.value = false
+    }
+  }, immediate ? 0 : 300)
+}
+watch(term, () => schedule(), {flush:'sync'})
+function searchRoute() { if (term.value) schedule(true) }
+onUnmounted(() => { ++sequence; clearTimeout(timer) })
 const previewGear = computed(() => homeGear.value.slice(0, previewCountOf()));
 const markers = computed<StreetMarker[]>(() => {
   const target = focusTarget.value;
   const list = baseMarkers.value;
-  if (!target) return list;
+  if (term.value || !target) return list;
   const exists = list.some((item) => item.id === target.routeId);
   if (exists) return list;
   return [{ id: target.routeId, name: target.name, lat: target.lat, lon: target.lon, score: target.score, selected: target.routeId === selectedId.value }, ...list];
 });
 
 /** 是否适配当前季节：用于首页卡片 ≤3 个标签之一（当季/风险/难度），不再重复「最佳 春/秋/冬」 */
-function isCurrentSeason(route: RecommendedRoute): boolean {
+function isCurrentSeason(route: CardRoute): boolean {
   return Boolean(season.value) && (route.bestSeasons || []).includes(season.value);
 }
 function gearSourceLabel(source: string): string {
@@ -224,15 +257,16 @@ function shortTime(value: string): string {
 function onSelect(id: string): void {
   if (id) selectedId.value = id;
 }
-function locateRoute(route: RecommendedRoute): void {
+function locateRoute(route: CardRoute): void {
+  if (!validCenter(route)) return;
   selectedId.value = route.id;
-  stageRef.value?.focusRoute?.({ routeId: route.id, name: route.name, score: route.recommendScore, lat: route.center.lat, lon: route.center.lon });
+  stageRef.value?.focusRoute?.({ routeId: route.id, name: route.name, score: route.recommendScore ?? 0, lat: route.center.lat, lon: route.center.lon });
 }
 function openDetail(id: string): void {
   if (!id) return;
   navigateSafe(withQuery('/pages/route/detail', { id }));
 }
-function goPlan(route?: RecommendedRoute): void {
+function goPlan(route?: CardRoute): void {
   navigateSafe(withQuery('/pages/plan/plan', route ? { mode: 'ai', activity: route.type, routeName: route.name } : { mode: 'ai' }));
 }
 function goRecommended(): void { navigateSafe('/pages/routes/routes?tab=recommended'); }
@@ -242,7 +276,7 @@ async function loadRoutes(): Promise<void> {
   loadingRoutes.value = true;
   routeError.value = '';
   try {
-    const data = await getRecommendedRoutes('', 6);
+    const data = await getRecommendedRoutes('', 6, true);
     season.value = data.season || '';
     homeRoutes.value = data.items || [];
     if (focusTarget.value) {

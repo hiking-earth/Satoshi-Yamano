@@ -20,13 +20,13 @@
       </div>
     </div>
     <view class="row">
-      <button @click="drawing=!drawing">{{ drawing?'结束绘制':'绘制路线' }}</button>
+      <button @click="drawing=!drawing">{{ drawing?'结束绘制':'绘制示意草图' }}</button>
       <button @click="drawing=true">添加点位</button>
       <button @click="points=[]">清除</button>
     </view>
     <view>{{ drawing?'点击图面添加点位 · ':'' }}{{ points.length }} 个点 · 绿起橙终</view>
     <!-- #endif -->
-    <view>示意草图 · 无地理比例，不用于导航或生成方案</view>
+    <view>示意草图 · 无地理比例，不参与方案计算与保存，不用于导航</view>
     <view class="atlas-sub">海拔剖面</view>
     <view>暂无轨迹高程数据</view>
   </view>

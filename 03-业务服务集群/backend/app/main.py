@@ -59,6 +59,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:16]
         response = await call_next(request)
+        if request.url.path in ("/", "/index.html") and (response.status_code == 304 or response.headers.get("content-type", "").startswith("text/html")):
+            response.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
         for key, value in SECURITY_HEADERS.items():
             response.headers.setdefault(key, value)
         response.headers["X-Request-Id"] = request_id

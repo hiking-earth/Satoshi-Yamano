@@ -19,7 +19,8 @@
           平均步频 · 模拟
           <view class="atlas-number">{{ fmt(currentSession.metrics.avgCadence,1) }} <text>步/分</text></view>
           <view class="atlas-sub">步频趋势</view>
-          <view class="atlas-note">趋势暂无数据 · 当前会话仅提供汇总指标</view>
+          <AtlasSeries v-if="['walk','run'].includes(currentSession.activity)" :key="currentSession.id" :cadence="currentSession.metrics.cadenceSeries" />
+          <view v-else class="atlas-note">该运动不展示步行步频趋势</view>
           后半程变化 {{ fmtSigned(currentSession.metrics.cadenceChangePct,1) }}%
         </view>
       </template>
@@ -144,6 +145,7 @@
 </template>
 
 <script setup lang="ts">
+import AtlasSeries from "@/components/ui/AtlasSeries.vue";
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';

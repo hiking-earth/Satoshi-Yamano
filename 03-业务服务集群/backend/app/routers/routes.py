@@ -5,6 +5,9 @@ v0.4 扩展：GET /api/routes 支持 q/activity/difficulty/duration/region 过�
 """
 from __future__ import annotations
 
+import logging
+from time import perf_counter
+
 from fastapi import APIRouter, Request
 
 from ..data import get_route, get_routes
@@ -26,6 +29,7 @@ def _summary(route: dict) -> dict:
 def list_routes(
     request: Request,
     q: str = "",
+    includeProfile: bool = False,
     activity: str = "",
     difficulty: str = "",
     duration: str = "",
@@ -58,17 +62,23 @@ def list_routes(
                     continue
                 if not is_plus and abs(hours - limit) > limit * 0.6:
                     continue
-        items.append(_summary(route))
+        item = _summary(route)
+        if includeProfile:
+            item["elevationProfile"] = route.get("elevationProfile", [])
+        items.append(item)
     return {"version": settings.version, "routes": items}
 
 
 @router.get("/routes/recommended")
-def recommended_routes(request: Request, season: str = "", limit: int = 6):
+def recommended_routes(request: Request, season: str = "", limit: int = 6, includeProfile: bool = False):
     """v0.8 季节推荐榜单：公共路线库按季节规则排序；season 缺省按当前月份判定。"""
     try:
         ranked = planner.rank_recommended(season, limit)
     except ValueError as error:
         raise ApiError(400, "INVALID_ROUTE_QUERY", str(error)) from error
+    if includeProfile:
+        ranked["items"] = [dict(item, elevationProfile=(get_route(item["id"]) or {}).get("elevationProfile", []))
+                           for item in ranked["items"]]
     return {"version": get_settings(request).version, **ranked}
 
 
@@ -90,15 +100,21 @@ def parse_brief(body: BriefParseInput):
 async def create_plan(body: BriefInput, request: Request):
     settings = get_settings(request)
     raw = body.model_dump(by_alias=True)
+    start = perf_counter()
     plan = planner.build_plan(raw)
+    rules_done = perf_counter()
     if plan["options"]:
         top = plan["options"][0]
         center = top["route"]["center"]
         weather = await fetch_weather_window(center["lat"], center["lon"], plan["brief"].get("date", ""), offline=settings.weather_offline)
         plan["weather"] = {**weather, "targetRouteId": top["route"]["id"], "targetRouteName": top["route"]["name"]}
+    weather_done = perf_counter()
     resolved = optional_auth(request)
     user_id = resolved[0]["id"] if resolved else None
     plan = await summarize_plan(settings, plan, get_store(request), user_id)
+    logging.getLogger("shanyezhitu").info(
+        "plan_ms rules=%.1f weather=%.1f summary=%.1f", (rules_done-start)*1000,
+        (weather_done-rules_done)*1000, (perf_counter()-weather_done)*1000)
     return {"version": settings.version, **plan}
 
 

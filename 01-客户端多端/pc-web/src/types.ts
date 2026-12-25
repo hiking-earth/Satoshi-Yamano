@@ -234,6 +234,7 @@ export interface InsoleZone {
 }
 
 export interface InsoleMetrics {
+  cadenceSeries?: { elapsedSec: number; stepsPerMinute: number }[];
   protocol: string;
   durationSec: number;
   frames: number;

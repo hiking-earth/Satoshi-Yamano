@@ -40,6 +40,7 @@ function resolveBaseUrl(): string {
 }
 
 const BASE_URL = resolveBaseUrl();
+console.info('[山野智途] 数据来源', import.meta.env.DEV && demoEnabled() ? '演示数据' : BASE_URL ? '配置的 API' : '同源 FastAPI');
 const CLIENT_KEY = 'syz_client_id';
 
 export function getClientId(): string {

@@ -17,7 +17,7 @@
       </view>
       <text v-else class="muted">海拔节点不足</text>
     </view>
-    <text class="tiny muted">{{ route.source.label }} · {{ route.updatedAt }} 更新。沿海拔图移动查看节点，轨迹位置按里程比例估算。示意图不可用于导航。</text>
+    <text class="tiny muted">{{ route.source?.label }} · {{ route.updatedAt }} 更新。沿海拔图移动查看节点，轨迹位置按里程比例估算。示意图不可用于导航。</text>
   </view>
 </template>
 <script setup lang="ts">
@@ -29,7 +29,11 @@ const instance = getCurrentInstance();
 const mapId = 'trail-' + Math.random().toString(36).slice(2);
 const elevId = mapId + '-e';
 const width = ref(300), height = 184, index = ref(0);
-const profile = computed(() => (props.route.elevationProfile || []).filter(n => Number.isFinite(n.km) && Number.isFinite(n.elev)).slice().sort((a,b) => a.km-b.km));
+const profile = computed(() => {
+  const values = props.route.elevationProfile || [];
+  return values.every((p,i) => Number.isFinite(p?.km) && Number.isFinite(p?.elev) &&
+    p.km >= 0 && (!i || p.km > values[i-1].km)) ? values : [];
+});
 const low = computed(() => Math.min(...profile.value.map(n => n.elev)));
 const high = computed(() => Math.max(...profile.value.map(n => n.elev)));
 const climb = computed(() => {

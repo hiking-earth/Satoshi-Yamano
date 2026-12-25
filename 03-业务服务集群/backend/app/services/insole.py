@@ -193,6 +193,14 @@ def simulate_insole_session(duration_sec: int = 600, activity: str = "walk", see
             "contactMs": round(max(140.0, min(900.0, contact))),
         })
     metrics = compute_insole_metrics(frames)
+    # 模拟器每秒一帧。按实际步数聚合，末窗使用实际长度。
+    if mode in ("walk", "run"):
+        series = []
+        for offset in range(0, seconds, 15):
+            window = frames[offset:offset+15]
+            series.append({"elapsedSec": offset + len(window),
+                           "stepsPerMinute": round(60 * sum(f["steps"] for f in window) / len(window), 1)})
+        metrics["cadenceSeries"] = series
     # v0.8：非步态/低步频场景附加示意说明，随会话指标持久化，前端在指标卡下方展示
     metrics["activityLabel"] = ACTIVITY_LABELS.get(mode, "徒步")
     metrics["scenarioNote"] = SCENARIO_NOTES.get(mode, "")

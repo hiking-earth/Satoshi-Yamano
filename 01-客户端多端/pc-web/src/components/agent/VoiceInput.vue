@@ -126,11 +126,18 @@ async function begin(): Promise<void> {
     return;
   }
   try {
+    const policy = (document as Document & { featurePolicy?: { allowsFeature(name: string): boolean } }).featurePolicy;
+    if (policy && !policy.allowsFeature('microphone')) {
+      state.value = 'idle';
+      showNotify('当前页面策略未允许录音，请使用文字输入', 'warning');
+      return;
+    }
     mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (cancelRequested) { cleanupH5(); state.value = 'idle'; return; }
   } catch (error) {
     state.value = 'idle';
     const name = (error as { name?: string })?.name || '';
-    showNotify(name === 'NotAllowedError' ? '麦克风权限被拒绝，请在浏览器/系统设置中允许后重试，或直接输入文字' : '无法打开麦克风，请检查设备或改用文字输入', 'warning');
+    showNotify(name === 'NotFoundError' ? '未找到麦克风，请改用文字输入' : name === 'NotAllowedError' ? '麦克风权限被拒绝，请在浏览器/系统设置中允许后重试，或直接输入文字' : '无法打开麦克风，请检查设备或改用文字输入', 'warning');
     return;
   }
   try {

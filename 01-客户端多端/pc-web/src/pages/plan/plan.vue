@@ -56,7 +56,7 @@
 
     <!-- ============ 手动规划 ============ -->
     <view v-show="mode === 'manual'">
-      <view v-if="!result" class="plan-form-wrap">
+      <view v-show="!result" class="plan-form-wrap" :class="{ concealed: !!result }">
         <view class="atlas-aside">规划你的<view>下一段山野</view><text>从一条合适的路线开始，走进山林。</text></view>
         <view class="atlas-filter">
           <picker :range="activities" :value="activities.indexOf(form.activity)" @change="form.activity=activities[$event.detail.value]">{{ form.activity }} ▾</picker>
@@ -108,13 +108,13 @@
 
           <text v-if="hintRoute" class="pf-hint">已从「{{ hintRoute }}」带入，可调整条件后生成方案。</text>
           <text v-if="error" class="field-error">{{ error }}</text>
-          <view class="pf-submit">
+          <view class="atlas-note">方案仅依据表单和路线库生成，不包含草图。</view><view class="pf-submit">
             <AppButton variant="primary" size="lg" icon="paperplane" :loading="loading" loading-text="生成中…" :disabled="loading" @click="generate">生成方案</AppButton>
           </view>
         </AppCard>
       </view>
 
-      <view v-else class="plan-result">
+      <view v-if="result" class="plan-result">
         <view class="pr-head">
           <view>
             <text class="pr-title">{{ resultTitle }}</text>
@@ -148,7 +148,7 @@
               <text class="pr-detail-title">{{ activeOption.role }} · {{ activeOption.route.name }}</text>
               <AppTag :tone="activeOption.roleKey === 'challenge' ? 'warn' : activeOption.roleKey === 'bailout' ? 'info' : 'accent'" :label="activeOption.score + ' 分'" />
             </view>
-            <text class="pr-detail-meta">{{ activeOption.route.region }} · {{ activeOption.route.type }} · 难度 {{ activeOption.route.difficulty }} · 风险{{ activeOption.route.riskLevel }} · 来源 {{ activeOption.source.label }} · 更新 {{ activeOption.updatedAt }}</text>
+            <TrailProfile :key="activeOption.route.id" :route="activeOption.route" /><text class="pr-detail-meta">{{ activeOption.route.region }} · {{ activeOption.route.type }} · 难度 {{ activeOption.route.difficulty }} · 风险{{ activeOption.route.riskLevel }} · 来源 {{ activeOption.source.label }} · 更新 {{ activeOption.updatedAt }}</text>
 
             <text class="pr-block-title">五维评分</text>
             <view class="pr-bars">
@@ -243,7 +243,7 @@
           </AppCard>
 
           <view class="pr-actions">
-            <AppButton variant="primary" size="lg" icon="star" :loading="saving" :disabled="saving || saved" @click="saveToMine">{{ saved ? '已保存到我的路线' : '保存到我的路线' }}</AppButton>
+            <view class="atlas-note">仅保存选定方案，不保存示意草图。</view><AppButton variant="primary" size="lg" icon="star" :loading="saving" :disabled="saving || saved" @click="saveToMine">{{ saved ? '已保存到我的路线' : '保存到我的路线' }}</AppButton>
             <AppButton variant="ghost" size="lg" icon="map-pin" @click="openDetail">查看路线详情</AppButton>
             <AppButton variant="ghost" size="lg" icon="gear" @click="goRecommendGear">查看推荐装备</AppButton>
           </view>
@@ -256,6 +256,7 @@
 </template>
 
 <script setup lang="ts">
+import TrailProfile from "@/components/ui/TrailProfile.vue";
 import TrailSketch from "@/components/map/TrailSketch.vue";
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';

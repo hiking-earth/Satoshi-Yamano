@@ -16,7 +16,7 @@ export const getHealth = () => get<{ status: string; version: string; stage: str
 export const getPlatform = (platform: string) => get<{ platform: PlatformInfo; all: string[] }>(`/api/platforms/${platform}`);
 
 // —— 路线与规划 ——
-export const listRoutes = (params: { q?: string; activity?: string; difficulty?: string; duration?: string; region?: string } = {}) => {
+export const listRoutes = (params: { includeProfile?: boolean; q?: string; activity?: string; difficulty?: string; duration?: string; region?: string } = {}) => {
   const query = Object.entries(params)
     .filter(([, value]) => value !== undefined && value !== null && value !== '')
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
@@ -25,8 +25,8 @@ export const listRoutes = (params: { q?: string; activity?: string; difficulty?:
 };
 export const getRoute = (id: string) => get<{ route: Route }>(`/api/routes/${id}`);
 /** v0.8：按季节的路线推荐榜单（公共路线库，规则确定性排序；季节缺省按服务器当前月份） */
-export const getRecommendedRoutes = (season = '', limit = 6) => {
-  const query = [season ? `season=${encodeURIComponent(season)}` : '', limit ? `limit=${limit}` : ''].filter(Boolean).join('&');
+export const getRecommendedRoutes = (season = '', limit = 6, includeProfile = false) => {
+  const query = [includeProfile ? 'includeProfile=true' : '', season ? `season=${encodeURIComponent(season)}` : '', limit ? `limit=${limit}` : ''].filter(Boolean).join('&');
   return get<RecommendedRoutesResponse>(query ? `/api/routes/recommended?${query}` : '/api/routes/recommended');
 };
 export const parseBrief = (text: string) => post<{ brief: PlanBrief; hints: string[]; followUps: PlanResponse['followUps'] }>('/api/brief/parse', { text });

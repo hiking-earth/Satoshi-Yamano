@@ -10,14 +10,14 @@
         </view>
         <text>{{ side==='leftAvg' ? '左足' : '右足' }}</text>
       </view>
-      <view class="foot-key">{{ max.toFixed(0) }}<view class="foot-key-line" />0</view>
+      <view class="foot-key">{{ max.toFixed(0) }}<view class="foot-key-line" :style="{background:spectrum}" />0</view>
     </view>
     <view class="zone-list">
       <view class="line header"><text>区域</text><text>左 kPa</text><text>右 kPa</text></view>
       <view v-for="(z,i) in zones" :key="z.zone" class="line choice" :class="{active:chosen===i}" role="button" tabindex="0" :aria-pressed="chosen===i" @click="chosen=i" @keydown.enter.prevent="chosen=i" @keydown.space.prevent="chosen=i">
         <text>{{ z.label }}</text><AnimatedNumber :value="z.leftAvg.toFixed(1)" /><AnimatedNumber :value="z.rightAvg.toFixed(1)" />
       </view>
-      <view class="scale"><text>0</text><view class="spectrum" /><text>{{ max.toFixed(1) }} kPa</text></view>
+      <view class="scale"><text>0</text><view class="spectrum" :style="{background:spectrum}" /><text>{{ max.toFixed(1) }} kPa</text></view>
     </view>
   </view>
   <text v-else>暂无分区数据</text>
@@ -35,6 +35,7 @@ function color(value:number) {
   const fraction=max.value ? Math.max(0,value/max.value) : 0;
   return 'hsl('+(215-205*fraction)+', 78%, '+(55)+'%)';
 }
+const spectrum=computed(()=>'linear-gradient(to top,'+Array.from({length:11},(_,i)=>color(max.value*i/10)).join(',')+')')
 </script>
 <style scoped>
 .pressure,.feet,.scale { display:flex; align-items:center; justify-content:center; gap:16px; }
