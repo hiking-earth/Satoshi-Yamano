@@ -3,10 +3,10 @@
   新建行程（标题必填、可选关联路线与日期）、点击进入 pages/trip/detail 查看计划 vs 实际复盘。
   说明：旧链接 /pages/trips/trips 与 /pages/routes/routes?tab=trips 均到达本页；不改行程数据结构与复盘算法。 -->
 <template>
-  <PageShell active="routes" :version="version">
+  <PageShell :active="from === 'mine' ? 'account' : 'routes'" :version="version">
     <PageHeader icon="flag" eyebrow="TRIPS & REVIEW" title="行程与复盘" desc="计划 vs 实际用于个人复盘；记录实际里程、爬升、耗时与感受，生成改进建议。">
       <template #actions>
-        <AppButton variant="ghost" size="md" icon="back" @click="goBack">返回路线</AppButton>
+        <AppButton variant="ghost" size="md" icon="back" @click="goBack">{{ from === 'mine' ? '返回我的' : '返回路线' }}</AppButton>
         <AppButton variant="primary" size="md" icon="plus" @click="tripFormOpen = !tripFormOpen">{{ tripFormOpen ? '收起' : '新建行程' }}</AppButton>
       </template>
     </PageHeader>
@@ -57,7 +57,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import AppCard from '@/components/ui/AppCard.vue';
@@ -72,6 +73,29 @@ import { navigateBackSafe, navigateSafe, withQuery } from '@/services/nav';
 import type { Route, Trip } from '@/types';
 
 const version = ref('v0.0.3');
+/** 来源语义：mine=我的页进入（高亮「我的」/返回我的）；routes=路线页「我的路线」进入（高亮「路线」/返回路线）；缺失或非法回退 routes */
+const from = ref<'mine' | 'routes'>('routes');
+
+function normalizeFrom(raw: string | undefined | null): 'mine' | 'routes' {
+  return raw === 'mine' ? 'mine' : 'routes';
+}
+/** onLoad / SPA 复用同页 hash 变化时都按最新 from 同步，不新增历史 */
+function syncFromHash(): void {
+  // #ifndef H5
+  return;
+  // #endif
+  // #ifdef H5
+  if (typeof window === 'undefined') return;
+  const hash = window.location.hash || '';
+  const qIndex = hash.indexOf('?');
+  from.value = qIndex >= 0 ? normalizeFrom(new URLSearchParams(hash.slice(qIndex + 1)).get('from')) : 'routes';
+  // #endif
+}
+onLoad((options: Record<string, string> | undefined) => {
+  from.value = normalizeFrom(options?.from);
+});
+onShow(() => { syncFromHash(); });
+
 const trips = ref<Trip[]>([]);
 const loadingTrips = ref(true);
 const errorTrips = ref('');
@@ -125,8 +149,14 @@ function openTrip(id: string): void {
   navigateSafe(withQuery('/pages/trip/detail', { id }));
 }
 function goBack(): void {
-  navigateBackSafe('/pages/routes/routes');
+  if (from.value === 'mine') {
+    navigateBackSafe('/pages/account/account');
+    return;
+  }
+  // 从「我的路线」进入时恢复到该分段（而非默认路线库）
+  navigateBackSafe('/pages/routes/routes?tab=mine');
 }
+let onHash: (() => void) | null = null;
 onMounted(async () => {
   try {
     const [meta, routes] = await Promise.all([getMeta(), listRoutes()]);
@@ -134,6 +164,15 @@ onMounted(async () => {
     library.value = routes.routes || [];
   } catch { /* 路线选择非阻塞 */ }
   await loadTrips();
+  // #ifdef H5
+  onHash = () => syncFromHash();
+  window.addEventListener('hashchange', onHash);
+  // #endif
+});
+onUnmounted(() => {
+  // #ifdef H5
+  if (onHash) window.removeEventListener('hashchange', onHash);
+  // #endif
 });
 </script>
 

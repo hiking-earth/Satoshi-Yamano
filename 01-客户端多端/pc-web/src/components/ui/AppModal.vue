@@ -12,6 +12,7 @@
     :position="asSheet ? 'bottom' : 'center'"
     :close-on-click-modal="false"
     :safe-area-inset-bottom="asSheet"
+    :z-index="300"
     :lock-scroll="true"
     :lazy-render="true"
     :duration="motionOff() ? 0 : 280"
@@ -26,7 +27,7 @@
       <view class="app-modal-head">
         <text class="app-modal-title">{{ title }}</text>
         <view class="app-modal-close" role="button" data-kbd-own="true" tabindex="0" aria-label="关闭" @click="requestClose" @keydown.enter.prevent="requestClose" @keydown.space.prevent="requestClose">
-          <UniIcons type="close" :size="18" color="#a7b5aa" />
+          <UniIcons type="close" :size="18" color="currentColor" />
         </view>
       </view>
       <view class="app-modal-body">
@@ -224,13 +225,15 @@ defineExpose({ requestClose });
   background: rgba(255, 255, 255, 0.06);
 }
 .app-modal-body {
+  /* 底部弹层：正文底部预留 16px，确保滚动到底时提交/取消按钮完整可见（安全区由 wd-popup safe-area 统一让一次） */
   padding: 8px 20px 16px;
   overflow-y: auto;
   flex: 1 1 auto;
   min-height: 0;
 }
 .app-modal-footer {
-  padding: 12px 20px 16px;
+  /* 底部弹层吸底按钮区：z-index 300 的弹层整体高于底栏(80)，底栏不会遮挡点击 */
+  padding: 12px 20px calc(16px + var(--syz-safe-bottom));
   border-top: 1px solid var(--he-color-border);
   display: flex;
   gap: 12px;

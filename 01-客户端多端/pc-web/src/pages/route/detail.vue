@@ -21,7 +21,7 @@
         <template #actions>
           <AppButton variant="ghost" size="md" icon="location" @click="viewOnGlobe">在地球上查看</AppButton>
           <AppButton variant="ghost" size="md" icon="star" :loading="collecting" :disabled="collected" @click="collectRoute">{{ collected ? '已收录' : '收录到我的路线' }}</AppButton>
-          <AppButton variant="primary" size="md" icon="paperplane" @click="goPlan">带入规划</AppButton>
+          <AppButton class="detail-head-plan" variant="primary" size="md" icon="paperplane" @click="goPlan">带入规划</AppButton>
         </template>
       </PageHeader>
       <view class="chip-row lead-chips">
@@ -201,11 +201,13 @@ onLoad((query) => {
 .bullet-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .bullet-line { display: block; font-size: var(--he-fs-13); line-height: var(--he-leading-zh); color: var(--he-color-body-soft); }
 .uncertainty { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
-.uncertainty-label { font-size: var(--he-fs-12); color: #854400; }
-.sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 10px 16px calc(10px + var(--syz-safe-bottom)); background: #FFFDF7; border-top: 1px solid var(--he-color-border); backdrop-filter: var(--he-glass-filter); }
+.uncertainty-label { font-size: var(--he-fs-12); font-weight: 600; color: var(--he-color-caution); }
+/* v0.9：桌面只保留页头一处「带入规划」主入口（吸底条仅移动端使用）；移动端相反，保留吸底主操作 */
+.sticky-cta { display: none; }
 @media (max-width: 900px) {
+  .detail-head-plan { display: none !important; }
   /* 固定操作位于导航上方，安全区只计算一次。 */
-  .sticky-cta { bottom: calc(86px + var(--syz-safe-bottom)); left: 10px; right: 10px; padding: 6px; gap: 6px; border: 2px solid #14261C; border-radius: 24px; background: #FFFDF7; }
+  .sticky-cta { display: flex; position: fixed; left: 10px; right: 10px; bottom: calc(86px + var(--syz-safe-bottom)); z-index: 30; justify-content: center; align-items: center; padding: 6px; gap: 6px; border: 2px solid var(--he-color-border); border-radius: 24px; background: var(--he-color-panel); border-top: 2px solid var(--he-color-border); backdrop-filter: var(--he-glass-filter); }
 }
 @media (max-width: 767px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

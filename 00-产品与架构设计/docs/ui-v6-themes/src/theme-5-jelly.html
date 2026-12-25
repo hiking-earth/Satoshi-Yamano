@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>T5 果冻千禧 Jelly Y2K · 首页</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#111}
+body{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+svg{display:block}
+.board{position:relative;width:1200px;height:920px;overflow:hidden;background:radial-gradient(520px 460px at 88% 8%,#FFE3F4 0%,transparent 66%),radial-gradient(560px 500px at 4% 92%,#DDF4FF 0%,transparent 66%),linear-gradient(150deg,#F1EDFF,#FFE9F6 55%,#E6F7FF);}
+.phone{position:absolute;left:56px;top:29px;width:408px;height:862px;border-radius:58px;padding:9px;background:#fff;box-shadow:0 0 0 3px #2a1e5c,10px 12px 0 rgba(42,30,92,.92),0 30px 60px rgba(120,90,200,.25);}
+.screen{position:relative;width:390px;height:844px;border-radius:49px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(165deg,#f6f2ff 0%,#ffeaf7 50%,#e8f8ff 100%);}
+.statusbar{height:46px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:14px 24px 0;font-size:13px;font-weight:600;color:#2a1e5c;font-weight:800;font-family:"Arial Rounded MT Bold","DIN Alternate",sans-serif;}
+.statusbar .si{display:flex;gap:6px;align-items:center}
+.statusbar .si svg{width:14px;height:14px}
+.stage{position:relative;height:318px;flex:none;overflow:hidden;background:transparent;}
+.stage-bg{position:absolute;inset:0;width:100%;height:100%}
+.stage-top{position:absolute;z-index:5;top:6px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;letter-spacing:.04em;color:#2a1e5c;font-weight:900;letter-spacing:.02em;font-size:14.5px;}
+.logo{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(140deg,#ff8acb,#b79cff);color:#fff;border:2px solid #2a1e5c;box-shadow:2px 2px 0 #2a1e5c;}
+.logo svg{width:17px;height:17px}
+.stage-ava{width:28px;height:28px;display:grid;place-items:center;font-size:11px;font-weight:800;border-radius:50%;background:#fff;border:2px solid #2a1e5c;color:#2a1e5c;box-shadow:2px 2px 0 #2a1e5c;}
+.globe{position:absolute;z-index:2;left:50%;top:50px;width:220px;height:220px;transform:translateX(-50%)}
+.globe svg{width:100%;height:100%}
+.pin{position:absolute;z-index:4;display:flex;align-items:center;gap:5px;padding:4px 8px;font-size:9.5px;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.94);border:2px solid #2a1e5c;border-radius:999px;color:#2a1e5c;box-shadow:3px 3px 0 #2a1e5c;font-weight:800;}
+.pin i{width:6px;height:6px;display:block;flex:none;border-radius:50%;background:linear-gradient(135deg,#ff7bc5,#ff9a5a);border:1.5px solid #2a1e5c;}
+.pin.p1{left:22px;top:164px}
+.pin.p2{right:12px;top:208px}
+.zoomstack{position:absolute;z-index:5;right:12px;top:60px;display:flex;flex-direction:column;gap:6px}
+.zoomstack b{width:30px;height:30px;display:grid;place-items:center;font-size:12px;font-weight:700;border-radius:50%;background:#fff;border:2px solid #2a1e5c;color:#2a1e5c;box-shadow:2px 2px 0 #2a1e5c;}
+.zoomstack b svg{width:14px;height:14px}
+.scalebar{position:absolute;z-index:5;left:14px;bottom:12px;font-size:8.5px;color:#2a1e5c;font-weight:700;font-family:"SF Mono",monospace;font-size:8px;}
+.scalebar i{display:block;width:56px;height:4px;margin-top:2px;background:repeating-linear-gradient(90deg,#2a1e5c 0 7px,transparent 7px 11px);height:4px;border-radius:0;}
+.hint{position:absolute;z-index:5;left:50%;bottom:12px;transform:translateX(-50%);font-size:8.5px;white-space:nowrap;color:#2a1e5c;background:rgba(255,255,255,.86);border:2px solid #2a1e5c;border-radius:999px;padding:4px 9px;font-weight:700;font-size:8px;box-shadow:2px 2px 0 #2a1e5c;}
+.agent{position:relative;z-index:6;flex:1;min-height:0;margin-top:-14px;padding:8px 14px 6px;display:flex;flex-direction:column;background:rgba(255,255,255,.88);border-top:2.5px solid #2a1e5c;border-radius:34px 34px 0 0;backdrop-filter:blur(12px);box-shadow:0 -8px 26px rgba(150,110,255,.18);}
+.grab{width:38px;height:4px;margin:0 auto 6px;flex:none;border-radius:99px;background:rgba(42,30,92,.24);}
+.ahead{flex:none;height:30px;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.atitle{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#2a1e5c;font-weight:900;font-size:13px;}
+.atitle em{font-style:normal;font-weight:500;font-size:10px;opacity:.65}
+.adot{width:7px;height:7px;display:block;flex:none;border-radius:50%;background:linear-gradient(135deg,#ff7bc5,#ff9a5a);border:1.5px solid #2a1e5c;}
+.achips{display:flex;gap:5px;align-items:center}
+.achips span{font-size:8.5px;font-weight:700;padding:3px 7px;background:linear-gradient(135deg,#ff7bc5,#c9a6ff);color:#fff;border:1.5px solid #2a1e5c;border-radius:999px;box-shadow:2px 2px 0 #2a1e5c;font-weight:800;font-size:8px;}
+.achips .newchat{background:#fff;color:#2a1e5c;border:1.5px solid #2a1e5c;border-radius:999px;box-shadow:2px 2px 0 #2a1e5c;font-weight:700;}
+.msgs{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+.u-msg{align-self:flex-end;max-width:80%;padding:7px 11px;font-size:11px;line-height:1.45;background:linear-gradient(135deg,#ff8acb,#b79cff);color:#fff;border:2px solid #2a1e5c;border-radius:18px 18px 6px 18px;box-shadow:2px 2px 0 #2a1e5c;font-weight:700;}
+.a-msg{align-self:flex-start;max-width:94%;padding:8px 10px;font-size:10.5px;line-height:1.5;background:#fff;border:2px solid #2a1e5c;border-radius:18px 18px 18px 6px;box-shadow:3px 3px 0 #2a1e5c;color:#2a1e5c;}
+.a-msg p{color:#2a1e5c;font-weight:500;}
+.rcard{margin-top:6px;padding:8px 9px;background:linear-gradient(160deg,#fff6fd,#f1f0ff);border:2px solid #2a1e5c;border-radius:16px;box-shadow:3px 3px 0 rgba(42,30,92,.88);}
+.rc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.rc-top b{display:block;font-size:12px;font-weight:800;color:#2a1e5c;font-weight:900;}
+.rc-top span{display:block;margin-top:2px;font-size:8.5px;color:#6b5fa8;font-family:"SF Mono",monospace;font-size:8px;}
+.rscore{flex:none;min-width:34px;height:34px;display:grid;place-items:center;font-size:17px;font-weight:800;background:linear-gradient(135deg,#ffe27a,#ff9a5a);color:#2a1e5c;border:2px solid #2a1e5c;border-radius:12px;box-shadow:2px 2px 0 #2a1e5c;font-family:"Arial Rounded MT Bold","DIN Alternate",sans-serif;}
+.rc-tags{display:flex;gap:4px;margin-top:6px}
+.rc-tags i{font-style:normal;font-size:8px;font-weight:700;padding:2px 6px;background:#e7fff3;border:1.5px solid #2a1e5c;border-radius:999px;color:#147a54;font-weight:800;}
+.rc-actions{display:flex;gap:5px;margin-top:7px}
+.rc-actions span{font-size:8.5px;font-weight:700;padding:4px 8px;white-space:nowrap;background:#fff;border:1.5px solid #2a1e5c;border-radius:999px;color:#2a1e5c;box-shadow:1.5px 1.5px 0 #2a1e5c;font-weight:800;}
+.rc-actions .pri{background:linear-gradient(135deg,#ff7bc5,#ff9a5a);color:#fff;border:1.5px solid #2a1e5c;box-shadow:1.5px 1.5px 0 #2a1e5c;}
+.inputrow{flex:none;height:46px;display:flex;align-items:center;gap:6px;margin-top:4px}
+.ibtn{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:50%;background:#fff;border:2px solid #2a1e5c;color:#2a1e5c;box-shadow:2px 2px 0 #2a1e5c;}
+.ibtn svg{width:16px;height:16px}
+.ifield{flex:1;height:38px;display:flex;align-items:center;padding:0 12px;font-size:10.5px;white-space:nowrap;overflow:hidden;border-radius:999px;background:#fff;border:2px solid #2a1e5c;color:#8b82b8;box-shadow:inset 2px 2px 0 rgba(42,30,92,.08);font-weight:600;}
+.tabbar{flex:none;height:60px;margin:6px 12px 10px;display:flex;align-items:center;justify-content:space-around;padding:0 6px;background:#fff;border:2.5px solid #2a1e5c;border-radius:999px;box-shadow:4px 4px 0 #2a1e5c;height:60px;}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:8.5px;font-weight:600;width:54px;color:#8b82b8;font-weight:700;padding:3px 0;}
+.tab svg{width:18px;height:18px}
+.tab.on{background:#ffe9f6;border:2px solid #2a1e5c;border-radius:999px;color:#2a1e5c;font-weight:900;padding:4px 6px;}
+/* 右侧风格说明区（布局通用，配色随主题覆盖） */
+.info{position:absolute;left:512px;top:29px;width:632px;height:862px;padding:34px 34px 26px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+.i-top{display:flex;justify-content:space-between;align-items:center;font:600 10px "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em}
+.i-tag{font-size:10px;letter-spacing:.06em;padding:4px 10px;border-radius:999px}
+.i-head h1{font-size:60px;line-height:1.08;font-weight:800;letter-spacing:.02em}
+.i-en{margin-top:6px;font:600 12px "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.22em}
+.i-desc{font-size:13.5px;line-height:1.85;max-width:548px}
+.i-block h3{font-size:11px;font-weight:700;letter-spacing:.08em;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.i-block h3 small{font:500 9px "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.12em;opacity:.55}
+.sw-row{display:flex;gap:8px}
+.sw{flex:1;height:62px;padding:7px 8px;display:flex;flex-direction:column;justify-content:flex-end;font-size:9px;font-weight:700;line-height:1.35}
+.sw b{display:block;font-weight:700}
+.sw span{font:500 8px "SF Mono",ui-monospace,Menlo,monospace;opacity:.82}
+.i-type{display:flex;gap:16px;align-items:center}
+.i-tsample{flex:none;font-size:30px;line-height:1.15;white-space:nowrap}
+.i-type p{font-size:11px;line-height:1.65;opacity:.75}
+.traits{display:flex;flex-wrap:wrap;gap:7px}
+.traits span{font-size:11px;font-weight:700;padding:5px 11px}
+.i-use{font-size:11.5px;line-height:1.65;padding:10px 12px;border-left:2px solid currentColor;background:rgba(127,127,127,.08)}
+.i-foot{margin-top:auto;font-size:10.5px;line-height:1.5;padding-top:12px;border-top:1px solid currentColor;opacity:.72}
+.info{background:rgba(255,255,255,.72);border:2.5px solid #2a1e5c;border-radius:34px;box-shadow:8px 8px 0 #2a1e5c;color:#2a1e5c;backdrop-filter:blur(10px)}.i-no{color:#ff5fb0;font-family:"SF Mono",monospace}.i-tag{background:linear-gradient(135deg,#ff7bc5,#c9a6ff);color:#fff;border:2px solid #2a1e5c;border-radius:999px;box-shadow:2px 2px 0 #2a1e5c;font-weight:800}.i-head h1{font-weight:900;letter-spacing:.02em;color:#2a1e5c;font-size:58px}.i-en{color:#ff5fb0;letter-spacing:.18em}.i-desc{color:#4d4380;font-weight:500}.i-block h3{color:#2a1e5c;font-weight:800}.sw{border:2px solid #2a1e5c;border-radius:16px;color:#2a1e5c;box-shadow:2px 2px 0 #2a1e5c}.sw.sw-d{color:#fff}.i-tsample{font-weight:900;color:#2a1e5c;font-size:30px}.i-type p{color:#4d4380}.traits span{background:linear-gradient(135deg,#fff3b0,#ffd9ec);border:2px solid #2a1e5c;border-radius:999px;color:#2a1e5c;box-shadow:2px 2px 0 #2a1e5c;font-weight:800}.i-foot{border-color:rgba(42,30,92,.25);color:#4d4380}
+</style></head><body>
+<div class="board">
+  <div class="phone">
+    <div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.2 5.2l1.8 1.8M17 17l1.8 1.8M5.2 18.8 7 17M17 7l1.8-1.8"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3Z"/></svg></span></div>
+      <div class="stage">
+        <svg class="stage-bg" viewBox="0 0 390 318" preserveAspectRatio="none">
+<defs>
+<linearGradient id="jySky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e2ff"/><stop offset=".45" stop-color="#ffd9f2"/><stop offset="1" stop-color="#d8f3ff"/></linearGradient>
+<linearGradient id="jyHill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ff0d0"/><stop offset="1" stop-color="#6fd6e8"/></linearGradient>
+</defs>
+<rect width="390" height="318" fill="url(#jySky)"/>
+<circle cx="322" cy="58" r="42" fill="#fff3a8" opacity=".9"/><circle cx="322" cy="58" r="28" fill="#fff" opacity=".55"/>
+<g fill="#fff" opacity=".85"><ellipse cx="70" cy="86" rx="34" ry="14"/><ellipse cx="96" cy="78" rx="22" ry="14"/><ellipse cx="300" cy="196" rx="28" ry="11"/></g>
+<path d="M-10 280 C60 244 130 262 200 250 C270 238 330 262 400 244 V330 H-10Z" fill="url(#jyHill)" opacity=".8"/>
+<path d="M-10 300 C80 276 170 292 250 280 C310 272 360 284 400 276 V330 H-10Z" fill="#8f9cff" opacity=".45"/>
+<g fill="#fff"><path d="M60 50l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/><path d="M338 148l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5Z"/><path d="M40 210l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/></g>
+<g fill="#ff8acb"><path d="M110 128l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/></g>
+<g fill="#7bd8ff"><path d="M288 86l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/></g>
+</svg>
+        <div class="stage-top">
+          <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19.5 8.8 8l3.6 6 2.2-3.4 6.9 8.9H2.5Z"/><circle cx="17.2" cy="6" r="1.7"/></svg></span><span>山野智途</span></div>
+          <div class="stage-ava">野</div>
+        </div>
+        <div class="globe"><svg viewBox="0 0 240 240">
+<defs>
+<radialGradient id="jyOcean" cx="34%" cy="28%" r="82%"><stop offset="0" stop-color="#e9fff4"/><stop offset="42%" stop-color="#9af0d6"/><stop offset="78%" stop-color="#7cc9ff"/><stop offset="100%" stop-color="#a99bff"/></radialGradient>
+<linearGradient id="jyLand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="55%" stop-color="#fff3a8"/><stop offset="100%" stop-color="#ffb7e2"/></linearGradient>
+<radialGradient id="jyGlow" cx="50%" cy="50%" r="50%"><stop offset="70%" stop-color="#ff8acb" stop-opacity=".35"/><stop offset="100%" stop-color="#ff8acb" stop-opacity="0"/></radialGradient>
+<clipPath id="clipJy"><circle cx="120" cy="120" r="96"/></clipPath>
+</defs>
+<circle cx="120" cy="120" r="120" fill="url(#jyGlow)"/>
+<circle cx="120" cy="120" r="96" fill="url(#jyOcean)"/>
+<g clip-path="url(#clipJy)">
+<path d="M62 58c20-19 58-20 76-4 14 13 6 29 20 39 15 10 29 20 25 40-4 19-27 21-35 38-7 15-6 31-23 34-18 3-27-16-29-32-3-18-20-25-21-44-1-19-8-51-13-71Z" fill="url(#jyLand)" opacity=".96"/>
+<path d="M164 58c14-6 30 3 33 18s-4 27-16 30-24-9-25-23 0-19 8-25Z" fill="url(#jyLand)" opacity=".94"/>
+<path d="M56 164c11-4 21 5 24 16s-4 22-14 24-20-8-21-20 2-17 11-20Z" fill="url(#jyLand)" opacity=".9"/>
+<ellipse cx="84" cy="66" rx="48" ry="26" fill="#fff" opacity=".55" transform="rotate(-24 84 66)"/>
+<ellipse cx="150" cy="176" rx="34" ry="16" fill="#fff" opacity=".28"/>
+<path d="M68 148 Q116 96 172 118" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/>
+<circle cx="68" cy="148" r="8" fill="#ff8acb" stroke="#fff" stroke-width="3"/><circle cx="172" cy="118" r="7" fill="#ffd447" stroke="#fff" stroke-width="3"/>
+</g>
+<circle cx="120" cy="120" r="96" fill="none" stroke="#fff" stroke-width="5"/>
+<circle cx="120" cy="120" r="99" fill="none" stroke="#2a1e5c" stroke-width="2.5"/>
+</svg></div>
+        <div class="pin p1"><i></i>香山 · 92</div>
+        <div class="pin p2"><i></i>麦理浩径 · 94</div>
+        <div class="zoomstack">
+          <b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></b><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></b><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 4-8 4-8-4 8-4Z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></b><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></b>
+        </div>
+        <div class="scalebar">5 km<i></i></div>
+        <div class="hint">拖拽旋转 · 放大进入街道图</div>
+      </div>
+      <div class="agent">
+        <div class="grab"></div>
+        <div class="ahead">
+          <div class="atitle"><span class="adot"></span>山野搭子 <em>· AI 路线助手</em></div>
+          <div class="achips"><span class="mode">规则引擎</span><span class="newchat">新对话</span></div>
+        </div>
+        <div class="msgs">
+          <div class="u-msg">周末想在北京周边徒步半天，新手，预算 500</div>
+          <div class="a-msg">
+            <p>给你挑了条稳妥的：香山经典环线，地铁可达、补给明确，适合第一次半日徒步。</p>
+            <div class="rcard">
+              <div class="rc-top"><div><b>香山 · 经典环线</b><span>6.8 km · 爬升 320 m · 2.5 h</span></div><div class="rscore">92</div></div>
+              <div class="rc-tags"><i>稳妥</i><i>新手友好</i><i>半日</i></div>
+              <div class="rc-actions"><span class="pri">在地球上查看</span><span>查看详情</span><span>收录</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="inputrow">
+          <div class="ibtn cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4V8Z"/><circle cx="12" cy="13" r="3.2"/></svg></div>
+          <div class="ifield">说点什么，或按住麦克风</div>
+          <div class="ibtn mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
+          <div class="ibtn send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-6-7-2Z"/></svg></div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2Z"/></svg>地球</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3Z"/></svg>规划</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.8"/></svg>路线</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V7a5 5 0 0 1 10 0v1"/><rect x="4.5" y="8" width="15" height="12" rx="4"/><path d="M9 13h6M9 16.5h4"/></svg>装备</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>论坛</div>
+      </div>
+    </div>
+  </div>
+  <aside class="info">
+    <div class="i-top"><span class="i-no">T5 / 05</span><span class="i-tag">新主题提案 · 可与「山野汽水」切换</span></div>
+    <div class="i-head"><h1>果冻千禧</h1><div class="i-en">JELLY Y2K · LIGHT</div></div>
+    <p class="i-desc">多巴胺糖果色：香芋紫、泡泡粉、天空蓝与薄荷渐变，果冻高光球体、白色厚描边与千禧贴纸星星。甜酷、张扬、元气爆棚。</p>
+    <div class="i-block"><h3>配色 <small>PALETTE</small></h3><div class="sw-row"><div class="sw" style="background:#EDE9FF"><b>香芋底</b><span>#EDE9FF</span></div><div class="sw" style="background:#FF7BC5"><b>泡泡粉</b><span>#FF7BC5</span></div><div class="sw" style="background:#7BD8FF"><b>天空蓝</b><span>#7BD8FF</span></div><div class="sw" style="background:#8DF5C8"><b>薄荷</b><span>#8DF5C8</span></div><div class="sw" style="background:#FFF07A"><b>柠檬</b><span>#FFF07A</span></div><div class="sw sw-d" style="background:#2A1E5C"><b>墨紫</b><span>#2A1E5C</span></div></div></div>
+    <div class="i-block"><h3>字体与形态 <small>TYPE &amp; SHAPE</small></h3><div class="i-type"><div class="i-tsample"><span style="font-weight:900;letter-spacing:.01em">多巴胺出发！</span></div><p>PingFang 900 超粗标题 + Arial Rounded 圆体数字；全胶囊 999 圆角、2–2.5px 墨紫描边 + 3px 硬投影，渐变只用于按钮/气泡/球体。</p></div></div>
+    <div class="i-block"><h3>风格要点 <small>KEY TRAITS</small></h3><div class="traits"><span>多巴胺渐变</span><span>果冻高光</span><span>千禧贴纸</span><span>圆润泡泡</span></div></div>
+    <div class="i-use">适合：年轻女性/学生拉新、节日与活动限定皮肤。注意：高饱和渐变只做局部，正文区域保持白底与墨紫字。</div>
+    <div class="i-foot">布局与功能保持不变 · 仅替换视觉皮肤（组件 / 地球 / 2D 街道图 / 插画）</div>
+  </aside>
+</div>
+</body></html>

@@ -9,24 +9,28 @@
 
     <AppNotice tone="warn" :text="disclaimer" />
 
+    <!-- v0.9：5 种运动类型提升为全宽顶部条（桌面全部可见/可换行；移动端横向滑动 + 渐隐 + snap），下方再做参数/结果两栏 -->
+    <AppCard class="sport-bar">
+      <view class="sport-bar-head">
+        <text class="sport-bar-title">活动类型</text>
+        <text class="sport-bar-hint">5 种运动 · 横向滑动切换</text>
+      </view>
+      <view class="sport-scroll" role="tablist" aria-label="活动类型">
+        <view class="sport-row">
+          <view
+            v-for="s in sportOptions" :key="s.key" class="sport-chip" :class="{ on: state.activity === s.key }"
+            role="tab" tabindex="0" :aria-selected="state.activity === s.key ? 'true' : 'false'"
+            @click="selectSport(s.key)" @keydown.enter.prevent="selectSport(s.key)"
+          >{{ s.label }}</view>
+        </view>
+      </view>
+      <text class="sport-note">{{ currentSport.note }}</text>
+    </AppCard>
+
     <view class="insole-layout">
       <view class="insole-left">
         <AppCard>
           <SectionTitle icon="tune" title="模拟参数" size="sm" />
-          <view class="field">
-            <text class="field-label">活动类型（横向滑动切换 5 种运动）</text>
-            <!-- 横向滑动：H5 用 overflow-x auto（uni scroll-view 在 H5 下滚动内部节点易报错），小程序端同属可滚动容器 -->
-            <view class="sport-scroll" role="tablist" aria-label="活动类型">
-              <view class="sport-row">
-                <view
-                  v-for="s in sportOptions" :key="s.key" class="sport-chip" :class="{ on: state.activity === s.key }"
-                  role="tab" tabindex="0" :aria-selected="state.activity === s.key ? 'true' : 'false'"
-                  @click="selectSport(s.key)" @keydown.enter.prevent="selectSport(s.key)"
-                >{{ s.label }}</view>
-              </view>
-            </view>
-            <text class="sport-note">{{ currentSport.note }}</text>
-          </view>
           <view class="field">
             <text class="field-label">模拟时长（秒，30–1800）</text>
             <view class="chip-row">
@@ -121,7 +125,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
@@ -219,6 +223,17 @@ async function generate(): Promise<void> {
     state.selectedId = res.session.id;
     markDirty('insole');
     showToast('模拟会话已生成', 'success');
+    // 移动端生成后自动滚动到结果区顶部，避免用户停留在参数卡看不到新结果（不改变数据逻辑）
+    // #ifdef H5
+    if (typeof window !== 'undefined' && window.innerWidth <= 959) {
+      nextTick(() => {
+        const el = document.querySelector('.insole-right');
+        if (el && typeof (el as HTMLElement).scrollIntoView === 'function') {
+          (el as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
+    // #endif
   } catch (err) {
     error.value = err instanceof Error ? err.message : '模拟生成失败，请重试';
   } finally {
@@ -252,11 +267,15 @@ onShow(() => {
 </script>
 
 <style scoped>
-.insole-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 12px; }
+.sport-bar { margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.sport-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sport-bar-title { font-size: 13px; font-weight: 700; color: var(--he-color-text); }
+.sport-bar-hint { font-size: 11px; font-weight: 500; color: var(--he-color-muted); }
+.insole-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 0; }
 .insole-left { position: sticky; top: 88px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .insole-right { min-width: 0; }
-.field { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
-.field-label { font-size: var(--he-fs-12); color: var(--he-color-muted); }
+.field { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.field-label { font-size: 13px; font-weight: 700; color: var(--he-color-text); }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .seed-row { display: flex; gap: 8px; align-items: center; }
 .seed-row :deep(.wd-input) { flex: 1; }
@@ -279,8 +298,14 @@ onShow(() => {
 .balance-note { display: block; margin-top: 6px; }
 .hint-list { display: flex; flex-direction: column; gap: 6px; }
 .disclaimer-text { display: block; font-size: var(--he-fs-11); line-height: 1.6; color: var(--he-color-muted); margin-top: 8px; }
+@media (min-width: 960px) {
+  /* 桌面：5 种运动全宽展示（允许换行，不截断、不依赖横滑） */
+  .sport-scroll { overflow-x: visible; }
+  .sport-row { flex-wrap: wrap; padding-right: 0; }
+  .sport-bar-hint { display: none; }
+}
 @media (max-width: 1199px) and (min-width: 960px) {
-  .insole-layout { grid-template-columns: 320px minmax(0, 1fr); gap: 16px; }
+  .insole-layout { grid-template-columns: 300px minmax(0, 1fr); gap: 16px; }
 }
 @media (max-width: 959px) {
   .insole-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -291,12 +316,13 @@ onShow(() => {
   .secondary-metrics { grid-template-columns: minmax(0, 1fr); }
 }
 .detail-head { gap:12px; flex-wrap:wrap; }
-.secondary-metrics .metric-sub { font-size:12px; color:#3B5540; }
-.session-row { transition:background-color .2s; }
-.session-row.on { background:#EAF8CE !important; }
-.sport-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.sport-row { display: flex; flex-wrap: nowrap; gap: 6px; padding-bottom: 4px; }
-.sport-chip { flex: none; min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-.sport-chip.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
-.sport-note { font-size: 11px; color: var(--he-color-muted); line-height: 1.5; display: block; margin-top: 2px; }
+.secondary-metrics .metric-sub { font-size: 12px; font-weight: 500; color: var(--he-color-body-soft, var(--he-color-muted)); }
+.session-row { transition: background-color .2s; }
+.session-row.on { background: var(--he-color-soft-accent, var(--he-color-surface)) !important; border-color: var(--he-color-border); }
+/* 横向滑动容器：overflow-x auto + snap；左右渐隐由 hscroll 监听（仅在对应方向还有内容时显示） */
+.sport-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scrollbar-width: none; }
+.sport-row { display: flex; flex-wrap: nowrap; gap: 6px; padding: 2px 12px 4px 2px; }
+.sport-chip { flex: none; scroll-snap-align: start; min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sport-chip.on { background: var(--he-color-accent); color: var(--he-color-on-accent); box-shadow: 1.5px 1.5px 0 var(--pop-ink); font-weight: 700; }
+.sport-note { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.55; display: block; margin-top: 2px; text-wrap: pretty; }
 </style>

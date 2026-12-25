@@ -131,3 +131,10 @@
 - 后端：新增 `GET /api/routes/recommended`、`GET /api/gear/library`；我的路线字段校验与部分更新；装备类别统一映射；Agent 组合意图与自动落库去重；足垫 activity 扩展；pytest 40 passed。
 - 演示层：demo-gear-library、推荐榜规则、装备库/榜单接口、5 运动模拟、组合 Agent 落库同步；种子保持。
 - 验证：vue-tsc 0 错、单测 4/4、pytest 40、H5 与小程序构建通过（AppID 不变）；v08_smoke 63/63、v04_smoke 34/34、v07_air_white 28/28；截图归档 docs/v0.8-restructure/renders/。
+
+## 2026-12-24 v0.9 界面打磨（P0–P4，版本号仍 v0.0.3）
+
+- P0：弹层/遮罩 z-index 300/299 高于底栏 80，登记路线弹窗底部可点、Esc 可关；推荐装备空态「去 AI 规划 / 去装备库」；导航按实际页面判重修复子页高亮拦截。
+- P1：路线/装备统一页头→Tab→搜索→筛选→统计→列表；行程来源 `from=mine|routes` 动态高亮/返回；首页桌面 440px 右栏、卡片头部与元信息分行、首屏两区可见（900 高各 2 张）；规划统一 1080px 容器、AI 两栏与首屏输入行、双模式 URL 同步；装备库三列精简卡片与单一免责声明；足垫全宽运动条与生成后滚动；我的页 960px 对齐+未登录完整分组；论坛三态空态；「生成方案」按实际数量标题；详情带入规划去重。
+- P2–P4：最小字号 11px、元信息 11.5px/500–600、数值+单位不拆行；新增 `--he-link` 等主题令牌并清除改动文件硬编码色（插画 SVG 除外）；分隔线/焦点环/装饰圆统一；搜索 50/44、表单 48/44、AI 输入 48、移动控件 ≥44、320 底栏 44px 等分；横向 chips 按溢出方向渐隐 + snap。
+- 验证：vue-tsc 0 错、单测 4/4、pytest 40 passed；H5 构建（`index--SN33PpX.js`）与小程序构建（AppID 不变）成功；新增 `tests/v09_polish.py` 73/73、v08_smoke 63/63、v04_smoke 34/34、v07_air_white 28/28；证据 `docs/v0.9-polish/acceptance-v0.9.md`、截图 `docs/v0.9-polish/renders/`。

@@ -7,8 +7,9 @@
   红线：规则引擎负责安全必需项与风险提示，AI 只做摘要不改判；平台不是导航、向导或救援机构。 -->
 <template>
   <PageShell active="plan" :version="version">
-    <!-- 移动端 AI 模式隐藏大页头，让聊天面板与输入行一屏可见（手动模式保留页头） -->
-    <PageHeader v-if="!isMobile || mode === 'manual'" icon="paperplane" eyebrow="PLANNER" title="规划" desc="AI 推荐可直接对话规划路线与装备；手动规划按条件生成三套方案。评分与安全提示由规则引擎计算。" />
+    <view class="plan-wrap">
+    <!-- v0.9：移动端 AI 模式也保留紧凑页头（标题+一行说明），不再隐藏 -->
+    <PageHeader :class="{ compact: isMobile && mode === 'ai' }" icon="paperplane" eyebrow="PLANNER" title="规划" desc="AI 推荐对话规划路线与装备；手动规划按条件匹配路线并生成方案。评分与安全提示由规则引擎计算。" />
 
     <view class="plan-mode-row">
       <view class="plan-mode-seg" role="tablist" aria-label="规划模式">
@@ -27,7 +28,7 @@
         <AppCard>
           <text class="pa-title">山野搭子 · AI 规划助手</text>
           <text class="pa-desc">可以让我：</text>
-          <text class="pa-line">· 只规划路线：说目的地、天数、体能，获得三套可解释方案；</text>
+          <text class="pa-line">· 只规划路线：说目的地、天数、体能，获得可解释的路线方案；</text>
           <text class="pa-line">· 只规划装备：说场景与预算，获得来源与不确定项清晰的装备建议；</text>
           <text class="pa-line">· 路线和装备一起：如「周末香山半天新手要带什么装备」。</text>
           <text class="pa-line">· 拍照识别装备：拍照 → 识别确认卡（低置信默认不勾选）→ 勾选批量入库；</text>
@@ -116,7 +117,7 @@
           <text v-if="hintRoute" class="pf-hint">已从「{{ hintRoute }}」带入，可调整条件后生成方案。</text>
           <text v-if="error" class="field-error">{{ error }}</text>
           <view class="pf-submit">
-            <AppButton variant="primary" size="lg" icon="paperplane" :loading="loading" loading-text="生成中…" :disabled="loading" @click="generate">生成三套方案</AppButton>
+            <AppButton variant="primary" size="lg" icon="paperplane" :loading="loading" loading-text="生成中…" :disabled="loading" @click="generate">生成方案</AppButton>
           </view>
         </AppCard>
       </view>
@@ -124,7 +125,7 @@
       <view v-else class="plan-result">
         <view class="pr-head">
           <view>
-            <text class="pr-title">为你生成 {{ result.options.length }} 套方案</text>
+            <text class="pr-title">{{ resultTitle }}</text>
             <text class="pr-sub">{{ result.summary?.headline || '规则引擎按匹配分排序，安全必需项与风险提示不可被 AI 改写。' }}</text>
           </view>
           <AppButton variant="ghost" size="sm" icon="undo" @click="backToForm">修改条件</AppButton>
@@ -258,11 +259,12 @@
         </template>
       </view>
     </view>
+    </view>
   </PageShell>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
@@ -332,6 +334,13 @@ const activeOption = computed<PlanOption | null>(() => {
   const options = result.value?.options || [];
   return options.find((item) => item.roleKey === activeRole.value) || options[0] || null;
 });
+/** 结果标题按后端实际返回数量展示：0 套给调整条件出口，1 套直接展示，2 套及以上才提示切换对比 */
+const resultTitle = computed(() => {
+  const count = result.value?.options.length || 0;
+  if (count === 0) return '暂无可用方案，请调整条件';
+  if (count === 1) return '为你匹配 1 套方案';
+  return `为你匹配 ${count} 套方案，可切换对比`;
+});
 const breakdownBars = computed(() => {
   const b = activeOption.value?.breakdown;
   if (!b) return [];
@@ -344,8 +353,42 @@ const breakdownBars = computed(() => {
   ];
 });
 
+/** 当前 hash 查询参数（H5）；非 H5 返回 null */
+function readHashParams(): URLSearchParams | null {
+  // #ifdef H5
+  if (typeof window !== 'undefined') {
+    const hash = window.location.hash || '';
+    const qIndex = hash.indexOf('?');
+    return new URLSearchParams(qIndex >= 0 ? hash.slice(qIndex + 1) : '');
+  }
+  // #endif
+  return null;
+}
+function paramsKey(modeValue: string, activity: string, routeName: string): string {
+  return [modeValue, activity, routeName].join('|');
+}
+/** 手动切模式时同步 URL 的 mode 并保留 activity/routeName 等其他参数（replaceState，不产生新历史） */
+function syncModeToUrl(next: PlanMode): void {
+  // #ifdef H5
+  if (typeof window === 'undefined') return;
+  const hash = window.location.hash || '';
+  const qIndex = hash.indexOf('?');
+  const path = (qIndex >= 0 ? hash.slice(0, qIndex) : hash).replace(/^#/, '') || '/pages/plan/plan';
+  const params = new URLSearchParams(qIndex >= 0 ? hash.slice(qIndex + 1) : '');
+  params.set('mode', next);
+  const url = `${window.location.pathname}${window.location.search}#${path}?${params.toString()}`;
+  try {
+    window.history.replaceState(window.history.state, '', url);
+  } catch {
+    window.location.replace(url);
+  }
+  // #endif
+}
 function switchMode(next: PlanMode): void {
+  if (mode.value === next) return;
   mode.value = next;
+  syncModeToUrl(next);
+  lastAppliedKey = paramsKey(next, String(readHashParams()?.get('activity') || ''), String(readHashParams()?.get('routeName') || ''));
 }
 function gearItemKey(item: GearItem): string {
   return `${activeRole.value || 'opt'}::${item.id}`;
@@ -477,24 +520,46 @@ function openDetail(): void {
   navigateSafe(withQuery('/pages/route/detail', { id: route.id }));
 }
 
+let lastAppliedKey = '';
 function applyModeFromOptions(options: Record<string, string> | undefined): void {
-  if (options?.mode === 'manual' || options?.mode === 'ai') mode.value = options.mode;
-  if (options?.mode === 'manual') {
-    // 从旧入口（如路线详情「带入规划」）进入时走手动规划并预填
-    if (options?.routeName) { hintRoute.value = options.routeName; mode.value = 'manual'; }
-  }
+  const rawMode = options?.mode === 'manual' || options?.mode === 'ai' ? options.mode : '';
+  if (rawMode) mode.value = rawMode;
+  // 从旧入口（如路线详情「带入规划」）进入且未带 mode 时走手动规划并预填，保持旧链接语义
+  if (!rawMode && options?.routeName) mode.value = 'manual';
   if (options?.activity && activities.includes(options.activity)) form.activity = options.activity;
-  if (options?.routeName && mode.value === 'ai' && !agentDraft.value) {
-    // AI 模式：只预填输入框，不自动发送
-    agentDraft.value = `帮我规划「${options.routeName}」${options.activity ? `（${options.activity}）` : ''}的路线和装备`.slice(0, 500);
+  applyRoutePrefill(options?.routeName || '', options?.activity || '');
+  lastAppliedKey = paramsKey(rawMode, options?.activity || '', options?.routeName || '');
+}
+/** 带入路线时只预填输入框（AI 模式）与提示（手动模式），不自动发送、不覆盖用户正在编辑的草稿 */
+function applyRoutePrefill(routeName: string, activity: string): void {
+  if (!routeName) return;
+  hintRoute.value = routeName;
+  if (mode.value === 'ai' && !agentDraft.value.trim()) {
+    agentDraft.value = `帮我规划「${routeName}」${activity ? `（${activity}）` : ''}的路线和装备`.slice(0, 500);
   }
 }
+/** H5 复用页面实例/同页 hash 切换时按 URL 同步参数：仅合法且变化的参数生效，相同参数不重放 */
+function applyParamsFromHash(): void {
+  const params = readHashParams();
+  if (!params) return;
+  const rawMode = params.get('mode') || '';
+  const activity = params.get('activity') || '';
+  const routeName = params.get('routeName') || '';
+  if (!rawMode && !activity && !routeName) return;
+  if (paramsKey(rawMode, activity, routeName) === lastAppliedKey) return;
+  lastAppliedKey = paramsKey(rawMode, activity, routeName);
+  if (rawMode === 'ai' || rawMode === 'manual') mode.value = rawMode;
+  if (activity && activities.includes(activity)) form.activity = activity;
+  applyRoutePrefill(routeName, activity);
+}
+function onHashChange(): void {
+  applyParamsFromHash();
+}
 onLoad((options: Record<string, string> | undefined) => {
-  // 兼容旧参数（无 mode 且有 routeName）：按手动规划带入，保持旧链接语义
   applyModeFromOptions(options);
-  if (!options?.mode && options?.routeName) mode.value = 'manual';
 });
 onShow(() => {
+  applyParamsFromHash();
   const text = takePlanningQuery();
   if (text) pendingQuery = text;
   if (pendingQuery) {
@@ -505,6 +570,9 @@ onShow(() => {
   if (mode.value === 'ai') void refreshRecent();
 });
 onMounted(async () => {
+  // #ifdef H5
+  window.addEventListener('hashchange', onHashChange);
+  // #endif
   try {
     const meta = await getMeta();
     version.value = meta.version;
@@ -518,56 +586,66 @@ async function refreshRecent(): Promise<void> {
     recentRoutes.value = (data.items || []).slice(0, 5);
   } catch { /* 忽略侧栏刷新失败 */ }
 }
+onUnmounted(() => {
+  // #ifdef H5
+  window.removeEventListener('hashchange', onHashChange);
+  // #endif
+});
 </script>
 
 <style scoped>
+/* v0.9：标题、模式行、表单与 AI 面板统一 1080px 居中容器，左边缘一致 */
+.plan-wrap { width: 100%; max-width: 1080px; margin: 0 auto; box-sizing: border-box; }
+/* 仅桌面去掉 56px 页面底部留白，使 AI 面板高度恰好贴合视口；移动保留 140px 让出底栏 */
+@media (min-width: 901px) { :deep(.page-body) { padding-bottom: 12px !important; } }
 .plan-mode-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .plan-mode-seg { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); border-radius: 18px; padding: 4px; box-shadow: 2px 2px 0 var(--pop-ink); min-width: 260px; }
-.plan-mode-item { min-height: 42px; padding: 0 18px; display: flex; align-items: center; justify-content: center; border-radius: 13px; border: 2px solid transparent; font-size: 14px; font-weight: 800; color: var(--he-color-muted); cursor: pointer; }
-.plan-mode-item.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
-.plan-mode-hint { font-size: 12px; color: var(--he-color-muted); line-height: 1.5; }
+.plan-mode-item { min-height: 44px; padding: 0 18px; display: flex; align-items: center; justify-content: center; border-radius: 13px; border: 2px solid transparent; font-size: 14px; font-weight: 700; color: var(--he-color-muted); cursor: pointer; }
+.plan-mode-item.on { background: var(--he-color-accent); color: var(--he-color-on-accent); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
+.plan-mode-hint { font-size: 12px; font-weight: 500; color: var(--he-color-muted); line-height: 1.5; }
 
-.plan-ai { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; align-items: start; max-width: 1180px; }
+.plan-ai { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; max-width: none; }
 .plan-ai-aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.pa-title { font-size: 15px; font-weight: 800; color: var(--he-color-text); display: block; margin-bottom: 6px; }
-.pa-desc { font-size: 12.5px; color: var(--he-color-muted); display: block; margin-bottom: 4px; }
-.pa-line { font-size: 12.5px; color: var(--he-color-text); line-height: 1.65; display: block; }
-.pa-note { font-size: 11.5px; color: var(--he-color-muted); line-height: 1.6; display: block; margin-top: 8px; }
+.pa-title { font-size: 15px; font-weight: 700; color: var(--he-color-text); display: block; margin-bottom: 6px; }
+.pa-desc { font-size: 12.5px; font-weight: 500; color: var(--he-color-muted); display: block; margin-bottom: 4px; }
+.pa-line { font-size: 12.5px; font-weight: 500; color: var(--he-color-text); line-height: 1.65; display: block; text-wrap: pretty; }
+.pa-note { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.6; display: block; margin-top: 8px; text-wrap: pretty; }
 .pa-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.pa-recent-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; border-top: 1px dashed var(--he-line); }
+.pa-recent-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; border-top: 1px solid var(--he-line); }
 .pa-recent-row:first-of-type { border-top: 0; }
-.pa-recent-name { font-size: 12.5px; font-weight: 700; color: var(--he-color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.pa-recent-go { font-size: 12px; font-weight: 800; color: var(--he-info, var(--he-color-info)); cursor: pointer; flex: none; min-height: 32px; display: inline-flex; align-items: center; }
-.plan-ai-chat { min-width: 0; height: calc(100vh - 250px); min-height: 540px; max-height: 820px; }
-.plan-ai-chat.mobile { height: calc(100dvh - 232px); min-height: 380px; max-height: none; }
+.pa-recent-name { font-size: 12.5px; font-weight: 600; color: var(--he-color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pa-recent-go { font-size: 12px; font-weight: 700; color: var(--he-link); cursor: pointer; flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
+/* 桌面 AI 面板：按实际可用高度适配视口（顶栏+页头+模式行），首屏完整露出输入行且整页不出现纵向滚动 */
+.plan-ai-chat { min-width: 0; height: calc(100dvh - 356px); min-height: 400px; max-height: none; }
+.plan-ai-chat.mobile { height: calc(100dvh - 340px); min-height: 300px; max-height: none; }
 .plan-ai-chat :deep(.agent-panel) { height: 100%; }
 
-.plan-form-wrap { max-width: 760px; margin: 0 auto; }
+.plan-form-wrap { width: 100%; }
 .plan-form-card { display: flex; flex-direction: column; gap: 14px; }
 .pf-section { display: flex; flex-direction: column; gap: 6px; }
 .pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .pf-picker { display: flex; align-items: center; min-height: 42px; }
 .pf-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); border-radius: 16px; padding: 4px; }
 .pf-seg-item { min-height: 46px; border-radius: 12px; border: 2px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; color: var(--he-color-muted); }
-.pf-seg-item.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
+.pf-seg-item.on { background: var(--he-color-accent); color: var(--he-color-on-accent); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
 .pf-seg-title { font-size: 14px; font-weight: 800; }
 .pf-seg-sub { font-size: 11px; font-weight: 700; opacity: 0.8; }
-.pf-more-toggle { min-height: 40px; display: flex; align-items: center; font-size: 13px; font-weight: 800; color: var(--he-color-info); cursor: pointer; }
-.pf-more { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 16px; border: 1.5px dashed var(--he-line); background: var(--he-color-surface); }
-.pf-hint { font-size: 12px; color: var(--he-color-muted); font-weight: 700; }
+.pf-more-toggle { min-height: 44px; display: flex; align-items: center; font-size: 13px; font-weight: 700; color: var(--he-link); cursor: pointer; }
+.pf-more { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 16px; border: 1px solid var(--he-line); background: var(--he-color-surface); }
+.pf-hint { font-size: 12px; color: var(--he-color-muted); font-weight: 500; }
 .pf-submit { display: flex; justify-content: flex-end; }
 
 .plan-result { display: flex; flex-direction: column; gap: 14px; }
 .pr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .pr-title { font-size: 18px; font-weight: 800; color: var(--he-color-text); display: block; }
-.pr-sub { font-size: 12.5px; color: var(--he-color-muted); line-height: 1.6; display: block; margin-top: 2px; max-width: 62ch; }
+.pr-sub { font-size: 12.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.6; display: block; margin-top: 2px; max-width: 62ch; }
 .pr-options { width: 100%; }
 .pr-options-row { display: flex; gap: 10px; padding-bottom: 4px; }
 .pr-option {
   flex: 0 0 250px; display: flex; flex-direction: column; gap: 3px; padding: 12px; border-radius: 20px;
   background: var(--he-color-panel); border: 2px solid var(--he-color-border); box-shadow: 3px 3px 0 var(--pop-ink); cursor: pointer; box-sizing: border-box;
 }
-.pr-option.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); }
+.pr-option.on { background: var(--he-color-accent); color: var(--he-color-on-accent); }
 .pr-option-top { display: flex; align-items: center; justify-content: space-between; }
 .pr-role { font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); }
 .pr-score { font-size: 22px; font-weight: 800; font-family: var(--he-font-num); }
@@ -591,7 +669,7 @@ async function refreshRecent(): Promise<void> {
 .pr-fold-body { display: flex; flex-direction: column; gap: 6px; padding: 10px 4px 2px; }
 .gear-row { display: flex; gap: 8px; align-items: flex-start; }
 .gear-check { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); display: grid; place-items: center; font-size: 12px; font-weight: 800; color: var(--he-color-text); flex: none; }
-.gear-check.owned { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); }
+.gear-check.owned { background: var(--he-color-accent); color: var(--he-color-on-accent); }
 .gear-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .gear-name { font-size: 13px; font-weight: 800; color: var(--he-color-text); line-height: 1.45; }
 .gear-sub { font-size: 12px; color: var(--he-color-muted); line-height: 1.55; }
@@ -607,6 +685,13 @@ async function refreshRecent(): Promise<void> {
   .plan-ai { display: flex; flex-direction: column; }
   .plan-ai-aside { display: none; }
   .plan-ai-chat { width: 100%; }
+  /* 移动端紧凑页头：保留标题+一行说明（省略号），隐藏眉标，压缩上下留白 */
+  :deep(.page-header.compact) { margin-bottom: 8px !important; padding: 0 !important; gap: 0 !important; }
+  :deep(.page-header.compact .page-header-eyebrow-row) { display: none; }
+  :deep(.page-header.compact .page-header-title) { font-size: 22px; }
+  :deep(.page-header.compact .page-header-desc) { margin-top: 2px; font-size: 12px !important; line-height: 1.4 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .plan-mode-row { margin-bottom: 10px; gap: 6px 10px; }
+  .plan-mode-hint { font-size: 11.5px; }
 }
 @media (max-width: 560px) {
   .pf-grid { grid-template-columns: 1fr; }

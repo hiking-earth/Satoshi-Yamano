@@ -43,7 +43,7 @@
           :aria-label="item.label"
           @click.prevent="go(item)"
         >
-          <view v-if="item.key === active" class="nav-slider" aria-hidden="true" /><UniIcons :type="item.icon" size="15" :color="active === item.key ? '#14261C' : '#58695D'" />
+          <view v-if="item.key === active" class="nav-slider" aria-hidden="true" /><UniIcons :type="item.icon" size="15" color="currentColor" />
           <text class="nav-full">{{ item.label }}</text><text class="nav-short">{{ item.short }}</text>
         </a>
         <!-- #endif -->
@@ -61,7 +61,7 @@
           @keydown.enter.prevent="go(item)"
           @keydown.space.prevent="go(item)"
         >
-          <view v-if="item.key === active" class="nav-slider" aria-hidden="true" /><UniIcons :type="item.icon" size="15" :color="active === item.key ? '#14261C' : '#58695D'" />
+          <view v-if="item.key === active" class="nav-slider" aria-hidden="true" /><UniIcons :type="item.icon" size="15" color="currentColor" />
           <text class="nav-full">{{ item.label }}</text><text class="nav-short">{{ item.short }}</text>
         </view>
         <!-- #endif -->
@@ -70,7 +70,7 @@
 
     <view class="ap-nav-right">
       <view class="ap-login" role="button" data-kbd-own="true" tabindex="0" aria-label="账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount">{{ session.token ? '我的' : '登录' }}</view>
-      <view class="ap-ava" role="button" data-kbd-own="true" tabindex="0" aria-label="账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount"><text v-if="session.token">{{ session.user?.nickname?.slice(0, 1) || '我' }}</text><UniIcons v-else type="person" size="18" color="#14261C" /></view>
+      <view class="ap-ava" role="button" data-kbd-own="true" tabindex="0" aria-label="账号与多端" @click="goAccount" @keydown.enter.prevent="goAccount" @keydown.space.prevent="goAccount"><text v-if="session.token">{{ session.user?.nickname?.slice(0, 1) || '我' }}</text><UniIcons v-else type="person" size="18" color="currentColor" /></view>
     </view>
 
     <!-- DEV 演示控制面板：demoOn 含 import.meta.env.DEV 字面量，生产为 false 不渲染 -->
@@ -110,13 +110,30 @@ const tabs: NavItem[] = [
   { key: 'account', short: '我的', label: '我的', icon: 'person', url: '/pages/account/account' },
 ];
 
-/** 一级导航切换：统一走 relaunchGuard（H5 推送 hash 历史；300ms 防重复） */
+/**
+ * 当前实际页面路径（忽略 query）：用于区分「栏目高亮」与「重复导航」。
+ * v0.9：子页（路线详情 / 行程 / 论坛详情）也会传 active="routes|account" 高亮栏目，
+ * 若直接按 props.active 判重，高亮栏目会被误拦截在子页无法回到主页面。
+ */
+function currentHashPath(): string {
+  // #ifdef H5
+  if (typeof window !== 'undefined') {
+    const raw = (window.location.hash || '').replace(/^#/, '');
+    return raw.split('?')[0].replace(/\/+$/, '') || '/';
+  }
+  // #endif
+  const pages = getCurrentPages();
+  const route = pages[pages.length - 1]?.route || '';
+  return route ? '/' + route.replace(/^\/+/, '') : '';
+}
+/** 一级导航切换：仅当实际页面已是目标主页面（无新参数）时忽略；其余统一走 relaunchGuard（推送 hash 历史；300ms 防重复） */
 function go(item: NavItem) {
-  if (item.key === props.active) return;
+  if (currentHashPath() === item.url) return;
   relaunchGuard(item.url);
 }
 function goAccount() {
-  if (props.active !== 'account') relaunchGuard('/pages/account/account');
+  if (currentHashPath() === '/pages/account/account') return;
+  relaunchGuard('/pages/account/account');
 }
 
 /* —— 移动端 active 项自动滚入可视区（仅横向，不触发页面纵向跳动；宽屏无可滚动距离时跳过） —— */

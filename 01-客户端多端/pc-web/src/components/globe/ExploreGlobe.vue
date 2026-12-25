@@ -673,11 +673,11 @@ defineExpose({
   border: 1.5px solid #14261C; box-shadow: 2px 2px 0 #14261C;
   font-size: 11px; font-weight: 700; color: #14261C; white-space: nowrap; pointer-events: none;
 }
-.globe-credit { position: absolute; z-index: 5; left: 14px; top: 12px; font-size: 10px; font-weight: 700; color: #33483C; background: rgba(255, 253, 247, .82); border: 1.5px solid #14261C; border-radius: 999px; padding: 3px 9px; pointer-events: none; }
+.globe-credit { position: absolute; z-index: 5; left: 14px; top: 12px; font-size: 11px; font-weight: 500; color: var(--he-color-muted); background: var(--he-color-panel); border: 1.5px solid #14261C; border-radius: 999px; padding: 3px 9px; pointer-events: none; }
 @media (max-width: 900px) {
   .globe-tools { right: 10px; bottom: 10px; flex-direction: row; gap: 6px; }
   .globe-zoom { width: 40px; height: 40px; }
-  .globe-hint { bottom: 14px; left: 8px; transform: none; font-size: 9px; padding: 3px 8px; max-width: calc(100% - 160px); overflow: hidden; text-overflow: ellipsis; }
+  .globe-hint { bottom: 14px; left: 8px; transform: none; font-size: 11px; padding: 3px 8px; max-width: calc(100% - 160px); overflow: hidden; text-overflow: ellipsis; }
   .globe-credit { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

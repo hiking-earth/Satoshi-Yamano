@@ -28,26 +28,31 @@
           <AppError v-else-if="routeError" :message="routeError" title="路线推荐加载失败" @retry="reload" />
           <AppEmpty v-else-if="!homeRoutes.length" title="暂无当季推荐" desc="调整条件生成方案，或到路线库浏览全部示例路线。" cta-text="去规划" @cta="goPlan()" />
           <view v-else class="home-route-list">
-            <AppCard v-for="route in homeRoutes" :key="route.id" padding="sm" class="home-route-card" hoverable>
+            <AppCard v-for="route in previewRoutes" :key="route.id" padding="sm" class="home-route-card" hoverable>
+              <!-- v0.9 卡片头部：第一行 [序号][标题 15px/800][分数右对齐]；第二行单独放元信息（nowrap 片段 flex 换行） -->
               <view class="hr-top">
                 <view class="hr-rank" aria-hidden="true">#{{ route.rank }}</view>
-                <view class="hr-title-wrap">
-                  <text class="hr-name">{{ route.name }}</text>
-                  <text class="hr-meta">{{ route.type }} · {{ route.region }} · {{ route.distanceKm }} km · 爬升 {{ route.ascentM }} m · {{ route.durationHours }} h</text>
-                </view>
+                <text class="hr-name">{{ route.name }}</text>
                 <text class="hr-score">{{ route.recommendScore }}<text class="hr-score-unit"> 分</text></text>
               </view>
+              <view class="hr-meta-row">
+                <text class="hr-meta-item">{{ route.type }}</text>
+                <text class="hr-meta-item">{{ route.region }}</text>
+                <text class="hr-meta-item">{{ route.distanceKm }} km</text>
+                <text class="hr-meta-item">爬升 {{ route.ascentM }} m</text>
+                <text class="hr-meta-item">{{ route.durationHours }} h</text>
+              </view>
               <view class="hr-tags">
-                <AppTag tone="neutral" :label="route.difficulty" />
+                <AppTag v-if="isCurrentSeason(route)" tone="accent" label="当季" />
                 <AppTag :tone="route.riskLevel === '高' ? 'danger' : route.riskLevel === '中' ? 'warn' : 'accent'" :label="'风险 ' + route.riskLevel" />
-                <AppTag v-for="seasonTag in route.bestSeasons" :key="seasonTag" tone="info" :label="'最佳 ' + seasonTag" />
+                <AppTag tone="info" :label="route.difficulty" />
               </view>
               <text class="hr-reason">{{ route.reasons[0] || route.summary }}</text>
               <text class="hr-source">来源：{{ route.source?.label || '示例档案' }} · 更新 {{ route.updatedAt }} · {{ route.uncertainty?.[0] || '示例路线，开放/预约/天气请向官方复核' }}</text>
               <view class="hr-actions">
                 <AppButton variant="primary" size="sm" icon="map-pin" @click="openDetail(route.id)">查看详情</AppButton>
                 <AppButton variant="ghost" size="sm" icon="location" @click="locateRoute(route)">在地球上查看</AppButton>
-                <AppButton variant="ghost" size="sm" icon="paperplane" @click="goPlan(route)">去规划</AppButton>
+                <text class="hr-plan-link" role="button" tabindex="0" @click="goPlan(route)" @keydown.enter.prevent="goPlan(route)" @keydown.space.prevent="goPlan(route)">去规划 ›</text>
               </view>
             </AppCard>
           </view>
@@ -67,19 +72,19 @@
           <AppError v-else-if="gearError" :message="gearError" title="装备推荐加载失败" @retry="reload" />
           <AppEmpty v-else-if="!homeGear.length" title="暂无装备推荐" desc="到装备库挑选，或在规划页让 AI 助手按场景推荐装备。" cta-text="去装备库" @cta="goGearRecs" />
           <view v-else class="home-gear-list">
-            <AppCard v-for="item in homeGear" :key="item.key" padding="sm" class="home-gear-card" hoverable>
+            <AppCard v-for="item in previewGear" :key="item.key" padding="sm" class="home-gear-card" hoverable>
               <view class="hg-top">
                 <text class="hg-name">{{ item.name }}</text>
                 <AppTag :tone="item.sourceType === 'ai' ? 'warn' : item.sourceType === 'forum' ? 'info' : 'accent'" :label="gearSourceLabel(item.sourceType)" />
               </view>
-              <text class="hg-meta">{{ item.category }}{{ item.priceRange.length >= 2 ? ' · 参考价区间 ¥' + item.priceRange[0] + '–' + item.priceRange[1] : ' · 参考价未核实' }}</text>
+              <text class="hg-meta">{{ item.category }}{{ item.priceRange.length >= 2 ? ' · 参考价 ¥' + item.priceRange[0] + '–' + item.priceRange[1] : ' · 参考价未核实' }}</text>
               <text class="hg-reason">{{ item.reason }}</text>
               <text class="hg-source">抓取/收录：{{ shortTime(item.retrievedAt) }}{{ item.sourceType === 'ai' ? ' · AI 联网检索，以商家页面为准' : item.sourceType === 'forum' ? ' · 来自论坛用户分享' : ' · 未联网内置装备库' }}</text>
               <text class="hg-warn">{{ item.uncertainty || '信息来自推荐来源，价格与库存请以商家页面和自身情况为准。' }}</text>
               <view class="hg-actions">
                 <AppButton variant="primary" size="sm" icon="plus" :loading="busyKey === item.key + ':join'" :disabled="joined[item.key] || item.joined" @click="joinGear(item)">{{ joined[item.key] || item.joined ? '已加入' : '加入我的装备' }}</AppButton>
                 <AppButton variant="ghost" size="sm" icon="star" :loading="busyKey === item.key + ':wish'" :disabled="wished[item.key] || item.status === 'wishlist'" @click="wishGear(item)">{{ wished[item.key] || item.status === 'wishlist' ? '已想买' : '想买' }}</AppButton>
-                <AppButton variant="text" size="sm" icon="gear" @click="goGearRecs">查看详情</AppButton>
+                <text class="hg-plan-link" role="button" tabindex="0" @click="goGearRecs" @keydown.enter.prevent="goGearRecs" @keydown.space.prevent="goGearRecs">查看详情 ›</text>
               </view>
             </AppCard>
           </view>
@@ -114,7 +119,12 @@ import type { RecommendedRoute } from '@/types';
 const version = ref('v0.0.3');
 const season = ref('');
 const isMobile = ref(uni.getWindowInfo().windowWidth <= 900);
-function syncLayout(): void { isMobile.value = uni.getWindowInfo().windowWidth <= 900; }
+const viewHeight = ref(900);
+function syncLayout(): void {
+  const info = uni.getWindowInfo();
+  isMobile.value = info.windowWidth <= 900;
+  viewHeight.value = info.windowHeight || 900;
+}
 
 const homeRoutes = ref<RecommendedRoute[]>([]);
 const loadingRoutes = ref(true);
@@ -161,6 +171,19 @@ const baseMarkers = computed<StreetMarker[]>(() => homeRoutes.value
     id: route.id, name: route.name, lat: route.center.lat, lon: route.center.lon,
     score: route.recommendScore, selected: route.id === selectedId.value,
   })));
+/**
+ * 桌面推荐栏每屏可见条数（v0.9）：右栏上下两组都需在首屏出现；
+ * 空间不足优先减少预览条数（各 2 条，矮屏各 1 条，高屏各 3 条），保留「全部」入口与来源/风险说明。
+ * 移动端保持 3 条并在页面纵向滚动中展示。
+ */
+function previewCountOf(): number {
+  if (isMobile.value) return 3;
+  if (viewHeight.value >= 1020) return 3;
+  if (viewHeight.value >= 720) return 2;
+  return 1;
+}
+const previewRoutes = computed(() => homeRoutes.value.slice(0, previewCountOf()));
+const previewGear = computed(() => homeGear.value.slice(0, previewCountOf()));
 const markers = computed<StreetMarker[]>(() => {
   const target = focusTarget.value;
   const list = baseMarkers.value;
@@ -170,6 +193,10 @@ const markers = computed<StreetMarker[]>(() => {
   return [{ id: target.routeId, name: target.name, lat: target.lat, lon: target.lon, score: target.score, selected: target.routeId === selectedId.value }, ...list];
 });
 
+/** 是否适配当前季节：用于首页卡片 ≤3 个标签之一（当季/风险/难度），不再重复「最佳 春/秋/冬」 */
+function isCurrentSeason(route: RecommendedRoute): boolean {
+  return Boolean(season.value) && (route.bestSeasons || []).includes(season.value);
+}
 function gearSourceLabel(source: string): string {
   if (source === 'ai') return 'AI 联网检索 · 以商家为准';
   if (source === 'forum') return '论坛收录';
@@ -343,54 +370,65 @@ onUnmounted(() => uni.offWindowResize(syncLayout));
 </script>
 
 <style scoped>
+/* 桌面（≥1100，1440×900 基线）：主舞台 1fr + 推荐栏 440px（≤1180 收至 400px），右栏不内部滚动隐藏装备推荐 */
 .earth-layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px;
-  max-width: 1480px; margin: 0 auto; padding: 0 24px 20px; height: calc(100vh - 96px); min-height: 560px; box-sizing: border-box;
+  display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 14px; align-items: start;
+  max-width: 1480px; margin: 0 auto; padding: 0 24px 20px; min-height: 560px; box-sizing: border-box;
 }
 .earth-stage-col { min-width: 0; min-height: 0; }
 .earth-stage { width: 100%; height: 100%; min-height: 360px; }
 .earth-rec-col {
-  min-width: 0; min-height: 0; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  min-width: 0; min-height: 0; height: auto; overflow: visible; display: flex; flex-direction: column; gap: 12px;
   padding-right: 2px; box-sizing: border-box;
 }
 .rec-section { display: flex; flex-direction: column; gap: 8px; }
 .rec-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .rec-section-title-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rec-section-title { font-size: 15px; font-weight: 800; color: var(--he-color-text); line-height: 1.3; }
-.rec-section-sub { font-size: 11px; color: var(--he-color-muted); line-height: 1.45; }
-.rec-more { flex: none; min-height: 36px; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 800; color: var(--he-color-info); cursor: pointer; padding: 0 4px; }
+.rec-section-sub { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.45; text-wrap: pretty; }
+/* 文本链「全部 ›」：命中区放大到 44×44（视觉仍小字），颜色走主题链接色 */
+.rec-more { flex: none; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; color: var(--he-link); cursor: pointer; padding: 0 2px; margin: 0; }
+.rec-more:focus-visible, .hr-plan-link:focus-visible, .hg-plan-link:focus-visible { outline: 3px solid var(--he-color-caution); outline-offset: 2px; border-radius: 8px; }
 .home-route-list, .home-gear-list { display: flex; flex-direction: column; gap: 10px; }
 .home-route-card, .home-gear-card { display: flex; flex-direction: column; gap: 6px; }
 .hr-top, .hg-top { display: flex; align-items: flex-start; gap: 8px; }
-.hr-rank { flex: none; min-width: 34px; height: 34px; border-radius: 12px; background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border: 2px solid var(--he-color-border); display: grid; place-items: center; font-size: 13px; font-weight: 800; font-family: var(--he-font-num); }
-.hr-title-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.hr-name { font-size: 14.5px; font-weight: 800; color: var(--he-color-text); line-height: 1.35; overflow-wrap: anywhere; }
-.hr-meta { font-size: 11.5px; color: var(--he-color-muted); line-height: 1.5; }
-.hr-score { flex: none; font-size: 19px; font-weight: 800; color: var(--he-color-text); font-family: var(--he-font-num); }
-.hr-score-unit { font-size: 10.5px; font-weight: 700; color: var(--he-color-muted); }
+.hr-rank { flex: none; min-width: 34px; height: 34px; border-radius: 12px; background: var(--he-color-accent); color: var(--he-color-on-accent); border: 2px solid var(--he-color-border); display: grid; place-items: center; font-size: 13px; font-weight: 800; font-family: var(--he-font-num); }
+.hr-name { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 800; color: var(--he-color-text); line-height: 1.35; overflow-wrap: anywhere; }
+/* 元信息独占一行：每段 nowrap、片段之间 flex 换行，禁止「3」与「h」被拆开 */
+.hr-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.hr-meta-item { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.5; white-space: nowrap; }
+.hr-score { flex: none; font-size: 19px; font-weight: 800; color: var(--he-color-text); font-family: var(--he-font-num); white-space: nowrap; }
+.hr-score-unit { font-size: 11px; font-weight: 600; color: var(--he-color-muted); }
 .hr-tags { display: flex; flex-wrap: wrap; gap: 5px; }
-.hr-reason { font-size: 12.5px; color: var(--he-color-text); line-height: 1.55; }
-.hr-source, .hg-source { font-size: 11px; color: var(--he-color-muted); line-height: 1.5; }
-.hr-actions, .hg-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-.hg-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 800; color: var(--he-color-text); overflow-wrap: anywhere; }
-.hg-meta { font-size: 12px; font-weight: 700; color: var(--he-color-text); }
-.hg-reason { font-size: 12.5px; color: var(--he-color-muted); line-height: 1.55; }
-.hg-warn { font-size: 11px; color: var(--he-color-caution); line-height: 1.5; }
-.home-foot { font-size: 11px; color: var(--he-color-muted); line-height: 1.55; padding: 2px 2px 6px; }
+.hr-reason { font-size: 12.5px; font-weight: 500; color: var(--he-color-text); line-height: 1.55; text-wrap: pretty; }
+.hr-source, .hg-source { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.5; text-wrap: pretty; }
+.hr-actions, .hg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
+.hr-plan-link, .hg-plan-link { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; font-size: 12.5px; font-weight: 700; color: var(--he-link); cursor: pointer; white-space: nowrap; }
+.hg-name { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; color: var(--he-color-text); overflow-wrap: anywhere; }
+.hg-meta { font-size: 12px; font-weight: 600; color: var(--he-color-text); }
+.hg-reason { font-size: 12.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+.hg-warn { font-size: 11.5px; font-weight: 500; color: var(--he-color-caution); line-height: 1.5; text-wrap: pretty; }
+.home-foot { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.55; padding: 2px 2px 6px; text-wrap: pretty; }
 
 /* 移动端：地球约占顶部 42vh，推荐区在下方纵向滚动（首屏能看到路线推荐标题与首卡开头） */
 .earth-layout.mobile {
-  display: flex; flex-direction: column; gap: 10px;
-  height: auto; min-height: 0; padding: 4px 10px calc(84px + var(--syz-safe-bottom)); overflow: visible;
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  height: auto; min-height: 0; padding: 4px 10px calc(96px + var(--syz-safe-bottom)); overflow: visible;
+  scroll-padding-bottom: calc(96px + var(--syz-safe-bottom));
 }
 .earth-layout.mobile .earth-stage { height: 42vh; min-height: 260px; max-height: 400px; flex: none; }
 .earth-layout.mobile .earth-rec-col { height: auto; overflow: visible; padding-right: 0; }
 .earth-layout.mobile .home-route-card, .earth-layout.mobile .home-gear-card { padding: 10px !important; }
-@media (max-width: 1100px) and (min-width: 901px) {
-  .earth-layout { grid-template-columns: minmax(0, 1fr) 350px; padding: 0 14px 14px; gap: 12px; }
+@media (max-width: 1180px) and (min-width: 901px) {
+  .earth-layout { grid-template-columns: minmax(0, 1fr) 400px; padding: 0 16px 14px; gap: 12px; }
 }
 @media (max-width: 900px) {
   .rec-section-title { font-size: 14.5px; }
-  .hr-actions :deep(.app-btn-wrap), .hg-actions :deep(.app-btn-wrap) { flex: 1 1 auto; }
+  .hr-actions :deep(.app-btn-wrap), .hg-actions :deep(.app-btn-wrap) { flex: 0 1 auto; }
+}
+/* 窄短屏（≤360，如 320×640）：压缩地球舞台与装饰空隙，首卡主操作不被底栏遮挡 */
+@media (max-width: 360px) {
+  .earth-layout.mobile .earth-stage { height: 33vh; min-height: 180px; max-height: 240px; }
+  .earth-layout.mobile { gap: 8px; padding-bottom: calc(100px + var(--syz-safe-bottom)); }
 }
 </style>

@@ -25,7 +25,10 @@
 
     <AppSkeleton v-if="loading" variant="card" :loading="true" />
     <AppError v-else-if="error" :message="error" title="论坛加载失败" @retry="load" />
-    <AppEmpty v-else-if="!posts.length" title="还没有相关帖子" desc="换个关键词或分类，或者成为第一个发帖的人。" cta-text="去发帖" @cta="goCompose" />
+    <!-- v0.9 空态三态区分：筛选无匹配（清除筛选）/ 游客无帖（登录后发帖，单一入口）/ 已登录无帖（去发帖） -->
+    <AppEmpty v-else-if="!posts.length && (category || appliedKeyword)" title="没有匹配的帖子" desc="当前分类或关键词下暂无内容，可清除筛选查看全部帖子。" cta-text="清除筛选" @cta="clearForumFilters" />
+    <AppEmpty v-else-if="!posts.length && !session.token" title="还没有相关帖子" desc="游客可先浏览；登录后即可发帖分享路线、装备与经验。" cta-text="登录后发帖" @cta="goLoginForPost" />
+    <AppEmpty v-else-if="!posts.length" title="还没有相关帖子" desc="成为第一个发帖的人，分享路线、装备或经验问答。" cta-text="去发帖" @cta="goCompose" />
     <view v-else class="fm-list">
       <AppCard v-for="post in posts" :key="post.id" padding="sm" hoverable clickable class="fm-card" @click="openDetail(post.id)">
         <view class="fm-head">
@@ -45,7 +48,7 @@
         </view>
         <view class="fm-foot">
           <view class="fm-like" :class="{ on: post.liked }" role="button" tabindex="0" :aria-label="post.liked ? '取消点赞' : '点赞'" @click.stop="toggleLike(post)" @keydown.enter.stop.prevent="toggleLike(post)">
-            <UniIcons type="star" size="15" :color="post.liked ? '#14261C' : '#58695D'" /><text>{{ post.liked ? '已赞' : '点赞' }} {{ post.likes }}</text>
+            <UniIcons type="star" size="15" color="currentColor" /><text>{{ post.liked ? '已赞' : '点赞' }} {{ post.likes }}</text>
           </view>
           <text class="fm-comments">评论 {{ post.comments }}</text>
         </view>
@@ -55,8 +58,9 @@
       </view>
     </view>
 
-    <view class="fm-fab" role="button" data-kbd-own="true" tabindex="0" aria-label="发帖" @click="goCompose" @keydown.enter.prevent="goCompose">
-      <UniIcons type="compose" size="18" color="#14261C" /><text>发帖</text>
+    <!-- 有帖子时才显示悬浮发帖，避免空态同时出现两个发帖入口 -->
+    <view v-if="posts.length" class="fm-fab" role="button" data-kbd-own="true" tabindex="0" aria-label="发帖" @click="goCompose" @keydown.enter.prevent="goCompose">
+      <UniIcons type="compose" size="18" color="currentColor" /><text>发帖</text>
     </view>
   </PageShell>
 </template>
@@ -172,6 +176,19 @@ function goCompose(): void {
   if (!requireLogin()) return;
   navigateSafe(withQuery('/pages/forum/compose', { category: category.value }));
 }
+/** 筛选无匹配：恢复默认分类与空关键词 */
+function clearForumFilters(): void {
+  clearTimeout(searchTimer);
+  keyword.value = '';
+  appliedKeyword.value = '';
+  category.value = '';
+  sort.value = 'latest';
+  void load();
+}
+/** 游客空态唯一入口：跳「我的」并把已有登录表单滚到可见位置 */
+function goLoginForPost(): void {
+  navigateSafe('/pages/account/account?focus=auth');
+}
 
 let loaded = false;
 onMounted(async () => {
@@ -186,41 +203,42 @@ onShow(() => {
 
 <style scoped>
 .fm-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
-.fm-search { display: flex; align-items: center; gap: 8px; background: var(--he-color-panel); border: 2px solid var(--he-color-border); border-radius: 999px; box-shadow: 2px 2px 0 var(--pop-ink); padding: 0 8px 0 16px; min-height: 46px; }
-.fm-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; font-weight: 600; color: var(--he-color-text); height: 42px; }
-.fm-search:focus-within { box-shadow: 0 0 0 3px #FF6B3A, 2px 2px 0 var(--pop-ink); }
-.fm-clear { font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; }
+.fm-search { display: flex; align-items: center; gap: 8px; background: var(--he-color-panel); border: 2px solid var(--he-color-border); border-radius: 999px; box-shadow: 2px 2px 0 var(--pop-ink); padding: 0 4px 0 16px; min-height: 50px; }
+.fm-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; font-weight: 600; color: var(--he-color-text); height: 44px; }
+.fm-search:focus-within { box-shadow: var(--he-focus-ring), 2px 2px 0 var(--pop-ink); }
+.fm-clear { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .fm-sort-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fm-sorts { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); }
-.fm-sort { min-height: 36px; min-width: 64px; display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 13px; font-weight: 800; color: var(--he-color-muted); cursor: pointer; padding: 0 10px; }
-.fm-sort.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); }
-.fm-count { font-size: 12px; color: var(--he-color-muted); }
-.fm-list { display: flex; flex-direction: column; gap: 12px; }
+.fm-sort { min-height: 44px; min-width: 64px; display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--he-color-muted); cursor: pointer; padding: 0 10px; }
+.fm-sort.on { background: var(--he-color-accent); color: var(--he-color-on-accent); }
+.fm-count { font-size: 12px; font-weight: 500; color: var(--he-color-muted); }
+.fm-list { display: flex; flex-direction: column; gap: 12px; padding-bottom: 72px; }
 .fm-card { cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
 .fm-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.fm-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border: 1.5px solid var(--he-color-border); display: grid; place-items: center; font-size: 13px; font-weight: 800; flex: none; }
-.fm-author { font-size: 13px; font-weight: 800; color: var(--he-color-text); }
-.fm-time { font-size: 11px; color: var(--he-color-muted); margin-right: auto; }
-.fm-title { font-size: 16px; font-weight: 800; color: var(--he-color-text); line-height: 1.4; overflow-wrap: anywhere; }
-.fm-excerpt { font-size: 13px; color: var(--he-color-muted); line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fm-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--he-color-accent); color: var(--he-color-on-accent); border: 1.5px solid var(--he-color-border); display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
+.fm-author { font-size: 13px; font-weight: 700; color: var(--he-color-text); }
+.fm-time { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); margin-right: auto; }
+.fm-title { font-size: 16px; font-weight: 700; color: var(--he-color-text); line-height: 1.4; overflow-wrap: anywhere; text-wrap: pretty; }
+.fm-excerpt { font-size: 13px; font-weight: 400; color: var(--he-color-muted); line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
 .fm-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.fm-tag { font-size: 11.5px; font-weight: 700; color: var(--he-color-info); }
+.fm-tag { font-size: 11.5px; font-weight: 600; color: var(--he-color-info); }
 .fm-ref { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 12px; background: var(--he-color-surface); border: 1.5px solid var(--he-color-border); }
-.fm-ref-label { font-size: 11px; font-weight: 800; color: var(--he-color-muted); padding: 1px 6px; border-radius: 999px; border: 1px solid var(--he-line); }
-.fm-ref-name { font-size: 12.5px; font-weight: 800; color: var(--he-color-text); }
+.fm-ref-label { font-size: 11px; font-weight: 600; color: var(--he-color-muted); padding: 1px 6px; border-radius: 999px; border: 1px solid var(--he-line); white-space: nowrap; }
+.fm-ref-name { font-size: 12.5px; font-weight: 600; color: var(--he-color-text); }
 .fm-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
-.fm-like { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-panel); font-size: 12px; font-weight: 800; color: var(--he-color-text); cursor: pointer; }
-.fm-like.on { background: var(--he-color-accent); }
-.fm-comments { font-size: 12px; font-weight: 700; color: var(--he-color-muted); }
+.fm-like { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-panel); font-size: 12px; font-weight: 600; color: var(--he-color-muted); cursor: pointer; }
+.fm-like.on { background: var(--he-color-accent); color: var(--he-color-on-accent); }
+.fm-comments { font-size: 12px; font-weight: 500; color: var(--he-color-muted); }
 .fm-more { display: flex; justify-content: center; padding: 10px 0; }
 .fm-fab {
   position: fixed; right: 20px; bottom: calc(96px + var(--syz-safe-bottom)); z-index: 60;
   display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 18px; border-radius: 999px;
-  background: var(--he-color-caution, #FF6B3A); color: #14261C; border: 2.5px solid var(--he-color-border);
-  box-shadow: 3px 3px 0 var(--pop-ink); font-size: 14px; font-weight: 800; cursor: pointer;
+  background: var(--he-color-caution); color: var(--he-color-on-caution); border: 2.5px solid var(--he-color-border);
+  box-shadow: 3px 3px 0 var(--pop-ink); font-size: 14px; font-weight: 700; cursor: pointer;
 }
 .fm-fab:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pop-ink); }
 @media (min-width: 901px) {
   .fm-fab { bottom: 32px; right: 32px; }
+  .fm-list { padding-bottom: 40px; }
 }
 </style>

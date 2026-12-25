@@ -139,7 +139,12 @@ page,
   --he-focus-ring: 0 0 0 3px #FF6B3A;
   --he-focus-ring-input: 0 0 0 3px rgba(255, 107, 58, 0.45);
   --he-touch-min: 44px;
-  --he-touch-chip: 40px;
+  --he-touch-chip: 44px;
+  /* v0.9 语义令牌：链接色 / 柔和语义底 / 警示底上的文字色（各主题在 themes.css 覆盖） */
+  --he-link: #1D7A45;
+  --he-color-soft-accent: #E4F5CE;
+  --he-color-soft-warn: #FFEDC2;
+  --he-color-on-caution: #14261C;
 
   /* ===== 布局 ===== */
   --he-content-max: 1320px;
@@ -1474,7 +1479,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 
 /* —— 通用排版 —— */
 .brand-name { color: #14261C !important; font-weight: 800 !important; font-size: 20px !important; }
-.brand-sub { color: #58695D !important; font: 700 9px var(--he-font-mono) !important; letter-spacing: .16em !important; text-transform: uppercase; }
+.brand-sub { color: #58695D !important; font: 500 11px var(--he-font-mono) !important; letter-spacing: .16em !important; text-transform: uppercase; }
 .muted { color: #58695D !important; }
 .mono { font-family: var(--he-font-mono) !important; }
 .page-header { margin-bottom: 22px !important; }
@@ -1484,7 +1489,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .page-header-eyebrow {
   background: #FFFDF7 !important; color: #1D7A45 !important; border: 2px solid #14261C !important;
   border-radius: 999px !important; box-shadow: 2px 2px 0 #14261C !important;
-  padding: 4px 10px !important; font: 700 10px var(--he-font-mono) !important; letter-spacing: .1em !important;
+  padding: 4px 10px !important; font: 600 11px var(--he-font-mono) !important; letter-spacing: .1em !important;
 }
 .page-header-icon { color: #FF6B3A !important; }
 .page-header-actions { gap: 10px !important; }
@@ -1681,7 +1686,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .nav-pills { order: 3; margin-left: auto; gap: 6px !important; flex-wrap: nowrap !important; }
 .nav-pills .pill:not(.demo) { display: none !important; }
 .nav-pills .pill.demo { background: #FFD43B !important; border: 1.5px solid #14261C !important; box-shadow: 2px 2px 0 #14261C !important; color: #14261C !important; font-weight: 800 !important; }
-.version-pill { font-size: 10px !important; padding: 3px 8px !important; }
+.version-pill { font-size: 11px !important; padding: 3px 8px !important; }
 .ap-nav-right { order: 4; display: flex; align-items: center; gap: 10px; flex: none; }
 .ap-login, .ap-ava {
   font-family: var(--he-font-sans); white-space: nowrap;
@@ -1788,7 +1793,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .brand-box { gap: 9px !important; }
   .brand-name { font-size: 19px !important; }
   .nav-pills { gap: 4px !important; }
-  .version-pill { font-size: 9px !important; padding: 2px 7px !important; }
+  .version-pill { font-size: 11px !important; padding: 2px 7px !important; }
   .ap-nav-right { gap: 8px !important; }
   .ap-login { padding: 8px 14px !important; }
   .ap-ava { width: 36px !important; height: 36px !important; }
@@ -1858,4 +1863,167 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .page-shell, .page-shell *, .page-shell *::before, .page-shell *::after {
     animation:none !important; transition:none !important; scroll-behavior:auto !important;
   }
+}
+
+/* ==========================================================================
+ * v0.9 界面打磨层（P0–P4）：排版 / 顺序 / 字体 / 主题贴合 / 输入框与触控
+ * 仅使用主题变量（--he-* / --pop-*），不新增硬编码色；每条规则注明原因。
+ * ========================================================================== */
+
+/* —— P0-1 弹层层级：wd-popup 通过 z-index=300 传入，这里兜底保证高于底栏(80) —— */
+.wd-popup.app-modal-popup, .wd-popup.app-sheet-popup { z-index: 300 !important; }
+.wd-overlay { z-index: 299 !important; }
+.app-modal-close, .app-sheet-close { color: var(--he-color-muted); }
+
+/* —— P0/P1 通用：统一页面容器左右留白（移动 14px / 桌面 24px），卡片间距 10–12px —— */
+.page-body { padding-left: 24px !important; padding-right: 24px !important; }
+
+/* —— P1-1 页头操作收进标题行（移动端）：标题+操作同一行、说明整行在下方，避免操作单独占一整行 —— */
+@media (max-width: 768px) {
+  .page-header {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "eyebrow actions" "title actions" "desc desc";
+    column-gap: 8px !important; row-gap: 2px !important; align-items: start !important;
+  }
+  .page-header-main { display: contents !important; }
+  .page-header-eyebrow-row { grid-area: eyebrow; margin-bottom: 0 !important; }
+  .page-header-title { grid-area: title; }
+  .page-header-desc { grid-area: desc; margin-top: 4px !important; }
+  .page-header-actions { grid-area: actions; align-self: start; justify-content: flex-end; flex-wrap: nowrap !important; gap: 6px !important; }
+  .page-header-actions .app-btn-wrap .wd-button { padding: 0 10px !important; min-height: 44px !important; }
+}
+
+/* —— P2 字号下限：全站可见文字 ≥11px（品牌副标 / 版本胶囊 / 页头眉标 / 眉标短词） —— */
+.brand-sub { font-size: 11px !important; font-weight: 500 !important; }
+.version-pill { font-size: 11px !important; line-height: 1.2; }
+.page-header-eyebrow { font-size: 11px !important; font-weight: 600 !important; }
+@media (min-width: 901px) {
+  .version-pill { font-size: 11px !important; padding: 2px 8px !important; }
+}
+@media (max-width: 900px) {
+  .nav-pills .version-pill { font-size: 11px !important; }
+}
+/* 关键说明/元信息字号 11.5px、字重 500–600（避免 11–12px 大量 700–800） */
+.route-source, .hr-source, .hg-source, .lib-source, .lib-count, .summary-note,
+.rec-rank-score-unit, .trip-time, .trip-count, .fm-time, .fm-count, .pr-foot,
+.rt-count, .rt-foot, .mine-time, .mine-meta, .rec-gen-time, .hr-meta-item,
+.rec-source, .rec-warn, .rec-uncertain, .hg-warn, .pa-note, .agent-empty-note,
+.lib-price-note { font-weight: 500 !important; }
+.route-source, .hr-source, .hg-source, .lib-source, .lib-count, .summary-note,
+.rec-rank-score-unit, .trip-time, .trip-count, .fm-time, .fm-count, .pr-foot,
+.rt-count, .rt-foot, .mine-time, .mine-meta, .rec-gen-time, .hr-meta-item,
+.rec-source, .rec-warn, .rec-uncertain, .hg-warn, .pa-note, .agent-empty-note {
+  font-size: 11.5px !important;
+}
+.tiny { font-size: 11.5px !important; font-weight: 500; }
+/* 中文长描述优雅换行，避免孤字；数值+单位片段保持整行（nowrap） */
+.page-header-desc, .app-empty-desc, .card-desc, .route-summary, .mine-summary,
+.pr-sub, .pr-line, .summary-note, .rt-foot, .lib-reason, .hr-reason, .hg-reason,
+.mine-row-desc, .fm-excerpt, .trip-meta, .agent-text { text-wrap: pretty; }
+.hr-meta-item, .rm-val, .cost-val, .pr-meta, .stat-val { white-space: nowrap; }
+
+/* —— P3 链接色与分隔线统一 —— */
+.mine-row-go, .pa-recent-go, .pf-more-toggle, .lib-go, .hr-plan-link, .hg-plan-link, .rec-more { color: var(--he-link) !important; }
+.app-btn-wrap .wd-button.is-text { color: var(--he-link) !important; }
+.mine-row + .mine-row { border-top: 1px solid var(--he-line) !important; }
+.pa-recent-row, .agent-head, .agent-input-row { border-top-style: solid !important; }
+.field-label { font-size: 13px !important; font-weight: 700 !important; color: var(--he-color-text) !important; }
+.field { gap: 6px; }
+
+/* —— P3 装饰大圆收敛：缩小/上移，避开顶栏与页头 120px 操作区；颜色走主题变量 —— */
+@media (min-width: 901px) {
+  body::after {
+    width: 320px !important; height: 320px !important; top: -230px !important; right: -130px !important;
+    background: var(--he-color-warning) !important; border-color: var(--he-color-border) !important;
+    opacity: 0.55 !important;
+  }
+}
+@media (max-width: 900px) {
+  body::after {
+    width: 200px !important; height: 200px !important; right: -120px !important; bottom: -120px !important;
+    background: var(--he-color-warning) !important; border-color: var(--he-color-border) !important;
+    opacity: 0.45 !important;
+  }
+}
+
+/* —— P3 焦点环统一主题变量（覆盖旧的橙色写死；主题层可再覆盖） —— */
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible,
+[tabindex]:focus-visible, [role="button"]:focus-visible, [role="link"]:focus-visible, [role="tab"]:focus-visible,
+[role="checkbox"]:focus-visible, .app-chip:focus-visible, .app-btn-wrap:focus-visible, .app-card.clickable:focus-visible,
+.nav-item:focus-visible, .zoom-btn:focus-visible {
+  outline: 3px solid var(--he-color-caution) !important;
+  outline-offset: 2px !important;
+}
+
+/* —— P4 输入框统一规格：外框 ≥46、内 input ≥44、字号 14、标签 13/700 —— */
+.he-input {
+  min-height: 48px !important; height: 48px; padding: 0 16px !important; font-size: 14px !important;
+  line-height: 1.4; display: flex; align-items: center;
+}
+textarea.he-textarea, .he-textarea { min-height: 92px !important; padding: 10px 14px !important; font-size: 14px !important; line-height: 1.6; }
+.wd-input { min-height: 48px !important; height: 48px !important; padding: 0 8px 0 14px !important; display: flex; align-items: center; }
+.wd-input__inner { height: 44px !important; line-height: 44px !important; font-size: 14px !important; }
+.uni-input-wrapper { height: 100%; }
+.uni-input-input { height: 100% !important; font-size: inherit !important; }
+.uni-input-placeholder, .input-placeholder { font-size: 13.5px !important; }
+input { font-size: 14px; }
+.wd-input__icon, .wd-input__clear {
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+}
+/* 搜索框清空按钮命中 ≥44（已在各页面设置，这里兜底全局 .rt-clear/.gear-search-clear/.fm-clear） */
+.rt-clear, .gear-search-clear, .fm-clear, .rec-clear { min-height: 44px !important; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* —— P4 触控尺寸：移动端可点击控件 ≥44；桌面 chips ≥36、按钮 ≥40 —— */
+.app-chip { min-height: 36px !important; font-weight: 600; }
+.app-btn-wrap .wd-button { min-height: 40px !important; }
+@media (max-width: 900px) {
+  .app-chip { min-height: 44px !important; }
+  .app-btn-wrap .wd-button { min-height: 44px !important; }
+  .app-btn-wrap.sz-lg .wd-button { min-height: 46px !important; }
+  .nav-item { min-height: 44px; }
+}
+/* 320 窄屏底栏：7×44=308 可用宽度，收紧外框与间隔，等分给每项，互不越界 */
+@media (max-width: 360px) {
+  .nav-scroll { left: 2px !important; right: 2px !important; width: calc(100% - 4px) !important; padding: 2px !important; border-radius: 20px !important; }
+  .nav-row { gap: 0 !important; }
+  .nav-item { flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; padding: 0 !important; font-size: 11px !important; }
+}
+/* 右上头像与桌面登录真实命中区 ≥44×44（v0.9：头像由 34 提到 44，避免透明伪元素越界/命中不稳定） */
+.ap-ava { width: 44px !important; height: 44px !important; flex: none; }
+.ap-login { min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px !important; }
+@media (max-width: 900px) {
+  .nav-pills { margin-right: 54px !important; }
+  .ap-nav-right { right: 0 !important; }
+  .ap-ava { width: 44px !important; height: 44px !important; }
+}
+/* 320 窄屏首页操作行：按钮/文本链收紧间距，2 按钮 + 去规划文本链同排不折行 */
+@media (max-width: 360px) {
+  .hr-actions, .hg-actions { gap: 4px !important; }
+  .hr-actions .app-btn-wrap .wd-button, .hg-actions .app-btn-wrap .wd-button { padding: 0 8px !important; font-size: 12.5px; }
+  .hr-actions .app-btn-wrap .uni-icons, .hg-actions .app-btn-wrap .uni-icons { margin-right: 2px; }
+  .hr-plan-link, .hg-plan-link { margin-left: 0 !important; padding: 0 2px !important; font-size: 12px; }
+}
+/* 底部弹窗正文/底部安全区：面板固定头尾、正文独立滚动，滚动到底可见提交按钮 */
+.app-modal.as-sheet { max-height: 86vh; }
+.app-modal.as-sheet .app-modal-body { padding-bottom: 16px; -webkit-overflow-scrolling: touch; }
+
+/* —— P1-10 横向 chips：scroll-snap + 滚动条隐藏；左右渐隐由 services/hscroll.ts 按实际溢出方向切换 —— */
+.chip-scroll { width: 100%; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.chip-nowrap { display: flex; flex-wrap: nowrap !important; gap: 6px; padding: 2px 12px 4px 2px; }
+.chip-nowrap > * { flex: 0 0 auto; scroll-snap-align: start; }
+.chip-scroll, .sport-scroll { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.chip-scroll::-webkit-scrollbar, .sport-scroll::-webkit-scrollbar { display: none; }
+.chip-scroll > .chip-row > *, .sport-scroll > .sport-row > *, .chip-scroll > * { scroll-snap-align: start; }
+.hs-fade-right { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+.hs-fade-left { -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px); mask-image: linear-gradient(90deg, transparent, #000 24px); }
+.hs-fade-left.hs-fade-right { -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+
+/* —— 移动端页面底部留白：固定底栏高度 74 + 余量，避免末卡操作被遮挡 —— */
+@media (max-width: 900px) {
+  .page-body { padding-bottom: calc(140px + var(--syz-safe-bottom)) !important; }
+}
+/* 移动端滚动命中留白：聚焦/scrollIntoView 时给固定底栏让出空间，避免按钮停在底栏后方 */
+@media (max-width: 900px) {
+  .app-btn-wrap, .app-chip, .wd-button, .wd-input, .he-input, .he-textarea, .agent-prompt, .sport-chip,
+  [role="button"], [role="tab"], [role="link"] { scroll-margin-bottom: 104px; scroll-margin-top: 12px; }
 }

@@ -9,19 +9,16 @@
   兼容：?tab=library|mine|recommended 直达；旧 ?tab=trips 自动跳转行程页；旧链接不失效。 -->
 <template>
   <PageShell active="routes" :version="version">
-    <PageHeader icon="map-pin" eyebrow="ROUTES" title="路线" desc="搜索路线库、管理我的路线、看当季推荐榜单；示例档案出发前请向官方复核开放、预约与天气。">
-      <template #actions>
-        <AppButton variant="ghost" size="md" icon="flag" @click="goTrips">行程与复盘</AppButton>
-      </template>
-    </PageHeader>
+    <!-- v0.9 统一顺序：页头（无重复的行程入口按钮）→ 三段 Tab → 搜索 → 筛选/分类 → 统计 → 列表 -->
+    <PageHeader icon="map-pin" eyebrow="ROUTES" title="路线" desc="搜索路线库、管理我的路线、看当季推荐榜单；示例档案出发前请向官方复核开放、预约与天气。" />
 
     <view class="rt-toolbar">
+      <view class="rt-tabs" role="tablist" aria-label="路线模块">
+        <view v-for="item in tabItems" :key="item.key" class="rt-tab" :class="{ on: tab === item.key }" role="tab" tabindex="0" :aria-selected="tab === item.key ? 'true' : 'false'" @click="switchTab(item.key)" @keydown.enter.prevent="switchTab(item.key)">{{ item.label }}</view>
+      </view>
       <view class="rt-search">
         <input v-model="keyword" class="rt-input" maxlength="60" placeholder="搜索路线名 / 地区 / 关键词" aria-label="搜索路线" confirm-type="search" @input="onSearchInput" @confirm="applySearch" />
         <view v-if="keyword" class="rt-clear" role="button" tabindex="0" aria-label="清空搜索" @click="clearSearch" @keydown.enter.prevent="clearSearch">清空</view>
-      </view>
-      <view class="rt-tabs" role="tablist" aria-label="路线模块">
-        <view v-for="item in tabItems" :key="item.key" class="rt-tab" :class="{ on: tab === item.key }" role="tab" tabindex="0" :aria-selected="tab === item.key ? 'true' : 'false'" @click="switchTab(item.key)" @keydown.enter.prevent="switchTab(item.key)">{{ item.label }}</view>
       </view>
     </view>
 
@@ -480,7 +477,8 @@ function replan(item: UserRoute): void {
   navigateSafe(withQuery('/pages/plan/plan', { mode: 'ai', routeName: item.title, activity: item.activity || '' }));
 }
 function goTrips(): void {
-  navigateSafe('/pages/trips/trips');
+  // 从路线页进入行程：高亮「路线」、返回文案「返回路线」并恢复到「我的路线」分段
+  navigateSafe('/pages/trips/trips?from=routes');
 }
 function viewRouteOnGlobe(route: Route): void {
   navigateSafe(withQuery('/pages/index/index', {
@@ -644,35 +642,36 @@ onShow(() => {
 </script>
 
 <style scoped>
+/* v0.9：路线页与装备页共用同一套 Tab / 搜索框规格（46–50px 外框、44px 内 input、圆形清空按钮 ≥44px 命中） */
 .rt-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
-.rt-search { display: flex; align-items: center; gap: 8px; background: var(--he-color-panel); border: 2px solid var(--he-color-border); border-radius: 999px; box-shadow: 2px 2px 0 var(--pop-ink); padding: 0 8px 0 16px; min-height: 46px; }
-.rt-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; font-weight: 600; color: var(--he-color-text); height: 42px; }
+.rt-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); border-radius: 18px; padding: 4px; box-shadow: 2px 2px 0 var(--pop-ink); width: 100%; }
+.rt-search { display: flex; align-items: center; gap: 8px; background: var(--he-color-panel); border: 2px solid var(--he-color-border); border-radius: 999px; box-shadow: 2px 2px 0 var(--pop-ink); padding: 0 4px 0 16px; min-height: 50px; }
+.rt-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; font-weight: 600; color: var(--he-color-text); height: 44px; }
 .rt-input:focus { outline: none; }
-.rt-search:focus-within { box-shadow: 0 0 0 3px #FF6B3A, 2px 2px 0 var(--pop-ink); }
-.rt-clear { font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; }
-.rt-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); border-radius: 18px; padding: 4px; box-shadow: 2px 2px 0 var(--pop-ink); }
-.rt-tab { min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 13px; border: 2px solid transparent; font-size: 14px; font-weight: 800; color: var(--he-color-muted); cursor: pointer; }
-.rt-tab.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
-.rt-count { display: block; font-size: 12px; color: var(--he-color-muted); margin: 4px 0 10px; line-height: 1.6; }
-.rt-foot { display: block; font-size: 11.5px; color: var(--he-color-muted); line-height: 1.6; margin-top: 12px; }
+.rt-search:focus-within { box-shadow: var(--he-focus-ring), 2px 2px 0 var(--pop-ink); }
+.rt-clear { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.rt-tab { min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 13px; border: 2px solid transparent; font-size: 14px; font-weight: 700; color: var(--he-color-muted); cursor: pointer; }
+.rt-tab.on { background: var(--he-color-accent); color: var(--he-color-on-accent); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
+.rt-count { display: block; font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); margin: 4px 0 10px; line-height: 1.6; text-wrap: pretty; }
+.rt-foot { display: block; font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.6; margin-top: 12px; text-wrap: pretty; }
 .rt-filters { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px !important; margin-bottom: 8px; }
 .filter-row { display: flex; flex-direction: column; gap: 6px; }
-.filter-label { font-size: 12px; font-weight: 800; color: var(--he-color-text); }
-.chip-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.chip-nowrap { display: flex; flex-wrap: nowrap !important; gap: 6px; padding-bottom: 2px; }
-.chip-nowrap > * { flex: none; }
+.filter-label { font-size: 12px; font-weight: 600; color: var(--he-color-muted); }
+.chip-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scrollbar-width: none; }
+.chip-nowrap { display: flex; flex-wrap: nowrap !important; gap: 6px; padding: 2px 12px 4px 2px; }
+.chip-nowrap > * { flex: none; scroll-snap-align: start; }
 .rt-filter-toggle-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.rt-filter-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-surface); font-size: 12.5px; font-weight: 800; color: var(--he-color-text); cursor: pointer; }
+.rt-filter-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-surface); font-size: 12.5px; font-weight: 800; color: var(--he-color-text); cursor: pointer; }
 .rt-toggle-arrow { font-size: 15px; font-weight: 800; }
 .rt-active-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.rt-active-chip { min-height: 32px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 999px; background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border: 1.5px solid var(--he-color-border); font-size: 12px; font-weight: 800; cursor: pointer; }
+.rt-active-chip { min-height: 44px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 999px; background: var(--he-color-accent); color: var(--he-color-on-accent); border: 1.5px solid var(--he-color-border); font-size: 12px; font-weight: 800; cursor: pointer; }
 .rt-active-chip.clear { background: var(--he-color-panel); color: var(--he-color-muted); }
-.rt-filter-more { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--he-line); }
+.rt-filter-more { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid var(--he-line); }
 .route-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .route-card { cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
 .route-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.fav-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 38px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); font-size: 12px; font-weight: 800; color: var(--he-color-text); cursor: pointer; flex: none; }
-.fav-btn.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); }
+.fav-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); font-size: 12px; font-weight: 800; color: var(--he-color-text); cursor: pointer; flex: none; }
+.fav-btn.on { background: var(--he-color-accent); color: var(--he-color-on-accent); }
 .route-name { font-size: 17px; font-weight: 800; color: var(--he-color-text); }
 .route-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .rm-item { background: var(--he-color-surface); border: 1.5px solid var(--he-color-border); border-radius: 12px; padding: 6px 8px; display: flex; flex-direction: column; }
@@ -680,37 +679,37 @@ onShow(() => {
 .rm-val { font-size: 16px; font-weight: 800; color: var(--he-color-text); font-family: var(--he-font-num); }
 .rm-unit { font-size: 11px; font-weight: 700; color: var(--he-color-muted); }
 .route-summary { font-size: 12.5px; color: var(--he-color-muted); line-height: 1.65; }
-.route-source { font-size: 11px; color: var(--he-color-muted); line-height: 1.5; }
+.route-source { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.5; }
 .mine-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .mine-sources { margin-bottom: 0; }
-.mine-trip-entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; border: 1.5px dashed var(--he-line); border-radius: 16px; background: var(--he-color-surface); }
+.mine-trip-entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--he-line); border-radius: 16px; background: var(--he-color-surface); }
 .mine-trip-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .mine-trip-title { font-size: 13.5px; font-weight: 800; color: var(--he-color-text); }
 .mine-trip-desc { font-size: 11.5px; color: var(--he-color-muted); line-height: 1.5; }
 .mine-list { display: flex; flex-direction: column; gap: 10px; }
 .mine-card, .rec-rank-card { display: flex; flex-direction: column; gap: 5px; }
 .mine-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.mine-score { font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border: 1.5px solid var(--he-color-border); }
-.mine-time { font-size: 11px; color: var(--he-color-muted); margin-left: auto; }
+.mine-score { font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--he-color-accent); color: var(--he-color-on-accent); border: 1.5px solid var(--he-color-border); }
+.mine-time { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); margin-left: auto; }
 .mine-title { font-size: 15px; font-weight: 800; color: var(--he-color-text); overflow-wrap: anywhere; }
-.mine-meta { font-size: 12px; color: var(--he-color-muted); line-height: 1.6; }
+.mine-meta { font-size: 12px; font-weight: 500; color: var(--he-color-muted); line-height: 1.6; text-wrap: pretty; }
 .mine-summary { font-size: 12.5px; color: var(--he-color-body-soft, var(--he-color-text)); line-height: 1.65; }
 .mine-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 
 .rec-season-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .rec-gen-time { font-size: 12px; color: var(--he-color-muted); }
 .rec-rank-head { display: flex; align-items: flex-start; gap: 10px; }
-.rec-rank-badge { flex: none; min-width: 42px; height: 42px; border-radius: 14px; background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border: 2px solid var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); display: grid; place-items: center; font-size: 15px; font-weight: 800; font-family: var(--he-font-num); }
+.rec-rank-badge { flex: none; min-width: 42px; height: 42px; border-radius: 14px; background: var(--he-color-accent); color: var(--he-color-on-accent); border: 2px solid var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); display: grid; place-items: center; font-size: 15px; font-weight: 800; font-family: var(--he-font-num); }
 .rec-rank-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .rec-rank-score-wrap { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
 .rec-rank-score { font-size: 22px; font-weight: 800; color: var(--he-color-text); font-family: var(--he-font-num); line-height: 1.1; }
-.rec-rank-score-unit { font-size: 10.5px; color: var(--he-color-muted); }
+.rec-rank-score-unit { font-size: 11px; font-weight: 500; color: var(--he-color-muted); }
 .rec-reasons { display: flex; flex-direction: column; gap: 2px; }
 .rec-reason-line { font-size: 12.5px; color: var(--he-color-text); line-height: 1.55; }
 
 .reg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.field-label { font-size: 12px; color: var(--he-color-muted); }
+.field-label { font-size: 13px; font-weight: 700; color: var(--he-color-text); }
 .required { color: var(--he-color-danger); }
 .span-2 { grid-column: span 2; }
 .field-error { font-size: 12px; color: var(--he-color-danger); display: block; margin-top: 2px; }

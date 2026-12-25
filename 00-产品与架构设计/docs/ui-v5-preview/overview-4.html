@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>山野智途 · 新增四风格总览</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 2200px; height: 1400px; overflow: hidden; background: #141714; color: #f2f4ee; font-family: "PingFang SC", "Hiragino Sans GB", sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { padding: 36px 48px 32px; height: 100%; display: flex; flex-direction: column; gap: 24px; background: radial-gradient(900px 600px at 10% 0%, rgba(200,255,31,.06), transparent 60%), radial-gradient(900px 700px at 94% 100%, rgba(255,122,61,.07), transparent 60%); }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; flex: none; }
+  .eyebrow { font: 600 12px "SF Mono", ui-monospace, Menlo, monospace; letter-spacing: .22em; color: #c9ff4f; }
+  h1 { margin-top: 9px; font-size: 40px; font-weight: 800; letter-spacing: .01em; }
+  h1 span { color: #93a89a; font-weight: 500; margin-left: 12px; font-size: 20px; }
+  .head p { text-align: right; font-size: 14px; color: #9db0a3; line-height: 1.75; }
+  .cols { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; min-height: 0; }
+  .col { background: #1b1f1c; border: 1px solid rgba(255,255,255,.08); border-radius: 22px; padding: 15px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .col-top { display: flex; align-items: center; justify-content: space-between; padding: 2px 3px 0; flex: none; }
+  .col-top .nm { display: flex; align-items: baseline; gap: 7px; }
+  .col-top .tag { font: 700 11px "SF Mono", monospace; color: #141714; background: #c9ff4f; border-radius: 6px; padding: 3px 6px; }
+  .col-top b { font-size: 21px; font-weight: 800; }
+  .col-top em { font-style: normal; font: 500 11.5px "SF Mono", monospace; color: #8ea295; }
+  .dots { display: flex; gap: 4px; }
+  .dots i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); }
+  .col p.desc { font-size: 11.5px; color: #a8b9ac; line-height: 1.55; padding: 0 3px; flex: none; min-height: 36px; }
+  .shots { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .shot { border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,.09); display: block; width: 100%; height: auto; }
+  .cap { font-size: 10px; color: #86998c; letter-spacing: .04em; margin: 0 2px 2px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <div class="eyebrow">SHANYE · UI STYLE EXPLORATION / ROUND 02</div>
+      <h1>山野智途 · 新增四款风格提案<span>机能 · 落日 · 杂志 · 软陶</span></h1>
+    </div>
+    <p>同一套功能骨架：3D 地球探索 / AI 路线规划（三套方案·五维评分）/ 装备清单 / 天气窗口 / 足垫感知 / 行程复盘<br>每款均含桌面端 1440×900、手机端 390×844 三屏、设计规范 Tokens 板；深色总览仅作对比，原图见各自 PNG</p>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="col-top">
+        <div class="nm"><span class="tag">D</span><b>酸感机能</b><em>Acid Cargo</em></div>
+        <div class="dots"><i style="background:#efefe7"></i><i style="background:#c8ff1f"></i><i style="background:#0e110f"></i><i style="background:#ff5c28"></i><i style="background:#2f7dff"></i></div>
+      </div>
+      <p class="desc">骨白 + 墨黑描边 + 酸性青柠，机能户外吊牌与参数表；方角网格、等宽标签、硬投影，街头有态度。</p>
+      <div class="shots">
+        <div><div class="cap"><span>桌面端 · 首页</span><span>1440 × 900</span></div><img class="shot" src="D-酸感机能-desktop.png"></div>
+        <div><div class="cap"><span>手机端 · 三屏</span><span>390 × 844 × 3</span></div><img class="shot" src="D-酸感机能-mobile.png"></div>
+        <div><div class="cap"><span>设计规范 · Tokens</span><span>1500 × 1000</span></div><img class="shot" src="D-酸感机能-tokens.png"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-top">
+        <div class="nm"><span class="tag" style="background:#ffd447">E</span><b>落日山脊</b><em>Sunset Ridge</em></div>
+        <div class="dots"><i style="background:#13291f"></i><i style="background:#ffd447"></i><i style="background:#ff7a3d"></i><i style="background:#ff5d55"></i><i style="background:#c6f36b"></i></div>
+      </div>
+      <p class="desc">深林暮色 + 落日橙黄，越野跑海报般的运动张力；斜体粗标题、暖色光晕、胶囊控件，热血有行动感。</p>
+      <div class="shots">
+        <div><div class="cap"><span>桌面端 · 首页</span><span>1440 × 900</span></div><img class="shot" src="E-落日山脊-desktop.png"></div>
+        <div><div class="cap"><span>手机端 · 三屏</span><span>390 × 844 × 3</span></div><img class="shot" src="E-落日山脊-mobile.png"></div>
+        <div><div class="cap"><span>设计规范 · Tokens</span><span>1500 × 1000</span></div><img class="shot" src="E-落日山脊-tokens.png"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-top">
+        <div class="nm"><span class="tag" style="background:#f4f0e4;color:#c3522c">F</span><b>山野杂志</b><em>Editorial Zine</em></div>
+        <div class="dots"><i style="background:#f4f0e4"></i><i style="background:#1f6b45"></i><i style="background:#d5e86b"></i><i style="background:#c3522c"></i><i style="background:#7fb3c6"></i></div>
+      </div>
+      <p class="desc">纸本底色 + 宋体大标题 + 细线分栏，独立户外刊物气质；油墨绿、青柠划重点、铁锈红点睛，克制有书卷气。</p>
+      <div class="shots">
+        <div><div class="cap"><span>桌面端 · 首页</span><span>1440 × 900</span></div><img class="shot" src="F-山野杂志-desktop.png"></div>
+        <div><div class="cap"><span>手机端 · 三屏</span><span>390 × 844 × 3</span></div><img class="shot" src="F-山野杂志-mobile.png"></div>
+        <div><div class="cap"><span>设计规范 · Tokens</span><span>1500 × 1000</span></div><img class="shot" src="F-山野杂志-tokens.png"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-top">
+        <div class="nm"><span class="tag" style="background:#c9f56b;color:#173a2b">G</span><b>泡泡森林</b><em>Clay Pop</em></div>
+        <div class="dots"><i style="background:#e8f8ee"></i><i style="background:#2bb673"></i><i style="background:#c9f56b"></i><i style="background:#ffd3be"></i><i style="background:#dcd6ff"></i></div>
+      </div>
+      <p class="desc">薄荷底色 + 奶油软陶质感，大圆角厚圆字与马卡龙撞色；无硬线条无黑描边，软萌治愈、元气满满。</p>
+      <div class="shots">
+        <div><div class="cap"><span>桌面端 · 首页</span><span>1440 × 900</span></div><img class="shot" src="G-泡泡森林-desktop.png"></div>
+        <div><div class="cap"><span>手机端 · 三屏</span><span>390 × 844 × 3</span></div><img class="shot" src="G-泡泡森林-mobile.png"></div>
+        <div><div class="cap"><span>设计规范 · Tokens</span><span>1500 × 1000</span></div><img class="shot" src="G-泡泡森林-tokens.png"></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -6,19 +6,20 @@
   并标 wishlist）、「去规划」（跳规划页 AI 模式并预填运动）。红线：不展示虚构品牌型号与购买链接。 -->
 <template>
   <view class="lib-panel">
+    <!-- v0.9 顺序：分类 chips（横向滑动+渐隐）→ 统计/唯一免责说明行 → 列表 -->
     <view class="lib-toolbar">
       <view class="chip-scroll">
         <view class="chip-row chip-nowrap">
           <AppChip label="全部品类" :selected="category === ''" @change="category = ''" />
-          <AppChip v-for="c in categories" :key="c" :label="c" :selected="category === c" @change="category = c" />
+          <AppChip v-for="c in categoryChips" :key="c" :label="c" :selected="category === c" @change="category = c" />
         </view>
       </view>
-      <text class="lib-count">{{ filtered.length }} 条 · 来源 内置装备库 · 更新 {{ updatedAt || '—' }} · 品类参考价，非实时价格</text>
+      <text class="lib-count">{{ filtered.length }} 条 · 来源 内置装备库 · 更新 {{ updatedAt || '—' }} · 品类参考价，非实时价格；不含具体品牌型号与购买链接，以商家页面与自身需求为准</text>
     </view>
 
     <AppSkeleton v-if="loading" variant="card" :loading="true" />
     <AppError v-else-if="error" :message="error" title="装备库加载失败" @retry="load" />
-    <AppEmpty v-else-if="!filtered.length" title="暂无匹配装备" :desc="query ? '换个关键词，或切换品类查看全部。' : '装备库暂无条目，可稍后重试。'" :cta-text="query || category ? '清除筛选' : '重试'" @cta="clearFilters" />
+    <AppEmpty v-else-if="!filtered.length" title="暂无匹配装备" :desc="query || category ? '换个关键词，或切换品类查看全部。' : '装备库暂无条目，可稍后重试。'" :cta-text="query || category ? '清除筛选' : '重试'" @cta="clearFilters" />
 
     <view v-else class="lib-grid">
       <AppCard v-for="item in filtered" :key="item.id" padding="sm" class="lib-card">
@@ -26,17 +27,17 @@
           <text class="lib-name">{{ item.name }}</text>
           <AppTag tone="accent" :label="item.category" />
         </view>
-        <view class="chip-row">
-          <AppTag v-for="act in item.activities" :key="act" tone="neutral" :label="act" />
+        <view class="chip-row lib-act-row">
+          <AppTag v-for="act in item.activities.slice(0, 2)" :key="act" tone="neutral" :label="act" />
+          <AppTag v-if="item.activities.length > 2" tone="neutral" :label="'+' + (item.activities.length - 2)" />
         </view>
-        <text class="lib-price">{{ item.priceRange.length >= 2 ? '参考价区间 ¥' + item.priceRange[0] + '–' + item.priceRange[1] : '参考价未核实' }} <text class="lib-price-note">（品类参考价，非实时价格）</text></text>
+        <text class="lib-price">{{ item.priceRange.length >= 2 ? '参考价 ¥' + item.priceRange[0] + '–' + item.priceRange[1] : '参考价未核实' }}<text class="lib-price-note"> · 品类参考价</text></text>
         <text class="lib-reason">{{ item.reason }}</text>
         <text class="lib-source">来源：{{ item.source }} · 更新 {{ item.updatedAt }}</text>
-        <text class="lib-uncertain">{{ item.uncertainty }}</text>
         <view class="lib-actions">
           <AppButton variant="primary" size="sm" icon="plus" :loading="busyId === item.id + ':join'" :disabled="joined[item.id]" @click="joinLedger(item)">{{ joined[item.id] ? '已加入我的装备' : '加入我的装备' }}</AppButton>
           <AppButton variant="ghost" size="sm" icon="star" :loading="busyId === item.id + ':wish'" :disabled="wished[item.id]" @click="wish(item)">{{ wished[item.id] ? '已想买' : '想买' }}</AppButton>
-          <AppButton variant="ghost" size="sm" icon="paperplane" @click="goPlan(item)">去规划</AppButton>
+          <text class="lib-go" role="button" tabindex="0" @click="goPlan(item)" @keydown.enter.prevent="goPlan(item)" @keydown.space.prevent="goPlan(item)">去规划 ›</text>
         </view>
       </AppCard>
     </view>
@@ -70,6 +71,17 @@ const busyId = ref('');
 const joined = reactive<Record<string, boolean>>({});
 const wished = reactive<Record<string, boolean>>({});
 const LEDGER_CATS = ['鞋靴', '鞋垫', '匹配袜', '背负', '服装', '照明', '导航', '急救', '露营', '其他'];
+
+/**
+ * 分类 chips 按 API 实际返回顺序（贴合数据原有排列），只保留有数据的原始分类值（含饮水/消耗品），
+ * 不合并安全/护具、不新增空分类；若个别数据分类不在 API 列表尾部补齐，避免漏项。
+ */
+const categoryChips = computed(() => {
+  const present = new Set(items.value.map((item) => item.category).filter(Boolean));
+  const ordered = categories.value.filter((c) => present.has(c));
+  for (const c of present) if (!ordered.includes(c)) ordered.push(c);
+  return ordered;
+});
 
 const filtered = computed(() => {
   const kw = String(props.query || '').trim().toLowerCase();
@@ -154,19 +166,23 @@ onMounted(() => { void load(); });
 <style scoped>
 .lib-panel { display: flex; flex-direction: column; gap: 10px; }
 .lib-toolbar { display: flex; flex-direction: column; gap: 6px; }
-.chip-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.chip-nowrap { display: flex; flex-wrap: nowrap !important; gap: 6px; padding-bottom: 2px; }
-.chip-nowrap > * { flex: none; }
-.lib-count { font-size: 12px; color: var(--he-color-muted); line-height: 1.5; }
-.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; align-items: start; }
+.lib-count { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.55; text-wrap: pretty; }
+.lib-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .lib-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .lib-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.lib-name { font-size: 15px; font-weight: 800; color: var(--he-color-text); line-height: 1.4; overflow-wrap: anywhere; }
-.lib-price { font-size: 13px; font-weight: 800; color: var(--he-color-text); }
-.lib-price-note { font-size: 11px; font-weight: 500; color: var(--he-color-muted); }
-.lib-reason { font-size: 12.5px; color: var(--he-color-text); line-height: 1.6; }
-.lib-source { font-size: 11px; color: var(--he-color-muted); line-height: 1.5; }
-.lib-uncertain { font-size: 11px; color: var(--he-color-caution); line-height: 1.5; }
-.lib-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-@media (max-width: 767px) { .lib-grid { grid-template-columns: 1fr; } }
+.lib-name { font-size: 15px; font-weight: 700; color: var(--he-color-text); line-height: 1.4; overflow-wrap: anywhere; }
+.lib-act-row { gap: 5px; }
+.lib-price { font-size: 13px; font-weight: 700; color: var(--he-color-text); font-family: var(--he-font-num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-price-note { font-family: var(--he-font-sans); font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); white-space: nowrap; }
+.lib-reason { font-size: 12.5px; font-weight: 500; color: var(--he-color-text); line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+.lib-source { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.5; }
+.lib-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--he-line); }
+.lib-go { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; font-size: 12.5px; font-weight: 700; color: var(--he-link); cursor: pointer; white-space: nowrap; }
+.lib-go:focus-visible { outline: 3px solid var(--he-color-caution); outline-offset: 2px; border-radius: 8px; }
+/* 装备库列数（v0.9）：≤767 单列；768–1023 两列；1024–1399 两列（窄）/三列；1400–1679 三列；≥1680 四列（四列时卡片更紧凑） */
+@media (max-width: 1399px) and (min-width: 1024px) { .lib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1400px) and (max-width: 1679px) { .lib-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1680px) { .lib-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 768px) and (max-width: 1023px) { .lib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .lib-grid { grid-template-columns: 1fr; } .lib-card { padding: 12px !important; } }
 </style>

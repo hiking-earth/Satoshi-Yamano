@@ -28,20 +28,28 @@
 
     <AppNotice v-if="metaError" tone="danger" :text="metaError" />
 
-    <!-- v0.4 我的 / 设置列表：外观主题（多主题选择）+ 足垫数据入口 -->
+    <!-- v0.9 我的 / 统一设置中心：未登录也展示完整分组（需登录项标注并引导到登录区）；顺序 外观→数据入口→AI 模型→账号安全→隐私边界→关于 -->
     <AppCard class="mine-settings">
       <view class="mine-row" role="button" tabindex="0" aria-label="更改外观主题" @click="themeSheet = true" @keydown.enter.prevent="themeSheet = true">
         <view class="mine-row-main">
           <text class="mine-row-title">外观主题</text>
           <text class="mine-row-desc">当前：{{ themeDef.name }}（{{ themeDef.enName }} · {{ themeDef.mode === 'dark' ? '暗色' : '浅色' }}）</text>
         </view>
-        <view class="mine-swatches" aria-hidden="true"><view v-for="c in themeDef.swatch" :key="c" class="mine-swatch" :style="{ background: c }" /></view>
+        <view class="mine-swatches" aria-hidden="true"><view v-for="(c, ci) in themeDef.swatch" :key="c" class="mine-swatch" :class="{ 'is-current': ci === 0 }" :style="{ background: c }" /></view>
         <text class="mine-row-go">更改 ›</text>
       </view>
-      <view class="mine-row" role="button" tabindex="0" aria-label="进入足垫数据" @click="goInsole" @keydown.enter.prevent="goInsole">
+      <view class="mine-section-label" aria-hidden="true">数据入口</view>
+      <view class="mine-row" role="button" tabindex="0" aria-label="进入我的路线" @click="goMyRoutes" @keydown.enter.prevent="goMyRoutes">
         <view class="mine-row-main">
-          <text class="mine-row-title">足垫数据</text>
-          <text class="mine-row-desc">模拟步态、左右平衡与足底压力分区（非医疗器械）</text>
+          <text class="mine-row-title">我的路线</text>
+          <text class="mine-row-desc">收藏、AI 推荐与手动登记路线</text>
+        </view>
+        <text class="mine-row-go">进入 ›</text>
+      </view>
+      <view class="mine-row" role="button" tabindex="0" aria-label="进入我的装备" @click="goMyGear" @keydown.enter.prevent="goMyGear">
+        <view class="mine-row-main">
+          <text class="mine-row-title">我的装备</text>
+          <text class="mine-row-desc">装备台账、健康更换提示与拍照入库</text>
         </view>
         <text class="mine-row-go">进入 ›</text>
       </view>
@@ -51,6 +59,41 @@
           <text class="mine-row-desc">新建行程、记录实际数据并查看计划 vs 实际复盘建议</text>
         </view>
         <text class="mine-row-go">进入 ›</text>
+      </view>
+      <view class="mine-row" role="button" tabindex="0" aria-label="进入足垫数据" @click="goInsole" @keydown.enter.prevent="goInsole">
+        <view class="mine-row-main">
+          <text class="mine-row-title">足垫数据</text>
+          <text class="mine-row-desc">模拟步态、左右平衡与足底压力分区（非医疗器械）</text>
+        </view>
+        <text class="mine-row-go">进入 ›</text>
+      </view>
+      <view class="mine-row" role="button" tabindex="0" aria-label="AI 模型配置" @click="goSection('llm')" @keydown.enter.prevent="goSection('llm')">
+        <view class="mine-row-main">
+          <text class="mine-row-title">AI 模型配置</text>
+          <text class="mine-row-desc">{{ loggedIn ? '平台默认 DSH 或自定义 OpenAI 兼容接口（密钥仅服务端保存）' : '登录后可修改：配置自定义 OpenAI 兼容接口' }}</text>
+        </view>
+        <text class="mine-row-go">{{ loggedIn ? '查看 ›' : '登录后可修改 ›' }}</text>
+      </view>
+      <view class="mine-row" role="button" tabindex="0" aria-label="账号与安全" @click="goSection('account')" @keydown.enter.prevent="goSection('account')">
+        <view class="mine-row-main">
+          <text class="mine-row-title">账号与安全</text>
+          <text class="mine-row-desc">{{ loggedIn ? '资料与昵称、设备会话、注销账号' : '登录后可修改：邮箱验证码登录、设备管理与注销' }}</text>
+        </view>
+        <text class="mine-row-go">{{ loggedIn ? '查看 ›' : '登录后可修改 ›' }}</text>
+      </view>
+      <view class="mine-row" role="button" tabindex="0" aria-label="隐私与边界" @click="goSection('privacy')" @keydown.enter.prevent="goSection('privacy')">
+        <view class="mine-row-main">
+          <text class="mine-row-title">隐私与边界</text>
+          <text class="mine-row-desc">最小必要收集、数据使用边界；平台非医疗器械、导航或救援机构</text>
+        </view>
+        <text class="mine-row-go">了解 ›</text>
+      </view>
+      <view class="mine-row mine-row-static">
+        <view class="mine-row-main">
+          <text class="mine-row-title">关于与版本</text>
+          <text class="mine-row-desc">山野智途 {{ version }} · 主题、模型配置与账号偏好随账号同步</text>
+        </view>
+        <text class="mine-row-meta">{{ version }}</text>
       </view>
     </AppCard>
 
@@ -89,7 +132,7 @@
     </view>
 
     <!-- 未登录：居中玻璃卡，桌面左右分栏 -->
-    <view v-if="!loggedIn" class="auth-wrap">
+    <view v-if="!loggedIn" id="sec-auth" class="auth-wrap">
       <AppCard class="auth-card">
         <view class="auth-grid">
           <view class="auth-aside">
@@ -302,7 +345,7 @@
         </view>
       </AppCard>
 
-      <AppCard>
+      <AppCard id="sec-llm">
         <view class="card-head">
           <SectionTitle icon="settings" title="AI 模型配置（Agent）" />
           <AppTag
@@ -435,7 +478,7 @@
         <text v-else class="tiny muted">折叠区：注销账号需输入密码并二次确认，删除后数据不可恢复。</text>
       </AppCard>
 
-      <AppCard>
+      <AppCard id="sec-privacy">
         <SectionTitle icon="locked" title="隐私与边界" />
         <view class="bullet-list">
           <text class="bullet-item">· 仅在你主动提交时保存账号、装备、行程与模拟足垫记录；不采集真实位置轨迹与原始压力波形。</text>
@@ -511,11 +554,28 @@ function pickTheme(item: ThemeDefinition): void {
   if (changed) showToast(`已切换主题：${item.name}`, 'success');
 }
 function goTrips(): void {
-  navigateSafe('/pages/trips/trips');
+  // 从「我的」进入行程：底栏高亮「我的」、返回文案「返回我的」
+  navigateSafe('/pages/trips/trips?from=mine');
 }
-
+function goMyRoutes(): void {
+  navigateSafe('/pages/routes/routes?tab=mine');
+}
+function goMyGear(): void {
+  navigateSafe('/pages/gear/gear?tab=mine');
+}
 function goInsole(): void {
   navigateSafe('/pages/insole/insole');
+}
+/** 滚动到指定设置分组；未登录时引导到登录区（不自动发送验证码） */
+function goSection(key: 'llm' | 'account' | 'privacy'): void {
+  if (!loggedIn.value) {
+    if (key !== 'privacy') showToast('登录后可修改该设置', 'info');
+    const target = document.getElementById('sec-auth');
+    if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  const target = document.getElementById(`sec-${key}`);
+  if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 const initialized = ref(false);
 const currentPlatform = detectPlatform();
@@ -1132,6 +1192,15 @@ onMounted(async () => {
 
 onShow(() => {
   if (initialized.value && consumeDirty('account')) void loadAccountData();
+  // 从论坛游客空态「登录后发帖」跳入时，把已有登录表单滚到可见位置（不自动发送验证码）
+  // #ifdef H5
+  if (typeof window !== 'undefined' && /[?&]focus=auth/.test(window.location.hash || '')) {
+    setTimeout(() => {
+      const el = document.getElementById('sec-auth');
+      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  }
+  // #endif
 });
 
 onUnmounted(() => {
@@ -1151,7 +1220,7 @@ onUnmounted(() => {
 }
 .auth-card {
   width: 100%;
-  max-width: 920px;
+  max-width: 960px;
   border-radius: var(--he-home-panel-radius);
   background: var(--he-glass-bg);
   backdrop-filter: var(--he-glass-filter);
@@ -1247,6 +1316,9 @@ onUnmounted(() => {
   flex-direction: column;
   gap: var(--he-section-gap);
   padding-bottom: 8px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
 }
 .card-head {
   display: flex;
@@ -1463,9 +1535,9 @@ onUnmounted(() => {
     flex: 1 1 160px;
   }
 }
-.user-monogram { width:56px; height:56px; background:#C6F36B; color:#14261C; border:2px solid #14261C; border-radius:50%; display:grid; place-items:center; font-size:24px; font-weight:700; margin-bottom:12px; }
-.account-layout :deep(.account-danger) { border-color:#BC5844 !important; background:#FFF4EF !important; }
-.device-row.current { background:#EDF6DD; border-color:#84AF74; }
+.user-monogram { width:56px; height:56px; background:var(--he-color-accent); color:var(--he-color-on-accent); border:2px solid var(--he-color-border); border-radius:50%; display:grid; place-items:center; font-size:24px; font-weight:700; margin-bottom:12px; }
+.account-layout :deep(.account-danger) { border-color: var(--he-color-danger) !important; background: var(--he-color-soft-warn) !important; }
+.device-row.current { background: var(--he-color-soft-accent); border-color: var(--he-color-border); }
 .device-ua { overflow-wrap:anywhere; }
 .auth-main { min-width:0; }
 .auth-points { line-height:1.7; }
@@ -1474,24 +1546,30 @@ onUnmounted(() => {
 
 <style scoped>
 /* v0.4 我的 / 设置列表与主题选择面板 */
-.mine-settings { display: flex; flex-direction: column; gap: 0; padding: 6px 8px !important; margin-bottom: 16px; }
+/* v0.9：登录卡、设置卡与已登录布局统一 960px 容器，左右边缘对齐 */
+.mine-settings { display: flex; flex-direction: column; gap: 0; padding: 6px 8px !important; margin: 0 auto 16px; width: 100%; max-width: 960px; box-sizing: border-box; }
+.mine-section-label { font-size: 11px; font-weight: 600; letter-spacing: .12em; color: var(--he-color-muted); padding: 8px 10px 2px; text-transform: uppercase; }
 .mine-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; border-radius: 14px; cursor: pointer; flex-wrap: wrap; }
-.mine-row + .mine-row { border-top: 1.5px dashed var(--he-line); }
-.mine-row:focus-visible, .theme-card:focus-visible, .theme-close:focus-visible { outline: 3px solid #FF6B3A; outline-offset: 2px; }
+.mine-row + .mine-row { /* 分隔线统一实线发丝线（去掉 dashed 混用） */ border-top: 1px solid var(--he-line); }
+.mine-row-static { cursor: default; }
+.mine-row:focus-visible, .theme-card:focus-visible, .theme-close:focus-visible { outline: 3px solid var(--he-color-caution); outline-offset: 2px; }
 .mine-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mine-row-title { font-size: 14.5px; font-weight: 800; color: var(--he-color-text); }
-.mine-row-desc { font-size: 12px; color: var(--he-color-muted); line-height: 1.5; }
-.mine-swatches { display: flex; gap: 4px; flex: none; }
-.mine-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--he-color-border); }
-.mine-row-go { font-size: 13px; font-weight: 800; color: var(--he-color-info); flex: none; }
+.mine-row-title { font-size: 14.5px; font-weight: 700; color: var(--he-color-text); }
+.mine-row-desc { font-size: 12px; font-weight: 500; color: var(--he-color-muted); line-height: 1.5; text-wrap: pretty; }
+.mine-swatches { display: flex; gap: 5px; flex: none; align-items: center; }
+.mine-swatch { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--he-color-border); box-sizing: border-box; }
+/* 当前主题色板加 2px 墨线选中环（不只靠文字） */
+.mine-swatch.is-current { outline: 2px solid var(--he-color-border); outline-offset: 2px; }
+.mine-row-go { font-size: 13px; font-weight: 700; color: var(--he-link); flex: none; min-height: 44px; display: inline-flex; align-items: center; }
+.mine-row-meta { font-size: 12px; font-weight: 600; color: var(--he-color-muted); flex: none; }
 .theme-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(10, 20, 15, 0.5); display: flex; align-items: flex-end; justify-content: center; padding: 20px 12px calc(16px + var(--syz-safe-bottom)); box-sizing: border-box; }
 .theme-sheet { width: min(860px, 100%); max-height: 86vh; overflow-y: auto; background: var(--he-color-panel); color: var(--he-color-text); border: 2.5px solid var(--he-color-border); border-radius: 26px; box-shadow: 6px 6px 0 var(--pop-ink); padding: 16px; box-sizing: border-box; }
 .theme-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .theme-title { font-size: 17px; font-weight: 800; color: var(--he-color-text); }
-.theme-close { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; cursor: pointer; }
+.theme-close { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; cursor: pointer; }
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .theme-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 20px; border: 2px solid var(--he-color-border); background: var(--he-color-surface); cursor: pointer; min-height: 132px; box-sizing: border-box; }
-.theme-card.on { box-shadow: 0 0 0 3px #FF6B3A, 2px 2px 0 var(--pop-ink); }
+.theme-card.on { box-shadow: 0 0 0 3px var(--he-color-caution), 2px 2px 0 var(--pop-ink); }
 .theme-card.coming { opacity: 0.55; cursor: not-allowed; }
 .theme-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .theme-globe { width: 38px; height: 38px; border-radius: 50%; border: 2.5px solid; position: relative; overflow: hidden; flex: none; }
@@ -1499,8 +1577,8 @@ onUnmounted(() => {
 .theme-name { font-size: 15px; font-weight: 800; color: var(--he-color-text); }
 .theme-en { font-size: 11px; color: var(--he-color-muted); font-family: var(--he-font-mono); }
 .theme-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
-.theme-tag { font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); }
-.theme-tag.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); }
-.theme-tag.coming-tag { background: var(--he-color-warning, #FFD43B); color: #14261C; }
+.theme-tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-panel); color: var(--he-color-text); }
+.theme-tag.on { background: var(--he-color-accent); color: var(--he-color-on-accent); }
+.theme-tag.coming-tag { background: var(--he-color-warning); color: var(--he-color-on-warning); }
 .theme-note { display: block; margin-top: 10px; font-size: 12px; color: var(--he-color-muted); line-height: 1.6; }
 </style>

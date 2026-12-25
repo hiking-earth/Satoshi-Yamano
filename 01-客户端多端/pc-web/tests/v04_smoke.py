@@ -101,7 +101,7 @@ def main():
         # 5) 各页面关键内容（桌面）
         pages = [
             ("05-plan.png", "/#/pages/plan/plan", ["规划", "AI 推荐", "手动规划"]),
-            ("06-plan-manual.png", "/#/pages/plan/plan?mode=manual", ["规划", "生成三套方案"]),
+            ("06-plan-manual.png", "/#/pages/plan/plan?mode=manual", ["规划", "生成方案"]),
             ("07-routes.png", "/#/pages/routes/routes", ["路线", "路线库", "我的路线", "推荐路线"]),
             ("08-routes-mine.png", "/#/pages/routes/routes?tab=mine", ["我的路线", "登记我的路线", "行程与复盘"]),
             ("09-routes-rec.png", "/#/pages/routes/routes?tab=recommended", ["季推荐榜", "综合推荐分"]),

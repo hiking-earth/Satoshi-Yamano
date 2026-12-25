@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>山野智途 · 风格总览</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 2160px; height: 1700px; overflow: hidden; background: #0f1411; color: #f2f4ee; font-family: "PingFang SC", "Hiragino Sans GB", sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { padding: 38px 56px 34px; height: 100%; display: flex; flex-direction: column; gap: 28px; background: radial-gradient(900px 600px at 12% 0%, rgba(201,255,79,.08), transparent 60%), radial-gradient(900px 700px at 92% 100%, rgba(124,200,242,.08), transparent 60%); }
+  .head { display: flex; justify-content: space-between; align-items: flex-end; flex: none; }
+  .eyebrow { font: 600 13px "SF Mono", ui-monospace, Menlo, monospace; letter-spacing: .22em; color: #c9ff4f; }
+  h1 { margin-top: 10px; font-size: 44px; font-weight: 800; letter-spacing: .01em; }
+  h1 span { color: #93a89a; font-weight: 500; margin-left: 12px; font-size: 22px; }
+  .head p { text-align: right; font-size: 15px; color: #9db0a3; line-height: 1.75; }
+  .cols { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; min-height: 0; }
+  .col { background: #161d19; border: 1px solid rgba(255,255,255,.08); border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .col-top { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 0; flex: none; }
+  .col-top .nm { display: flex; align-items: baseline; gap: 9px; }
+  .col-top .tag { font: 700 12px "SF Mono", monospace; color: #0f1411; background: #c9ff4f; border-radius: 7px; padding: 3px 7px; }
+  .col-top b { font-size: 23px; font-weight: 800; }
+  .col-top em { font-style: normal; font: 500 13px "SF Mono", monospace; color: #8ea295; letter-spacing: .04em; }
+  .dots { display: flex; gap: 5px; }
+  .dots i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); }
+  .shot { border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.09); display: block; width: 100%; height: auto; }
+  .cap { font-size: 11px; color: #86998c; letter-spacing: .05em; margin: 0 2px 2px; display: flex; justify-content: space-between; }
+  .col p.desc { font-size: 12.5px; color: #a8b9ac; line-height: 1.6; padding: 0 3px 2px; flex: none; }
+  .col .shots { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <div class="eyebrow">SHANYE · UI STYLE EXPLORATION / 03 DIRECTIONS</div>
+      <h1>山野智途 · 前端界面风格提案<span>年轻 · 活力 · 绿色元素</span></h1>
+    </div>
+    <p>统一功能骨架：3D 地球探索 / AI 路线规划（三方案·五维评分）/ 装备清单 / 天气窗口 / 足垫感知 / 行程复盘<br>三种视觉语言分别适配桌面端 1440×900 与手机端 390×844，完整设计令牌见各风格 tokens 图</p>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="col-top">
+        <div class="nm"><span class="tag">A</span><b>夜行荧光</b><em>Trail Neon</em></div>
+        <div class="dots"><i style="background:#040b08"></i><i style="background:#112a1c"></i><i style="background:#c9ff4f"></i><i style="background:#ff8a4c"></i><i style="background:#5fd3ff"></i></div>
+      </div>
+      <p class="desc">深空底色 + 荧光青柠，夜跑与户外仪表盘气质；高对比粗标题与等宽数据标签，最有科技冲劲。</p>
+      <div class="shots">
+        <div><div class="cap"><span>桌面端 · 首页</span><span>1440 × 900</span></div><img class="shot" src="A-夜行荧光-desktop.png"></div>
+        <div><div class="cap"><span>手机端 · 首页 / 三方案 / 足垫</span><span>390 × 844 × 3</span></div><img class="shot" src="A-夜行荧光-mobile.png"></div>
+        <div><div class="cap"><span>设计规范 · Tokens / 组件 / 图标</span><span>1500 × 1000</span></div><img class="shot" src="A-夜行荧光-tokens.png"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-top">
+        <div class="nm"><span class="tag" style="background:#ff6b3a">B</span><b>山野汽水</b><em>Alpine Pop</em></div>
+        <div class="dots"><i style="background:#f6f1e3"></i><i style="background:#3fbf63"></i><i style="background:#c6f36b"></i><i style="background:#ff6b3a"></i><i style="background:#ffd43b"></i></div>
+      </div>
+      <p class="desc">奶油底色 + 森林绿 + 汽水橙黄，贴纸描边与硬投影；轻快像周末野餐手账，年轻学生亲和力最强。</p>
+      <div class="shots">
+        <div><div class="cap"><span>桌面端 · 首页</span><span>1440 × 900</span></div><img class="shot" src="B-山野汽水-desktop.png"></div>
+        <div><div class="cap"><span>手机端 · 首页 / 三方案 / 足垫</span><span>390 × 844 × 3</span></div><img class="shot" src="B-山野汽水-mobile.png"></div>
+        <div><div class="cap"><span>设计规范 · Tokens / 组件 / 图标</span><span>1500 × 1000</span></div><img class="shot" src="B-山野汽水-tokens.png"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-top">
+        <div class="nm"><span class="tag" style="background:#0e8a57;color:#f2fff0">C</span><b>晨雾薄荷</b><em>Mist Mint</em></div>
+        <div class="dots"><i style="background:#eaf8f0"></i><i style="background:#0e8a57"></i><i style="background:#b9f36b"></i><i style="background:#7cc8f2"></i><i style="background:#ffd76a"></i></div>
+      </div>
+      <p class="desc">薄荷渐变 + 磨砂玻璃卡片，翡翠绿配青柠点缀；清新通透、克制耐看，偏轻盈的健康生活方式。</p>
+      <div class="shots">
+        <div><div class="cap"><span>桌面端 · 首页</span><span>1440 × 900</span></div><img class="shot" src="C-晨雾薄荷-desktop.png"></div>
+        <div><div class="cap"><span>手机端 · 首页 / 三方案 / 足垫</span><span>390 × 844 × 3</span></div><img class="shot" src="C-晨雾薄荷-mobile.png"></div>
+        <div><div class="cap"><span>设计规范 · Tokens / 组件 / 图标</span><span>1500 × 1000</span></div><img class="shot" src="C-晨雾薄荷-tokens.png"></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

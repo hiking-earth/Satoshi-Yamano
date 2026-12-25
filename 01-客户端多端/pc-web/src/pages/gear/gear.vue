@@ -52,7 +52,7 @@
       <view v-else class="gear-grid" :class="{ rows: listMode }">
         <AppCard v-for="item in filteredItems" :key="item.id" class="gear-card" :class="{ attention: item.health.level !== '良好' }" padding="sm">
           <view class="gear-head">
-            <view class="gear-icon"><UniIcons :type="icons[item.category] || 'gear'" size="22" color="#23412A" /></view>
+            <view class="gear-icon"><UniIcons :type="icons[item.category] || 'gear'" size="22" color="currentColor" /></view>
             <view class="gear-title-wrap">
               <text class="gear-name">{{ item.name }}</text>
               <text class="gear-sub">{{ [item.brand, item.size ? '尺码 ' + item.size : '', item.purchaseDate ? '购入 ' + item.purchaseDate : ''].filter(Boolean).join(' · ') || '未填写品牌与尺码' }}</text>
@@ -464,7 +464,7 @@ onShow(() => {
 .cost-label { font-size: var(--he-fs-11); color: var(--he-color-muted); }
 .cost-val { font-family: var(--he-font-mono); font-variant-numeric: tabular-nums; font-size: var(--he-fs-14); font-weight: 800; color: var(--he-color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .usage-line { display: block; margin-top: 6px; }
-.card-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; padding-top: 8px; border-top: 1.5px dashed var(--he-line); }
+.card-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--he-line); }
 .inline-error { margin-top: 10px; font-size: var(--he-fs-12); color: var(--he-color-danger); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -484,8 +484,8 @@ onShow(() => {
   .span-2 { grid-column: span 1; }
 }
 .gear-grid.rows { grid-template-columns: 1fr; }
-.gear-icon { width: 40px; height: 40px; display: grid; place-items: center; background: #E4F5CE; border-radius: 14px; flex: none; }
-.gear-card.attention .gear-icon { background: #FFEDC2; }
+.gear-icon { width: 40px; height: 40px; display: grid; place-items: center; background: var(--he-color-soft-accent, var(--he-color-surface)); color: var(--he-color-text); border-radius: 14px; flex: none; }
+.gear-card.attention .gear-icon { background: var(--he-color-soft-warn, var(--he-color-warning)); }
 .summary-bar { margin-bottom: 16px; }
 .summary-bar .summary-card { padding: 12px !important; box-shadow: none !important; }
 .summary-note { font-size: 12px; }
@@ -493,12 +493,12 @@ onShow(() => {
 @media (max-width: 560px) { .summary-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary-card:nth-child(2) { grid-row: 1; grid-column: span 2; } }
 
 /* v0.4/v0.8 三段分段控件与统一搜索框 */
-.gear-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); border-radius: 18px; padding: 4px; box-shadow: 2px 2px 0 var(--pop-ink); margin-bottom: 10px; max-width: 560px; }
-.gear-tab { min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 13px; border: 2px solid transparent; font-size: 14px; font-weight: 800; color: var(--he-color-muted); cursor: pointer; }
-.gear-tab.on { background: var(--he-color-accent); color: var(--he-color-on-accent, #14261C); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
-.gear-search { display: flex; align-items: center; gap: 8px; background: var(--he-color-panel); border: 2px solid var(--he-color-border); border-radius: 999px; box-shadow: 2px 2px 0 var(--pop-ink); padding: 0 8px 0 16px; min-height: 46px; margin-bottom: 12px; }
-.gear-search-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; font-weight: 600; color: var(--he-color-text); height: 42px; }
-.gear-search:focus-within { box-shadow: 0 0 0 3px #FF6B3A, 2px 2px 0 var(--pop-ink); }
-.gear-search-clear { font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; min-height: 32px; display: inline-flex; align-items: center; }
-@media (max-width: 560px) { .gear-tabs { max-width: none; } }
+/* v0.9：装备页与路线页共用同一套三段 Tab、搜索框尺寸/圆角/投影/间距（顺序：页头→Tab→搜索→分类→统计→列表） */
+.gear-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); border-radius: 18px; padding: 4px; box-shadow: 2px 2px 0 var(--pop-ink); margin-bottom: 10px; width: 100%; }
+.gear-tab { min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 13px; border: 2px solid transparent; font-size: 14px; font-weight: 700; color: var(--he-color-muted); cursor: pointer; }
+.gear-tab.on { background: var(--he-color-accent); color: var(--he-color-on-accent); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
+.gear-search { display: flex; align-items: center; gap: 8px; background: var(--he-color-panel); border: 2px solid var(--he-color-border); border-radius: 999px; box-shadow: 2px 2px 0 var(--pop-ink); padding: 0 4px 0 16px; min-height: 50px; margin-bottom: 12px; }
+.gear-search-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; font-weight: 600; color: var(--he-color-text); height: 44px; }
+.gear-search:focus-within { box-shadow: var(--he-focus-ring), 2px 2px 0 var(--pop-ink); }
+.gear-search-clear { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
 </style>

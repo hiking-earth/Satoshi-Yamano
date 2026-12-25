@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>山野智途 · 多风格界面概念图</title>
+<style>
+  /* 多风格概念图总览页：仅用于并排查看 5 张 1024x1536 竖屏概念图，不参与构建 */
+  :root {
+    --bg: #01030a; --panel: #050c12; --surface: #151f24; --text: #f4f8f2;
+    --muted: #a7b5aa; --accent: #b8f36b; --border: #29323a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, #0d1a22 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+    padding: 32px 28px 56px;
+    min-height: 100vh;
+  }
+  header { max-width: 1640px; margin: 0 auto 24px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px 20px; }
+  h1 { font-size: 24px; font-weight: 600; letter-spacing: 0.02em; }
+  .eyebrow { font-size: 12px; letter-spacing: 1.6px; color: var(--accent); font-weight: 600; }
+  header p { width: 100%; color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .grid {
+    max-width: 1640px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(5, minmax(230px, 1fr)); gap: 18px;
+  }
+  @media (max-width: 1280px) { .grid { grid-template-columns: repeat(3, minmax(220px, 1fr)); } }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: linear-gradient(180deg, rgba(21,31,36,0.9), rgba(5,12,18,0.95));
+    border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .shot { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; background: #000; }
+  .meta { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .tag { font-size: 11px; letter-spacing: 0.08em; color: var(--muted); }
+  .name { font-size: 15px; font-weight: 600; line-height: 1.35; }
+  .desc { font-size: 12px; color: var(--muted); line-height: 1.65; }
+  .chips { display: flex; gap: 6px; margin-top: 2px; }
+  .chip { width: 18px; height: 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); }
+  .file { font-size: 11px; color: #6f8075; font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">SATOSHI-YAMANO · UI CONCEPTS</div>
+    <h1>山野智途 · 多风格界面概念图（1024×1536）</h1>
+    <p>策略「一主三用一特」：A 为全局基准（深化现有 v4 深空玻璃）；B 仅用于路线详情 / 档案库；C 仅用于足垫数据；D 为日间浅色候选；E 仅用于夜行 / 行程夜间。所有界面均保留「数据来源 · 更新时间」与「非医疗 / 参考数据」槽位。</p>
+  </header>
+
+  <main class="grid">
+    <article class="card">
+      <img class="shot" src="renders/A-深空玻璃-首页地球.png" alt="A 深空玻璃 首页地球" />
+      <div class="meta">
+        <span class="tag">A · 基准深化款</span>
+        <div class="name">深空玻璃 · 首页 3D 地球</div>
+        <div class="desc">沿用 v4 令牌：深空黑 #01030a、荧光绿 #b8f36b、冰蓝 #65c7ff。玻璃搜索、玻璃底栏推荐路线、5 项底导航，延续现有 ExploreGlobe 入口。</div>
+        <div class="chips"><i class="chip" style="background:#01030a"></i><i class="chip" style="background:#b8f36b"></i><i class="chip" style="background:#65c7ff"></i><i class="chip" style="background:#f3c763"></i></div>
+        <span class="file">renders/A-深空玻璃-首页地球.png</span>
+      </div>
+    </article>
+
+    <article class="card">
+      <img class="shot" src="renders/B-等高线档案-路线详情.png" alt="B 等高线档案 路线详情" />
+      <div class="meta">
+        <span class="tag">B · 路线详情专用</span>
+        <div class="name">等高线档案 · 户外杂志</div>
+        <div class="desc">纸本米 #efe7d5、松针绿 #1b5e43、陶土橙 #a83e1b。衬线大标题 + 四列数据条 + 海拔剖面 + 风险退出点，纸质手册气质。</div>
+        <div class="chips"><i class="chip" style="background:#efe7d5"></i><i class="chip" style="background:#1b5e43"></i><i class="chip" style="background:#a83e1b"></i><i class="chip" style="background:#8a5a0f"></i></div>
+        <span class="file">renders/B-等高线档案-路线详情.png</span>
+      </div>
+    </article>
+
+    <article class="card">
+      <img class="shot" src="renders/C-硬核遥测-足垫步态.png" alt="C 硬核遥测 足垫步态" />
+      <div class="meta">
+        <span class="tag">C · 足垫模块专用</span>
+        <div class="name">硬核遥测 · 足垫步态仪表盘</div>
+        <div class="desc">墨黑 #03080a、磷光青 #57f2d0、琥珀 #ffb454。弧形左右平衡量表 + 步态波形 + 2×2 指标格，内置「演示数据」「参考数据 · 非医疗」。</div>
+        <div class="chips"><i class="chip" style="background:#03080a"></i><i class="chip" style="background:#57f2d0"></i><i class="chip" style="background:#ffb454"></i><i class="chip" style="background:#ff7b72"></i></div>
+        <span class="file">renders/C-硬核遥测-足垫步态.png</span>
+      </div>
+    </article>
+
+    <article class="card">
+      <img class="shot" src="renders/D-晨曦日光-行前计划装备.png" alt="D 晨曦日光 行前计划与装备清单" />
+      <div class="meta">
+        <span class="tag">D · 日间模式候选</span>
+        <div class="name">晨曦日光 · 行前计划 + 装备清单</div>
+        <div class="desc">雾白 #f6f9f2、松绿 #12745a、朝霞橘 #e8794a。准备度环形进度 + 天气来源条 + 装备复选清单，轻盈低压力。</div>
+        <div class="chips"><i class="chip" style="background:#f6f9f2"></i><i class="chip" style="background:#12745a"></i><i class="chip" style="background:#e8794a"></i><i class="chip" style="background:#dbe6da"></i></div>
+        <span class="file">renders/D-晨曦日光-行前计划装备.png</span>
+      </div>
+    </article>
+
+    <article class="card">
+      <img class="shot" src="renders/E-琥珀夜行-夜行模式.png" alt="E 琥珀夜行 夜行模式" />
+      <div class="meta">
+        <span class="tag">E · 夜间场景专用</span>
+        <div class="name">琥珀夜行 · 头灯模式</div>
+        <div class="desc">炭褐 #0e0a06、琥珀 #ffb347、余烬红 #ff5a4d。无蓝绿单色暖光，下一路标大数字 + 方位刻度 + 报平安 / 分享位置 / 长按 SOS。</div>
+        <div class="chips"><i class="chip" style="background:#0e0a06"></i><i class="chip" style="background:#ffb347"></i><i class="chip" style="background:#ff5a4d"></i><i class="chip" style="background:#f7ead6"></i></div>
+        <span class="file">renders/E-琥珀夜行-夜行模式.png</span>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

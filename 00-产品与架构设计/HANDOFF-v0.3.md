@@ -282,3 +282,24 @@
 - 我的路线「在地球上看」对自定义坐标仅渲染单个临时锚点与落地镜头，不生成轨迹；地图仍为示意街道图非导航。
 - 滑雪/攀岩/骑行指标为确定性示意预设，不代表真实硬件/生物力学测量；足垫历史/论坛/推荐装备的真实后端仍未预置运营种子。
 - 线上服务器 `https://shanyezhitu.nanyuai.top` 仍运行回退版本 `8c4f6a8`；本地改动未提交/未推送（GitHub 代理 502 历史问题），待确认后再部署。
+
+## 16. v0.9 界面打磨与缺陷修复（2026-12-24，版本号仍 v0.0.3）
+
+依据 `docs/v0.9-polish/prompt-v0.9-polish.md`、`scan-report-v0.9.md` 与《前端开发方案》第八节，对 v0.8 预览做 P0–P4 打磨；不改信息架构/路由/Tab 数量/接口与数据规则，不新增依赖或外链资源。完整验收表见 `docs/v0.9-polish/acceptance-v0.9.md`，截图归档 `docs/v0.9-polish/renders/`。
+
+### 关键修复
+- **P0**：`AppModal/AppSheet` 的 `wd-popup` 显式 `z-index=300`（遮罩 299 > 底栏 80），`elementFromPoint(195,800)` 命中弹窗内部，滚到底提交按钮完整命中、Esc 仍可关闭；`GearRecommendPanel` 空态改为「去 AI 规划」+「去装备库」；`AppNav` 按实际 hash 路径判重（高亮不再拦截主导航），路线详情/行程点「路线」均回主页。
+- **P1**：路线/装备统一「页头→Tab→搜索→筛选/分类→统计→列表」，移动页头操作收进标题行；行程页支持 `from=mine|routes` 动态高亮与返回文案；首页桌面 `minmax(0,1fr) 440px`（≤1180 收 400）、卡片头部/元信息分行/2 按钮+去规划文本链、按视口给预览条数（900 高 2+2、≥1020 3+3）、右栏不再内部滚动；规划页统一 1080px 容器、AI 两栏 300px+1fr 且 `calc(100dvh - 356px)` 整页不滚动、移动保留紧凑页头、`mode/activity/routeName` 的 onShow/hashchange 同步与 `replaceState` 回写；装备库 1400–1679 三列/≥1680 四列/768–1399 两列、卡片精简、免责声明只留工具条一处；足垫运动条全宽顶部（桌面换行、移动横滑）+ 生成后滚到结果；我的页 960px 对齐 + 未登录完整分组 + 「登录后可修改」引导；论坛三态空态与游客单一入口；手动页「生成方案」、结果标题按实际数量、路线详情「带入规划」单入口。
+- **P2–P4**：全站字号下限 11px，元信息 11.5px/500–600，数值+单位 nowrap、`text-wrap: pretty`；新增主题令牌 `--he-link / --he-color-soft-accent / --he-color-soft-warn / --he-color-on-caution`（4 主题），改动文件除插画 SVG 外无裸 HEX，链接/分隔线/焦点环/装饰大圆统一走变量；搜索框外 50/内 44、表单外 48/内 44、AI 输入行 48px、移动控件/头像 ≥44、320 底栏 7 项 44px 等分不重叠；`services/hscroll.ts` 按实际溢出方向切换左右 24px 渐隐。
+- **验收脚本**：新增 `tests/v09_polish.py`（73 项），更新 `tests/v08_smoke.py` 中 v0.9 新口径断言（桌面预览 2+2、免责声明位置、按钮文案）。
+
+### 验证证据（本地 2026-12-24）
+- `vue-tsc --noEmit` 0 错；`node --test tests/regression.test.mjs` 4/4；后端 `pytest -q` 40 passed。
+- H5 `uni build` 成功（`dist/build/h5/assets/index--SN33PpX.js`）；`build -p mp-weixin` 成功，appid `wx73248e013d48b534`；Tauri 配置未改未构建。
+- `tests/v09_polish.py` **73/73 PASS**：弹层 z 300/遮罩 299 与命中；移动 7 页可点击控件热区例外 `{}`、头像 44×44；最小字号 11px；AI 输入内 44/14px；规划桌面 `scrollH=900`、输入 bottom 845；装备库 1440 三列；足垫桌面 5 项全显；我的页两卡同宽 960；论坛游客空态与登录跳转；四主题链接色切换；390/320/768/1024/1440 无横向溢出；全程无 pageerror/console error。
+- `tests/v08_smoke.py` **63/63**、`tests/v04_smoke.py` **34/34**、`tests/v07_air_white.py` **28/28**（air-white 链接色 #1F7A52、caution #9A5A18 后对比度 0 失败）。
+
+### 已知限制
+- 自动化为 Chromium 移动仿真，未覆盖真机软键盘/安全区与系统字号放大。
+- 真实后端匿名 owner 无运营种子（论坛/推荐装备/足垫历史为空态），登录后链路沿用 v0.8 后端/演示层测试。
+- 装备库分类 chips 保持 API 原始顺序；路线封面 SVG 为插画色板例外；本次未部署线上（服务器仍 `8c4f6a8`）。

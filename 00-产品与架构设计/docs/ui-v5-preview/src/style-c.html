@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="zh-CN" data-view="desktop">
+<head>
+<meta charset="utf-8">
+<title>山野智途 · 风格 C 晨雾薄荷</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #eaf8f0; }
+  html[data-view="desktop"] .view:not(.view-desktop),
+  html[data-view="mobile"] .view:not(.view-mobile),
+  html[data-view="tokens"] .view:not(.view-tokens) { display: none !important; }
+  :root {
+    --ink: #0b231b; --muted: #5c786c; --emerald: #0e8a57; --leaf: #27b56f; --lime: #b9f36b;
+    --sky: #7cc8f2; --orange: #ff9466; --yellow: #ffd76a;
+    --glass: rgba(255,255,255,.62); --glass-strong: rgba(255,255,255,.8); --brd: rgba(255,255,255,.9);
+    --line: rgba(11,35,27,.09);
+    --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --num: "Avenir Next", "DIN Alternate", "SF Pro Display", sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, monospace;
+    --shadow: 0 24px 56px rgba(18, 96, 68, .14), 0 2px 6px rgba(18, 96, 68, .06);
+    --shadow-sm: 0 10px 26px rgba(18, 96, 68, .1);
+  }
+  body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .ic { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .num { font-family: var(--num); letter-spacing: -.01em; }
+  .glass { background: var(--glass); border: 1px solid var(--brd); backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); box-shadow: var(--shadow); }
+
+  /* ============================ DESKTOP ============================ */
+  .view-desktop { position: relative; width: 1440px; height: 900px; overflow: hidden;
+    background:
+      radial-gradient(640px 520px at 84% 14%, rgba(185,243,107,.5), transparent 62%),
+      radial-gradient(700px 600px at 72% 78%, rgba(124,200,242,.42), transparent 64%),
+      radial-gradient(560px 480px at 6% 88%, rgba(190,247,214,.8), transparent 66%),
+      linear-gradient(140deg, #eefbf3 0%, #e6f6ee 42%, #e3f2fa 100%); }
+  .c-blob { position: absolute; border-radius: 50%; filter: blur(6px); }
+  .c-blob.b1 { width: 300px; height: 300px; background: radial-gradient(circle, rgba(185,243,107,.65), transparent 68%); left: 700px; top: -120px; }
+  .c-blob.b2 { width: 340px; height: 340px; background: radial-gradient(circle, rgba(124,200,242,.5), transparent 68%); left: -120px; top: 500px; }
+  .c-blob.b3 { width: 260px; height: 260px; background: radial-gradient(circle, rgba(39,181,111,.22), transparent 68%); right: 60px; bottom: -90px; }
+  .c-lines { position: absolute; inset: 0; opacity: .7; }
+
+  .c-nav { position: absolute; z-index: 10; left: 32px; right: 32px; top: 20px; height: 68px; border-radius: 999px; display: flex; align-items: center; padding: 0 12px 0 18px; gap: 20px; background: rgba(255,255,255,.56); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 14px 34px rgba(18,96,68,.09); backdrop-filter: blur(22px); }
+  .c-brand { display: flex; align-items: center; gap: 10px; }
+  .c-mark { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(150deg, #17a56a, #0e8a57); color: #f2ffe9; display: grid; place-items: center; box-shadow: 0 6px 16px rgba(14,138,87,.3); }
+  .c-mark .ic { width: 21px; height: 21px; stroke-width: 2; }
+  .c-brand b { font-size: 18px; font-weight: 700; letter-spacing: .06em; }
+  .c-brand small { display: block; font: 500 8px var(--mono); letter-spacing: .24em; color: var(--muted); margin-top: 1px; }
+  .c-links { display: flex; align-items: center; gap: 2px; margin-left: 12px; }
+  .c-link { padding: 8px 15px; border-radius: 999px; font-size: 13.5px; color: #3d5a4e; font-weight: 500; }
+  .c-link.on { background: #0e8a57; color: #f4fff0; font-weight: 600; box-shadow: 0 6px 16px rgba(14,138,87,.24); }
+  .c-nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .c-weather { display: flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 999px; background: rgba(255,255,255,.72); border: 1px solid var(--line); font-size: 12px; color: #365247; font-weight: 500; }
+  .c-weather .ic { width: 15px; height: 15px; color: #f0a53a; }
+  .c-ava { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(150deg, #b9f36b, #27b56f); display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #10351f; border: 2px solid rgba(255,255,255,.9); }
+
+  .c-hero { position: absolute; z-index: 4; left: 64px; right: 32px; top: 112px; bottom: 0; display: grid; grid-template-columns: 600px 1fr; }
+  .c-left { display: flex; flex-direction: column; padding-top: 26px; padding-bottom: 34px; }
+  .c-eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 600 10.5px var(--mono); letter-spacing: .2em; color: var(--emerald); text-transform: uppercase; }
+  .c-eyebrow i { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); }
+  .c-h1 { margin-top: 18px; font-size: 62px; line-height: 1.16; font-weight: 600; letter-spacing: .01em; color: #0c2a1f; }
+  .c-h1 .mk { position: relative; display: inline-block; color: var(--emerald); z-index: 1; }
+  .c-h1 .mk::after { content: ""; position: absolute; left: -4px; right: -4px; bottom: 6px; height: 18px; border-radius: 8px; background: linear-gradient(90deg, rgba(185,243,107,.85), rgba(185,243,107,.45)); z-index: -1; }
+  .c-sub { margin-top: 24px; width: 524px; font-size: 15px; line-height: 1.95; color: #48655a; font-weight: 400; }
+  .c-sub b { color: #0e3a2a; font-weight: 600; }
+
+  .c-ask { margin-top: 28px; width: 566px; height: 64px; border-radius: 999px; padding: 0 7px 0 16px; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.78); border: 1px solid #fff; box-shadow: 0 20px 44px rgba(18,96,68,.14), inset 0 1px 0 #fff; backdrop-filter: blur(20px); }
+  .c-ask .sp { width: 34px; height: 34px; border-radius: 50%; background: #eaf8d9; color: var(--emerald); display: grid; place-items: center; flex: none; }
+  .c-ask .sp .ic { width: 17px; height: 17px; }
+  .c-ask .q { flex: 1; font-size: 13.5px; color: #6d867b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-ask .go { height: 48px; padding: 0 20px; border-radius: 999px; background: linear-gradient(150deg, #13985f, #0c7d4e); color: #f4fff0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; box-shadow: 0 12px 24px rgba(14,138,87,.32); flex: none; }
+  .c-ask .go .ic { width: 16px; height: 16px; stroke-width: 2.1; }
+  .c-chips { margin-top: 14px; display: flex; gap: 8px; }
+  .c-chip { padding: 7px 13px; border-radius: 999px; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 4px 12px rgba(18,96,68,.05); font-size: 12px; color: #43614f; display: flex; align-items: center; gap: 6px; font-weight: 500; }
+  .c-chip i { width: 5px; height: 5px; border-radius: 50%; background: var(--emerald); }
+  .c-chip:nth-child(2) i { background: var(--sky); } .c-chip:nth-child(3) i { background: var(--orange); } .c-chip:nth-child(4) i { background: #d9b23a; }
+  .c-trust { margin-top: 18px; display: flex; gap: 18px; font-size: 11px; color: #547064; font-weight: 500; }
+  .c-trust span { display: flex; align-items: center; gap: 5px; }
+  .c-trust .ic { width: 13px; height: 13px; color: var(--emerald); }
+
+  .c-feats { margin-top: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 566px; margin-bottom: 6px; }
+  .c-feat { padding: 12px 12px 11px; border-radius: 20px; background: rgba(255,255,255,.56); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 10px 24px rgba(18,96,68,.07); backdrop-filter: blur(16px); }
+  .c-feat .ico { width: 30px; height: 30px; border-radius: 10px; background: #e8f7db; color: var(--emerald); display: grid; place-items: center; }
+  .c-feat .ico .ic { width: 16px; height: 16px; }
+  .c-feat:nth-child(2) .ico { background: #e0f2fc; color: #2f8bbb; } .c-feat:nth-child(3) .ico { background: #fff2d4; color: #b5811a; } .c-feat:nth-child(4) .ico { background: #ffe9df; color: #d1653a; }
+  .c-feat b { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; color: #143528; }
+  .c-feat span { display: block; margin-top: 2px; font-size: 9.5px; color: #5e796d; }
+
+  .c-right { position: relative; }
+  .c-orbit { position: absolute; border-radius: 50%; border: 1px solid rgba(14,138,87,.14); }
+  .c-orbit.o1 { width: 600px; height: 600px; left: 34px; top: 20px; }
+  .c-orbit.o2 { width: 700px; height: 700px; left: -16px; top: -30px; border-style: dashed; border-color: rgba(14,138,87,.13); }
+  .c-planet-glow { position: absolute; width: 560px; height: 560px; left: 54px; top: 38px; border-radius: 50%; background: radial-gradient(circle, rgba(185,243,107,.5) 0%, rgba(124,200,242,.3) 46%, transparent 70%); filter: blur(10px); }
+  .c-planet { position: absolute; left: 84px; top: 56px; width: 506px; height: 506px; }
+  .c-pin { position: absolute; z-index: 6; display: flex; align-items: center; gap: 7px; padding: 6px 11px 6px 7px; border-radius: 999px; background: rgba(255,255,255,.82); border: 1px solid #fff; box-shadow: 0 10px 24px rgba(18,96,68,.14); font-size: 11.5px; font-weight: 600; color: #24463a; backdrop-filter: blur(10px); }
+  .c-pin b { font: 700 13px var(--num); color: var(--emerald); }
+  .c-pin .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 0 4px rgba(14,138,87,.14); }
+  .c-pin.sky .dot { background: #2f9fd6; box-shadow: 0 0 0 4px rgba(47,159,214,.14); }
+  .c-pin.sky b { color: #1f86b8; }
+  .c-pin.orange .dot { background: var(--orange); box-shadow: 0 0 0 4px rgba(255,148,102,.16); }
+  .c-pin.orange b { color: #d96b3c; }
+
+  .c-card { position: absolute; z-index: 8; border-radius: 26px; background: rgba(255,255,255,.68); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 26px 56px rgba(18,96,68,.15), inset 0 1px 0 #fff; backdrop-filter: blur(22px) saturate(140%); }
+  .c-route { width: 292px; right: 22px; top: 120px; padding: 16px 16px 14px; }
+  .c-route .k { font: 600 9px var(--mono); letter-spacing: .16em; color: var(--emerald); }
+  .c-route .top { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 4px; }
+  .c-route h3 { font-size: 19px; font-weight: 700; letter-spacing: .02em; color: #103126; }
+  .c-route .loc { margin-top: 4px; font-size: 10px; color: #638074; display: flex; align-items: center; gap: 3px; }
+  .c-route .loc .ic { width: 11px; height: 11px; }
+  .c-route .score { text-align: right; }
+  .c-route .score b { font: 700 44px/1 var(--num); color: var(--emerald); }
+  .c-route .score span { display: block; font-size: 8.5px; color: #728d81; letter-spacing: .1em; margin-top: 2px; }
+  .c-route .tags { margin-top: 10px; display: flex; gap: 5px; flex-wrap: wrap; }
+  .c-route .tags span { padding: 4px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 600; background: rgba(14,138,87,.08); color: #216c4d; }
+  .c-route .tags span:first-child { background: var(--emerald); color: #f2fff0; }
+  .c-route .bars { margin-top: 12px; display: grid; gap: 7px; }
+  .c-route .brow { display: grid; grid-template-columns: 28px 1fr 30px; gap: 8px; align-items: center; font-size: 9.5px; color: #5c786c; }
+  .c-route .tr { height: 5px; border-radius: 99px; background: rgba(14,138,87,.1); overflow: hidden; }
+  .c-route .fl { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #27b56f, #9be36a); }
+  .c-route .brow b { text-align: right; font: 600 10px var(--num); color: #1d4537; }
+
+  .c-weathercard { left: 16px; top: 178px; padding: 13px 14px; width: 170px; display: flex; align-items: center; gap: 10px; }
+  .c-weathercard .wico { width: 40px; height: 40px; border-radius: 14px; background: #fff4d6; color: #e8a125; display: grid; place-items: center; flex: none; }
+  .c-weathercard .wico .ic { width: 22px; height: 22px; }
+  .c-weathercard b { display: block; font: 700 19px var(--num); color: #103126; }
+  .c-weathercard span { display: block; font-size: 9.5px; color: #638074; margin-top: 1px; }
+
+  .c-insolecard { left: 30px; bottom: 42px; width: 236px; padding: 14px 15px; }
+  .c-insolecard .hd { display: flex; justify-content: space-between; align-items: center; }
+  .c-insolecard .k { font-size: 10px; color: #638074; }
+  .c-insolecard .pill { font-size: 9px; font-weight: 700; color: #f4fff0; background: var(--emerald); padding: 3px 8px; border-radius: 999px; }
+  .c-insolecard .big { margin-top: 6px; display: flex; align-items: baseline; gap: 7px; }
+  .c-insolecard .big b { font: 700 30px var(--num); color: #103126; }
+  .c-insolecard .big span { font-size: 10px; color: #5c786c; }
+  .c-insolecard .tr { margin-top: 9px; height: 6px; border-radius: 99px; background: rgba(14,138,87,.12); position: relative; }
+  .c-insolecard .knob { position: absolute; left: 52%; top: 50%; transform: translate(-50%,-50%); width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--emerald); box-shadow: 0 3px 8px rgba(14,138,87,.3); }
+  .c-insolecard .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(14,138,87,.35); }
+
+  /* ============================ MOBILE ============================ */
+  .view-mobile { width: 1360px; height: 920px; padding: 14px 38px 0; display: flex; gap: 30px; align-items: flex-start; position: relative; overflow: hidden;
+    background:
+      radial-gradient(500px 420px at 88% 8%, rgba(185,243,107,.55), transparent 64%),
+      radial-gradient(560px 480px at 8% 92%, rgba(124,200,242,.4), transparent 64%),
+      linear-gradient(140deg, #eefbf3, #e4f4ee 50%, #e5f2fa); }
+  .m-col { position: relative; width: 408px; flex: none; }
+  .m-cap { height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; margin-bottom: 6px; font-size: 11px; color: #45675a; font-weight: 500; }
+  .m-cap b { color: var(--emerald); font: 600 11px var(--mono); letter-spacing: .1em; }
+  .phone { width: 408px; height: 862px; border-radius: 58px; background: rgba(255,255,255,.72); box-shadow: 0 0 0 2px #cfe8dd, 0 34px 70px rgba(18,96,68,.22), inset 0 0 0 8px #ffffff; position: relative; }
+  .screen { position: absolute; inset: 9px; border-radius: 49px; overflow: hidden; display: flex; flex-direction: column;
+    background:
+      radial-gradient(240px 220px at 90% 4%, rgba(185,243,107,.5), transparent 68%),
+      radial-gradient(260px 240px at 6% 78%, rgba(124,200,242,.38), transparent 68%),
+      linear-gradient(165deg, #f2fcf5 0%, #e9f7f0 52%, #e6f3fa 100%); }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 102px; height: 28px; border-radius: 999px; background: #0c1f18; z-index: 30; }
+  .sbar { height: 52px; padding: 14px 26px 0; display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; color: #103126; flex: none; z-index: 20; }
+  .sbar .sig { display: flex; gap: 5px; align-items: center; }
+  .m-scroll { flex: 1; overflow: hidden; padding: 0 17px; position: relative; }
+  .m-head { display: flex; align-items: center; justify-content: space-between; padding: 5px 2px 0; }
+  .m-brand { display: flex; align-items: center; gap: 8px; }
+  .m-brand .bm { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(150deg, #17a56a, #0e8a57); color: #f2ffe9; display: grid; place-items: center; box-shadow: 0 5px 12px rgba(14,138,87,.28); }
+  .m-brand .bm .ic { width: 18px; height: 18px; }
+  .m-brand span { font-size: 16px; font-weight: 700; letter-spacing: .05em; }
+  .m-ava { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(150deg, #b9f36b, #27b56f); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #10351f; border: 2px solid #fff; box-shadow: 0 4px 10px rgba(18,96,68,.16); }
+  .m-hello { margin-top: 14px; padding: 0 2px; }
+  .m-hello .k { font-size: 10.5px; color: #5c786c; display: flex; align-items: center; gap: 5px; }
+  .m-hello .k .ic { width: 13px; height: 13px; color: #e8a125; }
+  .m-hello h2 { margin-top: 5px; font-size: 27px; font-weight: 600; letter-spacing: .01em; color: #0c2a1f; }
+  .m-hello h2 em { font-style: normal; color: var(--emerald); }
+
+  .m-planet-card { margin-top: 13px; height: 234px; border-radius: 28px; position: relative; overflow: hidden; background: linear-gradient(160deg, rgba(255,255,255,.72), rgba(255,255,255,.4)); border: 1px solid #fff; box-shadow: 0 18px 38px rgba(18,96,68,.12); backdrop-filter: blur(18px); }
+  .m-planet-card .glow { position: absolute; inset: 0; background: radial-gradient(180px 180px at 50% 46%, rgba(185,243,107,.5), rgba(124,200,242,.22) 55%, transparent 72%); }
+  .m-planet-card svg.gl { position: absolute; width: 214px; height: 214px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .m-pcard-tag { position: absolute; left: 13px; top: 13px; font-size: 9.5px; font-weight: 600; color: #216c4d; padding: 5px 9px; border-radius: 999px; background: rgba(255,255,255,.78); border: 1px solid #fff; box-shadow: 0 4px 10px rgba(18,96,68,.08); }
+  .m-gpin { position: absolute; font-size: 9.5px; font-weight: 600; color: #24463a; padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,.86); border: 1px solid #fff; box-shadow: 0 6px 14px rgba(18,96,68,.12); display: flex; gap: 5px; align-items: center; }
+  .m-gpin b { font: 700 10px var(--num); color: var(--emerald); }
+  .m-gpin i { width: 5px; height: 5px; border-radius: 50%; background: var(--emerald); }
+  .m-gpin.p2 b { color: #1f86b8; } .m-gpin.p2 i { background: #2f9fd6; }
+  .m-pcard-foot { position: absolute; left: 13px; right: 13px; bottom: 11px; display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; color: #5c786c; }
+  .m-pcard-foot span { display: flex; align-items: center; gap: 4px; }
+  .m-pcard-foot .ic { width: 12px; height: 12px; color: var(--emerald); }
+
+  .m-ask { margin-top: 13px; height: 54px; border-radius: 999px; background: rgba(255,255,255,.82); border: 1px solid #fff; box-shadow: 0 14px 30px rgba(18,96,68,.13); display: flex; align-items: center; gap: 9px; padding: 0 7px 0 9px; }
+  .m-ask .sp { width: 36px; height: 36px; border-radius: 50%; background: #eaf8d9; color: var(--emerald); display: grid; place-items: center; flex: none; }
+  .m-ask .sp .ic { width: 17px; height: 17px; }
+  .m-ask span { flex: 1; font-size: 11.5px; color: #6d867b; }
+  .m-ask .go { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(150deg, #13985f, #0c7d4e); color: #f2fff0; display: grid; place-items: center; box-shadow: 0 8px 16px rgba(14,138,87,.3); flex: none; }
+  .m-ask .go .ic { width: 17px; height: 17px; stroke-width: 2.1; }
+  .m-chips { margin-top: 10px; display: flex; gap: 6px; }
+  .m-chip { padding: 6px 11px; border-radius: 999px; font-size: 10.5px; font-weight: 500; color: #3f5d50; background: rgba(255,255,255,.58); border: 1px solid rgba(255,255,255,.95); white-space: nowrap; }
+  .m-chip.on { background: var(--emerald); color: #f2fff0; border-color: var(--emerald); font-weight: 600; box-shadow: 0 6px 14px rgba(14,138,87,.22); }
+
+  .m-rec { margin-top: 13px; display: flex; gap: 11px; align-items: center; padding: 11px; border-radius: 24px; background: rgba(255,255,255,.66); border: 1px solid #fff; box-shadow: 0 14px 30px rgba(18,96,68,.1); backdrop-filter: blur(16px); }
+  .m-rec .thumb { width: 80px; height: 70px; border-radius: 16px; overflow: hidden; flex: none; }
+  .m-rec .thumb svg { width: 100%; height: 100%; display: block; }
+  .m-rec h4 { font-size: 14px; font-weight: 700; }
+  .m-rec .meta { margin-top: 3px; font-size: 10px; color: #5c786c; }
+  .m-rec .tags { margin-top: 6px; display: flex; gap: 4px; }
+  .m-rec .tags span { font-size: 8.5px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: rgba(14,138,87,.09); color: #216c4d; }
+  .m-rec .score { margin-left: auto; width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(150deg, #e9f9d3, #c8f3a0); border: 1px solid #fff; box-shadow: 0 6px 14px rgba(18,96,68,.12); display: grid; place-items: center; font: 700 18px var(--num); color: #16653f; flex: none; }
+
+  .m-tab { flex: none; margin: 0 12px 14px; height: 62px; border-radius: 26px; background: rgba(255,255,255,.72); border: 1px solid #fff; box-shadow: 0 16px 34px rgba(18,96,68,.14); backdrop-filter: blur(22px); display: flex; align-items: center; justify-content: space-around; padding: 0 6px; }
+  .m-tab .t { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 8.5px; color: #6a8579; width: 56px; font-weight: 500; }
+  .m-tab .t .ic { width: 20px; height: 20px; }
+  .m-tab .t.on { color: var(--emerald); font-weight: 700; }
+  .m-tab .t.on .ic { stroke-width: 2.1; }
+
+  /* mobile 2 */
+  .m-top { display: flex; align-items: center; gap: 10px; padding: 4px 2px 0; }
+  .m-back { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.75); border: 1px solid #fff; box-shadow: 0 6px 14px rgba(18,96,68,.1); display: grid; place-items: center; }
+  .m-back .ic { width: 17px; height: 17px; }
+  .m-top h2 { font-size: 18px; font-weight: 600; color: #0c2a1f; }
+  .m-top .right { margin-left: auto; font-size: 9.5px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: rgba(14,138,87,.1); color: #177350; }
+  .m-summary { margin-top: 11px; display: flex; gap: 5px; flex-wrap: wrap; }
+  .m-summary span { font-size: 10px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.66); border: 1px solid #fff; color: #3f5d50; font-weight: 500; }
+  .m-seg { margin-top: 11px; height: 44px; border-radius: 999px; background: rgba(255,255,255,.5); border: 1px solid #fff; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; gap: 4px; }
+  .m-seg div { border-radius: 999px; display: grid; place-items: center; font-size: 12px; color: #5c786c; font-weight: 500; }
+  .m-seg .on { background: var(--emerald); color: #f2fff0; font-weight: 600; box-shadow: 0 6px 14px rgba(14,138,87,.25); }
+  .m-plan { margin-top: 12px; border-radius: 26px; padding: 15px; background: rgba(255,255,255,.72); border: 1px solid #fff; box-shadow: 0 18px 40px rgba(18,96,68,.12); backdrop-filter: blur(18px); }
+  .m-plan .row1 { display: flex; justify-content: space-between; align-items: flex-start; }
+  .m-plan .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; padding: 4px 9px; border-radius: 999px; background: #e7f8d7; color: #177350; }
+  .m-plan h3 { margin-top: 7px; font-size: 19px; font-weight: 700; color: #0f3024; }
+  .m-plan .route-meta { margin-top: 4px; font-size: 10px; color: #5c786c; }
+  .m-score { text-align: right; flex: none; }
+  .m-score .n { font: 700 42px/1 var(--num); color: var(--emerald); }
+  .m-score .l { font-size: 8.5px; color: #7b958a; margin-top: 3px; letter-spacing: .05em; }
+  .m-dims { margin-top: 11px; display: grid; gap: 7px; }
+  .m-dim { display: grid; grid-template-columns: 30px 1fr 34px; gap: 8px; align-items: center; font-size: 10px; color: #5c786c; }
+  .m-dim .tr { height: 5px; background: rgba(14,138,87,.1); border-radius: 99px; overflow: hidden; }
+  .m-dim .fl { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #27b56f, #9be36a); }
+  .m-dim b { text-align: right; font: 600 10px var(--num); color: #1d4537; }
+  .m-reasons { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(11,35,27,.07); display: grid; gap: 7px; }
+  .m-reasons div { display: flex; gap: 7px; align-items: flex-start; font-size: 10.5px; line-height: 1.5; color: #34564a; }
+  .m-reasons .ck { width: 14px; height: 14px; border-radius: 50%; background: #e4f7d3; color: var(--emerald); display: grid; place-items: center; flex: none; margin-top: 1px; }
+  .m-reasons .ck .ic { width: 9px; height: 9px; stroke-width: 2.6; }
+  .m-warn { margin-top: 10px; padding: 9px 11px; border-radius: 15px; background: rgba(255,243,210,.8); border: 1px solid rgba(232,180,80,.32); font-size: 10px; color: #7a5a17; display: flex; gap: 7px; line-height: 1.5; }
+  .m-warn .ic { width: 13px; height: 13px; color: #d19020; flex: none; margin-top: 1px; }
+  .m-two { margin-top: 11px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .m-mini { padding: 11px 12px; border-radius: 18px; background: rgba(255,239,229,.82); border: 1px solid rgba(255,255,255,.95); box-shadow: 0 8px 18px rgba(18,96,68,.07); }
+  .m-mini.blue { background: rgba(225,243,252,.85); }
+  .m-mini .t { font-size: 10px; color: #5c786c; display: flex; justify-content: space-between; align-items: center; font-weight: 500; }
+  .m-mini .t b { font: 700 16px var(--num); color: #d1653a; }
+  .m-mini.blue .t b { color: #1f86b8; }
+  .m-mini p { margin-top: 4px; font-size: 9px; color: #6a8579; }
+  .m-cta { flex: none; margin: 10px 15px 15px; height: 52px; border-radius: 999px; background: linear-gradient(150deg, #13985f, #0b7a4b); color: #f2fff0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; box-shadow: 0 14px 28px rgba(14,138,87,.32); }
+  .m-cta .ic { width: 17px; height: 17px; stroke-width: 2.1; }
+
+  /* mobile 3 */
+  .m-bi { margin-top: 12px; padding: 15px 15px 23px; border-radius: 26px; background: linear-gradient(155deg, rgba(226,249,204,.95), rgba(255,255,255,.72)); border: 1px solid #fff; box-shadow: 0 18px 38px rgba(18,96,68,.12); position: relative; overflow: hidden; }
+  .m-bi::after { content: ""; position: absolute; width: 140px; height: 140px; border-radius: 50%; background: rgba(185,243,107,.45); right: -40px; top: -50px; filter: blur(14px); }
+  .m-bi .top { display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 1; }
+  .m-bi .k { font-size: 10.5px; color: #3b5f4e; font-weight: 500; }
+  .m-bi .big { font: 700 46px/1 var(--num); color: #0d6b45; margin-top: 6px; display: flex; align-items: center; gap: 7px; }
+  .m-bi .big small { font: 600 10px var(--sans); background: var(--emerald); color: #f2fff0; padding: 3px 9px; border-radius: 999px; }
+  .m-bi .hint { font-size: 9.5px; color: #5c786c; margin-top: 5px; }
+  .m-bi .iconbox { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.8); color: var(--emerald); display: grid; place-items: center; box-shadow: 0 6px 14px rgba(18,96,68,.1); position: relative; z-index: 1; }
+  .m-bibar { margin-top: 13px; position: relative; height: 6px; border-radius: 99px; background: rgba(14,138,87,.13); }
+  .m-bibar .mid { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: rgba(14,138,87,.4); }
+  .m-bibar .knob { position: absolute; left: 52%; top: 50%; transform: translate(-50%,-50%); width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid var(--emerald); box-shadow: 0 4px 10px rgba(14,138,87,.28); }
+  .m-bibar .ends { position: absolute; left: 0; right: 0; top: 15px; display: flex; justify-content: space-between; font-size: 8.5px; color: #6a8579; }
+
+  .m-zone { margin-top: 17px; padding: 13px; border-radius: 26px; background: rgba(255,255,255,.66); border: 1px solid #fff; box-shadow: 0 14px 30px rgba(18,96,68,.1); display: flex; gap: 13px; align-items: center; }
+  .m-zone .footwrap { width: 104px; height: 138px; flex: none; display: grid; place-items: center; background: linear-gradient(160deg, #f1fbe6, #e2f5f7); border-radius: 20px; }
+  .m-zone h4 { font-size: 13px; font-weight: 600; color: #103126; }
+  .m-zone .sub { font-size: 9px; color: #6a8579; margin-top: 2px; }
+  .m-legend { margin-top: 9px; display: grid; gap: 7px; }
+  .m-legend .li { display: flex; align-items: center; gap: 7px; font-size: 10px; color: #34564a; }
+  .m-legend .li i { width: 8px; height: 8px; border-radius: 50%; }
+  .m-legend .li b { margin-left: auto; font: 600 11px var(--num); color: #103126; }
+  .m-metrics { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .m-metric { padding: 12px 13px; border-radius: 20px; background: rgba(255,255,255,.62); border: 1px solid #fff; box-shadow: 0 10px 22px rgba(18,96,68,.08); }
+  .m-metric:nth-child(1) { background: rgba(232,250,214,.8); } .m-metric:nth-child(2) { background: rgba(226,243,252,.82); } .m-metric:nth-child(3) { background: rgba(255,247,224,.82); } .m-metric:nth-child(4) { background: rgba(255,236,226,.82); }
+  .m-metric .k { font-size: 9px; color: #4d6c5f; }
+  .m-metric .v { margin-top: 5px; font: 700 22px var(--num); color: #103126; }
+  .m-metric .v small { font: 500 9px var(--sans); color: #5c786c; margin-left: 2px; }
+  .m-metric .d { margin-top: 2px; font-size: 8.5px; color: #177350; font-weight: 500; }
+  .m-metric.warn .d { color: #c45f2f; }
+  .m-tip { margin-top: 11px; padding: 11px 12px; border-radius: 18px; background: rgba(238,250,222,.9); border: 1px solid rgba(185,243,107,.7); display: flex; gap: 8px; font-size: 10px; line-height: 1.55; color: #2c513c; }
+  .m-tip .ic { width: 14px; height: 14px; color: var(--emerald); flex: none; margin-top: 1px; }
+  .m-disc { margin-top: 9px; font-size: 8px; color: #7b958a; text-align: center; line-height: 1.5; }
+
+  /* ============================ TOKENS ============================ */
+  .view-tokens { width: 1500px; height: 1000px; padding: 40px 52px; position: relative; overflow: hidden;
+    background:
+      radial-gradient(560px 460px at 88% 10%, rgba(185,243,107,.5), transparent 64%),
+      radial-gradient(600px 520px at 6% 94%, rgba(124,200,242,.4), transparent 64%),
+      linear-gradient(140deg, #eefbf3, #e4f4ee 50%, #e5f2fa); }
+  .tk-inner { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; gap: 18px; }
+  .tk-head { display: flex; justify-content: space-between; align-items: flex-end; height: 88px; flex: none; }
+  .tk-head .eyebrow { font: 600 10px var(--mono); letter-spacing: .2em; color: var(--emerald); }
+  .tk-head h1 { margin-top: 8px; font-size: 40px; font-weight: 600; color: #0c2a1f; display: flex; align-items: baseline; gap: 12px; letter-spacing: .01em; }
+  .tk-head h1 span { font: 500 14px var(--mono); color: var(--emerald); letter-spacing: .08em; }
+  .tk-head p { font-size: 13px; color: #48655a; line-height: 1.75; text-align: right; max-width: 480px; }
+  .tk-cols { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; min-height: 0; }
+  .tk-col { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  .tk-card { background: rgba(255,255,255,.62); border: 1px solid rgba(255,255,255,.95); border-radius: 26px; box-shadow: 0 18px 40px rgba(18,96,68,.1), inset 0 1px 0 #fff; backdrop-filter: blur(18px); padding: 16px 18px; display: flex; flex-direction: column; min-height: 0; }
+  .tk-card h3 { font-size: 13px; font-weight: 600; color: #143528; letter-spacing: .03em; display: flex; align-items: center; gap: 8px; flex: none; }
+  .tk-card h3 i { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); }
+  .tk-card h3 small { margin-left: auto; font: 500 9.5px var(--mono); color: #6a8579; letter-spacing: .05em; }
+  .swatches { margin-top: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; }
+  .sw { border-radius: 14px; padding: 8px 9px; display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid rgba(255,255,255,.9); box-shadow: 0 4px 10px rgba(18,96,68,.07); min-height: 70px; }
+  .sw .nm { font-size: 10.5px; font-weight: 600; }
+  .sw .hx { font: 500 9px var(--mono); opacity: .75; margin-top: 1px; }
+  .typescale { margin-top: 10px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+  .ts-row { display: flex; align-items: baseline; gap: 12px; }
+  .ts-row .tag { width: 108px; flex: none; font: 500 9.5px var(--mono); color: #6a8579; white-space: nowrap; }
+  .ts-row .demo { line-height: 1.15; }
+  .radius-row { margin-top: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; flex: 1; }
+  .rad { border: 1px solid #fff; background: rgba(255,255,255,.62); box-shadow: 0 8px 18px rgba(18,96,68,.08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 9.5px; color: #48655a; }
+  .rad b { font: 600 17px var(--num); color: var(--emerald); }
+  .rad.sm { border-radius: 10px; } .rad.md { border-radius: 16px; } .rad.lg { border-radius: 22px; } .rad.pill { border-radius: 999px; background: #e7f8d7; }
+  .shadow-row { margin-top: 12px; display: flex; gap: 14px; }
+  .sh { flex: 1; height: 46px; border-radius: 14px; background: rgba(255,255,255,.8); border: 1px solid #fff; display: grid; place-items: center; font-size: 9.5px; color: #48655a; }
+  .sh.s1 { box-shadow: 0 4px 10px rgba(18,96,68,.09); } .sh.s2 { box-shadow: 0 12px 26px rgba(18,96,68,.14); } .sh.s3 { box-shadow: 0 20px 38px rgba(14,138,87,.28); background: #e7f8d7; }
+  .icon-grid { margin-top: 12px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; flex: 1; }
+  .icell { border-radius: 14px; background: rgba(255,255,255,.55); border: 1px solid #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 9px; color: #48655a; padding: 6px 0; }
+  .icell .ic { width: 21px; height: 21px; color: var(--emerald); }
+  .icell:nth-child(1), .icell:nth-child(6) { background: #e7f8d7; }
+  .comp-row { margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .cbtn { height: 38px; padding: 0 17px; border-radius: 999px; background: linear-gradient(150deg, #13985f, #0c7d4e); color: #f2fff0; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 8px 18px rgba(14,138,87,.26); }
+  .cbtn.ghost { background: rgba(255,255,255,.8); color: #164a35; border: 1px solid #fff; box-shadow: 0 6px 14px rgba(18,96,68,.09); }
+  .cchip { padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--emerald); color: #f2fff0; }
+  .cchip.o { background: #ffede3; color: #c25a2c; } .cchip.b { background: #e2f3fc; color: #1f86b8; }
+  .cinput { flex: 1; min-width: 180px; height: 38px; border-radius: 999px; border: 1px solid #fff; background: rgba(255,255,255,.8); box-shadow: 0 6px 14px rgba(18,96,68,.08); display: flex; align-items: center; gap: 7px; padding: 0 13px; font-size: 11px; color: #7b958a; }
+  .comp-card { margin-top: 12px; flex: 1; border-radius: 18px; background: linear-gradient(155deg, #eaf9d9, rgba(255,255,255,.7)); border: 1px solid #fff; padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; }
+  .comp-card .line { display: flex; justify-content: space-between; font-size: 10.5px; color: #3f5d50; }
+  .comp-card .line b { font: 600 11px var(--num); color: var(--emerald); }
+  .comp-card .tr { height: 6px; border-radius: 99px; background: rgba(14,138,87,.1); overflow: hidden; }
+  .comp-card .fl { height: 100%; background: linear-gradient(90deg, #27b56f, #9be36a); }
+  .imgstyle { margin-top: 12px; flex: 1; display: flex; gap: 10px; }
+  .imgtile { flex: 1; border-radius: 16px; border: 1px solid #fff; overflow: hidden; position: relative; min-height: 80px; box-shadow: 0 8px 18px rgba(18,96,68,.1); }
+  .imgtile svg { width: 100%; height: 100%; display: block; }
+  .imgtile span { position: absolute; left: 8px; bottom: 7px; font: 600 8.5px var(--mono); background: rgba(255,255,255,.85); color: #164a35; padding: 2px 7px; border-radius: 999px; }
+</style>
+</head>
+<body>
+<script>document.documentElement.dataset.view = new URLSearchParams(location.search).get('view') || 'desktop';</script>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <radialGradient id="gC-ocean" cx="34%" cy="28%" r="82%">
+      <stop offset="0%" stop-color="#d9fbf1"/><stop offset="38%" stop-color="#8fe0cf"/><stop offset="76%" stop-color="#4fb8c4"/><stop offset="100%" stop-color="#2d93ad"/>
+    </radialGradient>
+    <linearGradient id="gC-land" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fbffe9"/><stop offset="55%" stop-color="#cdf59c"/><stop offset="100%" stop-color="#7fdd8a"/>
+    </linearGradient>
+    <linearGradient id="gC-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e8f9ff"/><stop offset="100%" stop-color="#c8eef2"/>
+    </linearGradient>
+    <linearGradient id="gC-hill1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9fe2b0"/><stop offset="100%" stop-color="#4ebb84"/></linearGradient>
+    <linearGradient id="gC-hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ebb84"/><stop offset="100%" stop-color="#2f9a6c"/></linearGradient>
+
+    <symbol id="i-mountain" viewBox="0 0 24 24"><path d="M2.5 19.5 8.8 8l3.6 6 2.2-3.4 6.9 8.9H2.5Z"/><circle cx="17.2" cy="6" r="1.7"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2Z"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.8"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3Z"/><path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z"/></symbol>
+    <symbol id="i-pack" viewBox="0 0 24 24"><path d="M7 8V7a5 5 0 0 1 10 0v1"/><rect x="4.5" y="8" width="15" height="12" rx="4"/><path d="M9 13h6M9 16.5h4"/></symbol>
+    <symbol id="i-foot" viewBox="0 0 24 24"><path d="M9.2 12.5c2.3 0 3.7 1.7 3.7 4 0 2.8-1.4 4.3-3.7 4.3s-3.7-1.5-3.7-4.3c0-2.3 1.4-4 3.7-4Z"/><circle cx="5.6" cy="9.6" r="1.5"/><circle cx="8.4" cy="6.2" r="1.7"/><circle cx="11.6" cy="6.8" r="1.5"/><circle cx="13.8" cy="9.6" r="1.3"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.2 5.2l1.8 1.8M17 17l1.8 1.8M5.2 18.8 7 17M17 7l1.8-1.8"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.2-3.5 4-5 7.5-5s6.3 1.5 7.5 5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v5.5c0 4.6-3.2 7.8-8 9.5-4.8-1.7-8-4.9-8-9.5V6l8-3Z"/><path d="M8.5 12l2.4 2.4 4.6-4.8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3l9-16Z"/><path d="M12 10v4.5M12 17.5v.2"/></symbol>
+
+    <symbol id="pic-c" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice">
+      <rect width="160" height="120" fill="url(#gC-sky)"/>
+      <circle cx="124" cy="26" r="14" fill="#fff6d8"/>
+      <path d="M0 94 36 54l22 22 28-38 38 48 34-24v56H0Z" fill="url(#gC-hill1)"/>
+      <path d="M0 110 46 84l32 18 38-16 44 24v10H0Z" fill="url(#gC-hill2)"/>
+      <path d="M20 112c22-16 38-8 56-20s36-10 68-4" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ============================ DESKTOP ============================ -->
+<section class="view view-desktop">
+  <div class="c-blob b1"></div><div class="c-blob b2"></div><div class="c-blob b3"></div>
+  <svg class="c-lines" viewBox="0 0 1440 900" preserveAspectRatio="none">
+    <g fill="none" stroke="rgba(14,138,87,.09)" stroke-width="1">
+      <path d="M1020 620c110-130 280-150 430-90s140 230 60 330"/>
+      <path d="M1060 650c90-100 220-116 340-70s110 180 46 260"/>
+      <path d="M1110 684c64-72 160-84 240-50s78 130 32 188"/>
+      <path d="M-60 720c160-80 320-50 440 50s320 90 480 10"/>
+      <path d="M-40 780c140-64 280-40 380 40s280 76 420 16"/>
+    </g>
+  </svg>
+
+  <header class="c-nav">
+    <div class="c-brand">
+      <div class="c-mark"><svg class="ic"><use href="#i-mountain"/></svg></div>
+      <div><b>山野智途</b><small>SHANYE · AI TRAIL</small></div>
+    </div>
+    <nav class="c-links">
+      <div class="c-link on">探索地球</div>
+      <div class="c-link">AI 路线规划</div>
+      <div class="c-link">路线库</div>
+      <div class="c-link">装备账本</div>
+      <div class="c-link">足垫感知</div>
+      <div class="c-link">行程复盘</div>
+    </nav>
+    <div class="c-nav-right">
+      <div class="c-weather"><svg class="ic"><use href="#i-sun"/></svg>北京 · 12°C 晴</div>
+      <div class="c-ava">野</div>
+    </div>
+  </header>
+
+  <main class="c-hero">
+    <div class="c-left">
+      <div class="c-eyebrow"><i></i>SHANYE · AI OUTDOOR COMPANION</div>
+      <h1 class="c-h1">山野很大，<br>先走<span class="mk">对的那条</span>。</h1>
+      <p class="c-sub">一句话说说想去哪、走多久、和谁一起。山野智途用 <b>五维规则引擎</b> 给出稳妥、挑战、保底三套可解释方案，再配齐装备、天气窗口与足垫感知。</p>
+
+      <div class="c-ask">
+        <div class="sp"><svg class="ic"><use href="#i-spark"/></svg></div>
+        <div class="q">周末想在北京周边徒步半天，新手，预算 500…</div>
+        <div class="go">生成方案<svg class="ic"><use href="#i-arrow"/></svg></div>
+      </div>
+      <div class="c-chips">
+        <div class="c-chip"><i></i>周末半日 · 新手</div>
+        <div class="c-chip"><i></i>越野跑 20km</div>
+        <div class="c-chip"><i></i>亲子轻徒步</div>
+        <div class="c-chip"><i></i>滑雪 2 日</div>
+      </div>
+      <div class="c-trust">
+        <span><svg class="ic"><use href="#i-shield"/></svg>规则引擎兜底</span>
+        <span><svg class="ic"><use href="#i-check"/></svg>五维评分 · 来源可查</span>
+        <span><svg class="ic"><use href="#i-check"/></svg>不确定项明示</span>
+        <span><svg class="ic"><use href="#i-check"/></svg>7 天天气窗口</span>
+      </div>
+
+      <div class="c-feats">
+        <div class="c-feat"><div class="ico"><svg class="ic"><use href="#i-route"/></svg></div><b>路线规划</b><span>三套方案对比</span></div>
+        <div class="c-feat"><div class="ico"><svg class="ic"><use href="#i-pack"/></svg></div><b>装备清单</b><span>缺口与预算</span></div>
+        <div class="c-feat"><div class="ico"><svg class="ic"><use href="#i-foot"/></svg></div><b>足垫感知</b><span>BI 与四区压力</span></div>
+        <div class="c-feat"><div class="ico"><svg class="ic"><use href="#i-cal"/></svg></div><b>行程复盘</b><span>计划 vs 实际</span></div>
+      </div>
+    </div>
+
+    <div class="c-right">
+      <div class="c-orbit o2"></div>
+      <div class="c-orbit o1"></div>
+      <div class="c-planet-glow"></div>
+
+      <svg class="c-planet" viewBox="0 0 520 520">
+        <circle cx="260" cy="260" r="214" fill="url(#gC-ocean)"/>
+        <g clip-path="url(#clipCPlanet)">
+          <path d="M136 128c44-42 126-44 164-8 30 28 12 62 44 84 32 22 62 44 54 86-8 42-58 46-76 82-16 32-14 68-50 74-40 6-58-34-64-70-6-38-44-54-46-96-2-40-18-110-26-152Z" fill="url(#gC-land)" opacity=".96"/>
+          <path d="M356 128c30-14 64 6 72 38s-8 58-34 64-52-18-54-48 0-42 16-54Z" fill="url(#gC-land)" opacity=".9"/>
+          <path d="M120 356c24-8 46 10 52 34s-8 48-30 52-44-16-46-42 4-38 24-44Z" fill="url(#gC-land)" opacity=".82"/>
+          <path d="M330 356c22-10 48 4 54 26s-10 44-32 46-42-18-42-40 4-26 20-32Z" fill="url(#gC-land)" opacity=".78"/>
+          <g stroke="rgba(255,255,255,.35)" stroke-width="1" fill="none">
+            <ellipse cx="260" cy="260" rx="214" ry="70"/>
+            <ellipse cx="260" cy="260" rx="214" ry="140"/>
+            <ellipse cx="260" cy="260" rx="72" ry="214"/>
+            <ellipse cx="260" cy="260" rx="144" ry="214"/>
+            <line x1="46" y1="260" x2="474" y2="260"/>
+          </g>
+          <ellipse cx="200" cy="160" rx="120" ry="86" fill="#fff" opacity=".22" transform="rotate(-24 200 160)"/>
+          <path d="M150 318 Q250 208 372 254" fill="none" stroke="#0e8a57" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="2 10"/>
+          <circle cx="150" cy="318" r="8" fill="#0e8a57" stroke="#fff" stroke-width="3"/>
+          <circle cx="372" cy="254" r="7" fill="#2f9fd6" stroke="#fff" stroke-width="3"/>
+          <circle cx="288" cy="170" r="6.5" fill="#ff9466" stroke="#fff" stroke-width="3"/>
+        </g>
+        <clipPath id="clipCPlanet"><circle cx="260" cy="260" r="214"/></clipPath>
+        <circle cx="260" cy="260" r="214" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/>
+      </svg>
+
+      <div class="c-pin" style="left:96px;top:142px"><i class="dot"></i>香山 · 经典环线 <b>92</b></div>
+      <div class="c-pin sky" style="left:366px;top:76px"><i class="dot"></i>麦理浩径 <b>94</b></div>
+      <div class="c-pin orange" style="left:368px;top:442px"><i class="dot"></i>莫干山 <b>91</b></div>
+
+      <div class="c-card c-route">
+        <div class="k">SELECTED ROUTE · 稳妥方案</div>
+        <div class="top">
+          <div>
+            <h3>香山 · 经典环线</h3>
+            <div class="loc"><svg class="ic"><use href="#i-pin"/></svg>北京 · 示例档案 · 需向官方复核</div>
+          </div>
+          <div class="score"><b class="num">92</b><span>综合评分 / 100</span></div>
+        </div>
+        <div class="tags"><span>稳妥</span><span>6.8 km</span><span>爬升 320 m</span><span>2.5 h</span><span>新手友好</span></div>
+        <div class="bars">
+          <div class="brow"><span>体能</span><div class="tr"><div class="fl" style="width:96%"></div></div><b>24/25</b></div>
+          <div class="brow"><span>时间</span><div class="tr"><div class="fl" style="width:88%"></div></div><b>22/25</b></div>
+          <div class="brow"><span>季节</span><div class="tr"><div class="fl" style="width:93%"></div></div><b>14/15</b></div>
+          <div class="brow"><span>风险</span><div class="tr"><div class="fl" style="width:95%"></div></div><b>19/20</b></div>
+          <div class="brow"><span>补给</span><div class="tr"><div class="fl" style="width:87%"></div></div><b>13/15</b></div>
+        </div>
+      </div>
+
+      <div class="c-card c-weathercard">
+        <div class="wico"><svg class="ic"><use href="#i-sun"/></svg></div>
+        <div><b class="num">12°C</b><span>晴 · 未来 7 天窗口</span></div>
+      </div>
+
+      <div class="c-card c-insolecard">
+        <div class="hd"><span class="k">足垫 · 左右平衡 BI</span><span class="pill">均衡</span></div>
+        <div class="big"><b class="num">0.04</b><span>|BI| &lt; 0.1 · 演示模拟</span></div>
+        <div class="tr"><div class="mid"></div><div class="knob"></div></div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- ============================ MOBILE ============================ -->
+<section class="view view-mobile">
+  <!-- phone 1 -->
+  <div class="m-col">
+    <div class="m-cap"><span><b>01</b>　首页 · 3D 地球探索</span><span>390 × 844</span></div>
+    <div class="phone">
+      <div class="screen">
+        <div class="island"></div>
+        <div class="sbar"><span>9:41</span><span class="sig"><svg class="ic" style="width:15px;height:15px"><use href="#i-sun"/></svg><svg class="ic" style="width:16px;height:16px"><use href="#i-spark"/></svg></span></div>
+        <div class="m-scroll">
+          <div class="m-head">
+            <div class="m-brand"><div class="bm"><svg class="ic"><use href="#i-mountain"/></svg></div><span>山野智途</span></div>
+            <div class="m-ava">野</div>
+          </div>
+          <div class="m-hello">
+            <div class="k"><svg class="ic"><use href="#i-sun"/></svg>周二 · 北京 12°C 晴</div>
+            <h2>今天，去哪座<em>山</em>？</h2>
+          </div>
+          <div class="m-planet-card">
+            <div class="glow"></div>
+            <div class="m-pcard-tag">3D 地球 · 可拖拽</div>
+            <svg class="gl" viewBox="0 0 520 520">
+              <circle cx="260" cy="260" r="214" fill="url(#gC-ocean)"/>
+              <g clip-path="url(#clipCPlanetM)">
+                <path d="M136 128c44-42 126-44 164-8 30 28 12 62 44 84 32 22 62 44 54 86-8 42-58 46-76 82-16 32-14 68-50 74-40 6-58-34-64-70-6-38-44-54-46-96-2-40-18-110-26-152Z" fill="url(#gC-land)" opacity=".96"/>
+                <path d="M356 128c30-14 64 6 72 38s-8 58-34 64-52-18-54-48 0-42 16-54Z" fill="url(#gC-land)" opacity=".9"/>
+                <g stroke="rgba(255,255,255,.35)" stroke-width="1.4" fill="none"><ellipse cx="260" cy="260" rx="214" ry="70"/><ellipse cx="260" cy="260" rx="214" ry="140"/><ellipse cx="260" cy="260" rx="72" ry="214"/><ellipse cx="260" cy="260" rx="144" ry="214"/></g>
+                <ellipse cx="200" cy="160" rx="120" ry="86" fill="#fff" opacity=".22" transform="rotate(-24 200 160)"/>
+                <path d="M150 318 Q250 208 372 254" fill="none" stroke="#0e8a57" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="3 13"/>
+                <circle cx="150" cy="318" r="11" fill="#0e8a57" stroke="#fff" stroke-width="4"/>
+                <circle cx="372" cy="254" r="10" fill="#2f9fd6" stroke="#fff" stroke-width="4"/>
+                <circle cx="288" cy="170" r="9" fill="#ff9466" stroke="#fff" stroke-width="4"/>
+              </g>
+              <clipPath id="clipCPlanetM"><circle cx="260" cy="260" r="214"/></clipPath>
+              <circle cx="260" cy="260" r="214" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="3"/>
+            </svg>
+            <div class="m-gpin" style="left:26px;top:74px"><i></i>香山 <b>92</b></div>
+            <div class="m-gpin p2" style="right:20px;top:98px"><i></i>麦理浩径 <b>94</b></div>
+            <div class="m-pcard-foot"><span><svg class="ic"><use href="#i-compass"/></svg>拖拽旋转 · 点击锚点选路线</span><span>7 类运动</span></div>
+          </div>
+          <div class="m-ask">
+            <div class="sp"><svg class="ic"><use href="#i-spark"/></svg></div>
+            <span>一句话规划路线，说走就走</span>
+            <div class="go"><svg class="ic"><use href="#i-arrow"/></svg></div>
+          </div>
+          <div class="m-chips">
+            <div class="m-chip on">徒步</div><div class="m-chip">越野跑</div><div class="m-chip">骑行</div><div class="m-chip">滑雪</div><div class="m-chip">自驾</div>
+          </div>
+          <div class="m-rec">
+            <div class="thumb"><svg><use href="#pic-c"/></svg></div>
+            <div>
+              <h4>香山 · 经典环线</h4>
+              <div class="meta">6.8 km · 爬升 320 m · 2.5 h</div>
+              <div class="tags"><span>稳妥</span><span>新手友好</span><span>半日</span></div>
+            </div>
+            <div class="score num">92</div>
+          </div>
+          <div class="m-rec" style="margin-top:10px;padding:10px 12px">
+            <div class="thumb" style="width:44px;height:44px;border-radius:14px;background:#fff4d6;display:grid;place-items:center;color:#e8a125"><svg class="ic" style="width:22px;height:22px"><use href="#i-sun"/></svg></div>
+            <div><h4 style="font-size:12.5px">周末天气窗口</h4><div class="meta">周六 12°C 晴 · 风力 2 级</div></div>
+            <div class="score" style="width:auto;height:auto;padding:4px 9px;border-radius:999px;font:600 10px var(--sans);background:#e3f8d3;color:#177350">适宜出发</div>
+          </div>
+        </div>
+        <div class="m-tab">
+          <div class="t on"><svg class="ic"><use href="#i-compass"/></svg>探索</div>
+          <div class="t"><svg class="ic"><use href="#i-spark"/></svg>规划</div>
+          <div class="t"><svg class="ic"><use href="#i-pack"/></svg>装备</div>
+          <div class="t"><svg class="ic"><use href="#i-foot"/></svg>足垫</div>
+          <div class="t"><svg class="ic"><use href="#i-user"/></svg>我的</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- phone 2 -->
+  <div class="m-col">
+    <div class="m-cap"><span><b>02</b>　路线方案 · 三套对比与五维评分</span><span>390 × 844</span></div>
+    <div class="phone">
+      <div class="screen">
+        <div class="island"></div>
+        <div class="sbar"><span>9:41</span><span class="sig"><svg class="ic" style="width:15px;height:15px"><use href="#i-shield"/></svg><svg class="ic" style="width:16px;height:16px"><use href="#i-spark"/></svg></span></div>
+        <div class="m-scroll">
+          <div class="m-top">
+            <div class="m-back"><svg class="ic"><use href="#i-back"/></svg></div>
+            <h2>路线方案</h2>
+            <div class="right">规则引擎 · 可解释</div>
+          </div>
+          <div class="m-summary">
+            <span>徒步</span><span>半日 4h</span><span>新手</span><span>预算 ¥500</span><span>1 人</span>
+          </div>
+          <div class="m-seg">
+            <div class="on">稳妥 92</div><div>挑战 84</div><div>保底 78</div>
+          </div>
+          <div class="m-plan">
+            <div class="row1">
+              <div>
+                <div class="badge"><svg class="ic" style="width:11px;height:11px;stroke-width:2.6"><use href="#i-check"/></svg>稳妥方案</div>
+                <h3>香山 · 经典环线</h3>
+                <div class="route-meta">6.8 km · 爬升 320 m · 约 2.5 h</div>
+              </div>
+              <div class="m-score"><div class="n">92</div><div class="l">综合评分 / 100</div></div>
+            </div>
+            <div class="m-dims">
+              <div class="m-dim"><span>体能</span><div class="tr"><div class="fl" style="width:96%"></div></div><b>24/25</b></div>
+              <div class="m-dim"><span>时间</span><div class="tr"><div class="fl" style="width:88%"></div></div><b>22/25</b></div>
+              <div class="m-dim"><span>季节</span><div class="tr"><div class="fl" style="width:93%"></div></div><b>14/15</b></div>
+              <div class="m-dim"><span>风险</span><div class="tr"><div class="fl" style="width:95%"></div></div><b>19/20</b></div>
+              <div class="m-dim"><span>补给</span><div class="tr"><div class="fl" style="width:87%"></div></div><b>13/15</b></div>
+            </div>
+            <div class="m-reasons">
+              <div><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>坡度集中在后半程，新手慢走可完成</div>
+              <div><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>地铁可达，撤离线与补给点明确</div>
+              <div><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>周末天气窗口适宜，无雷暴风险</div>
+            </div>
+            <div class="m-warn"><svg class="ic"><use href="#i-warn"/></svg>午后山脊风力偏大，建议带防风外层；开放状态以官方公告为准。</div>
+          </div>
+          <div class="m-two">
+            <div class="m-mini"><div class="t"><span>挑战方案</span><b class="num">84</b></div><p>香山 · 大环线 12.4km</p></div>
+            <div class="m-mini blue"><div class="t"><span>保底撤退</span><b class="num">78</b></div><p>香山 · 东门短线 4.2km</p></div>
+          </div>
+        </div>
+        <div class="m-cta">生成装备清单<svg class="ic"><use href="#i-arrow"/></svg></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- phone 3 -->
+  <div class="m-col">
+    <div class="m-cap"><span><b>03</b>　足垫数据 · BI 与四区压力</span><span>390 × 844</span></div>
+    <div class="phone">
+      <div class="screen">
+        <div class="island"></div>
+        <div class="sbar"><span>9:41</span><span class="sig"><svg class="ic" style="width:15px;height:15px"><use href="#i-foot"/></svg><svg class="ic" style="width:16px;height:16px"><use href="#i-spark"/></svg></span></div>
+        <div class="m-scroll">
+          <div class="m-top">
+            <div class="m-back"><svg class="ic"><use href="#i-back"/></svg></div>
+            <h2>足垫数据</h2>
+            <div class="right">演示模拟 · 可复现</div>
+          </div>
+          <div class="m-bi">
+            <div class="top">
+              <div>
+                <div class="k">左右平衡指数 / BI</div>
+                <div class="big num">0.04<small>均衡</small></div>
+              </div>
+              <div class="iconbox"><svg class="ic"><use href="#i-foot"/></svg></div>
+            </div>
+            <div class="hint">|BI| &lt; 0.1 视为均衡 · 本次模拟 5.2 km</div>
+            <div class="m-bibar">
+              <div class="mid"></div><div class="knob"></div>
+              <div class="ends"><span>偏左 −1</span><span>均衡 0</span><span>偏右 +1</span></div>
+            </div>
+          </div>
+          <div class="m-zone">
+            <div class="footwrap">
+              <svg width="88" height="122" viewBox="0 0 92 128">
+                <path d="M40 10c14 0 23 10 23 25 0 11-5 17-5 27 0 13-7 21-18 21s-18-8-18-21c0-12 8-17 8-28 0-14 1-24 10-24Z" fill="#fff" stroke="#0e8a57" stroke-width="2.5"/>
+                <path d="M24 62c8-6 24-6 32 0 2 15-4 25-16 25s-18-10-16-25Z" fill="#b9f36b" opacity=".9"/>
+                <path d="M25 44c8-5 22-5 30 0 1 8-4 13-15 13s-16-5-15-13Z" fill="#ffd76a" opacity=".9"/>
+                <circle cx="28" cy="30" r="7" fill="#ff9466" opacity=".9"/>
+                <circle cx="48" cy="28" r="7" fill="#7cc8f2" opacity=".9"/>
+                <path d="M46 14v84" stroke="#0e8a57" stroke-width="1.5" stroke-dasharray="3 5" opacity=".5"/>
+              </svg>
+            </div>
+            <div>
+              <h4>四区压力分布</h4>
+              <div class="sub">前掌 / 后跟 · 左右对比</div>
+              <div class="m-legend">
+                <div class="li"><i style="background:#ff9466"></i>左前掌<b>32%</b></div>
+                <div class="li"><i style="background:#7cc8f2"></i>右前掌<b>30%</b></div>
+                <div class="li"><i style="background:#ffd76a"></i>左后跟<b>20%</b></div>
+                <div class="li"><i style="background:#b9f36b"></i>右后跟<b>18%</b></div>
+              </div>
+            </div>
+          </div>
+          <div class="m-metrics">
+            <div class="m-metric"><div class="k">平均步频</div><div class="v num">168<small>spm</small></div><div class="d">较上次 +2</div></div>
+            <div class="m-metric"><div class="k">平均触地时间</div><div class="v num">248<small>ms</small></div><div class="d">正常区间</div></div>
+            <div class="m-metric"><div class="k">峰值冲击</div><div class="v num">3.8<small>g</small></div><div class="d">阈值 5.5g 内</div></div>
+            <div class="m-metric warn"><div class="k">后半程步频变化</div><div class="v num">−2.4<small>%</small></div><div class="d">接近 −5% 阈值</div></div>
+          </div>
+          <div class="m-tip"><svg class="ic"><use href="#i-spark"/></svg><span>后半程步频略降，建议下坡控制节奏、缩短步幅，并检查鞋垫是否移位。</span></div>
+          <div class="m-disc">智能足垫为运动辅助与安全提示硬件，非医疗器械；指标仅供参考。</div>
+        </div>
+        <div class="m-tab">
+          <div class="t"><svg class="ic"><use href="#i-compass"/></svg>探索</div>
+          <div class="t"><svg class="ic"><use href="#i-spark"/></svg>规划</div>
+          <div class="t"><svg class="ic"><use href="#i-pack"/></svg>装备</div>
+          <div class="t on"><svg class="ic"><use href="#i-foot"/></svg>足垫</div>
+          <div class="t"><svg class="ic"><use href="#i-user"/></svg>我的</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ TOKENS ============================ -->
+<section class="view view-tokens">
+  <div class="tk-inner">
+    <div class="tk-head">
+      <div>
+        <div class="eyebrow">STYLE PROPOSAL C / 03 · UI KIT</div>
+        <h1>晨雾薄荷 <span>Mist Mint</span></h1>
+      </div>
+      <p>清晨山雾般的薄荷渐变 + 磨砂玻璃卡片，轻盈通透。低饱和翡翠绿为主、青柠点缀，细线条、大留白，清新而克制。</p>
+    </div>
+    <div class="tk-cols">
+      <div class="tk-col">
+        <div class="tk-card" style="flex:1.15">
+          <h3><i></i>配色 Palette<small>HEX / 雾面柔和</small></h3>
+          <div class="swatches">
+            <div class="sw" style="background:#eaf8f0"><div class="nm">晨雾底</div><div class="hx">#EAF8F0</div></div>
+            <div class="sw" style="background:#ffffff"><div class="nm">玻璃白</div><div class="hx">#FFFFFF · 62%</div></div>
+            <div class="sw" style="background:#0b231b"><div class="nm" style="color:#eaf8f0">墨绿字</div><div class="hx" style="color:#b8d3c7">#0B231B</div></div>
+            <div class="sw" style="background:#0e8a57"><div class="nm" style="color:#f2fff0">翡翠绿</div><div class="hx" style="color:#d6f5e7">#0E8A57</div></div>
+            <div class="sw" style="background:#b9f36b"><div class="nm">青柠</div><div class="hx">#B9F36B</div></div>
+            <div class="sw" style="background:#7cc8f2"><div class="nm">天青</div><div class="hx">#7CC8F2</div></div>
+            <div class="sw" style="background:#ffd76a"><div class="nm">暖黄</div><div class="hx">#FFD76A</div></div>
+            <div class="sw" style="background:#ff9466"><div class="nm">暖橙</div><div class="hx">#FF9466</div></div>
+          </div>
+        </div>
+        <div class="tk-card" style="flex:.95">
+          <h3><i></i>圆角与阴影 Radius / Elevation<small>大圆角 + 柔和投影</small></h3>
+          <div class="radius-row">
+            <div class="rad sm"><b>10</b>小控件</div>
+            <div class="rad md"><b>16</b>小卡</div>
+            <div class="rad lg"><b>26</b>玻璃卡</div>
+            <div class="rad pill"><b>∞</b>胶囊</div>
+          </div>
+          <div class="shadow-row">
+            <div class="sh s1">0 4 10 · 轻</div>
+            <div class="sh s2">0 12 26 · 浮</div>
+            <div class="sh s3">0 20 38 · 绿光</div>
+          </div>
+        </div>
+        <div class="tk-card" style="flex:1.15">
+          <h3><i></i>组件 Components<small>BUTTON / CHIP / INPUT / CARD</small></h3>
+          <div class="comp-row">
+            <div class="cbtn">生成方案<svg class="ic" style="width:14px;height:14px"><use href="#i-arrow"/></svg></div>
+            <div class="cbtn ghost">保存行程</div>
+            <div class="cchip">稳妥 · 92</div>
+            <div class="cchip o">挑战 · 84</div>
+            <div class="cchip b">保底 · 78</div>
+          </div>
+          <div class="comp-row">
+            <div class="cinput"><svg class="ic" style="width:14px;height:14px;color:var(--emerald)"><use href="#i-spark"/></svg>一句话说出你的周末计划…</div>
+            <div class="cbtn ghost" style="padding:0 14px">获取验证码</div>
+          </div>
+          <div class="comp-card">
+            <div class="line"><span>足垫指标 · BI 0.04 均衡</span><b>五维评分</b></div>
+            <div class="tr"><div class="fl" style="width:96%"></div></div>
+            <div class="tr"><div class="fl" style="width:88%"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="tk-col">
+        <div class="tk-card" style="flex:1.15">
+          <h3><i></i>字体 Typography<small>PingFang SC / Avenir Next</small></h3>
+          <div class="typescale">
+            <div class="ts-row"><div class="tag">Display 62 / 600</div><div class="demo" style="font-size:38px;font-weight:600">山野很大</div></div>
+            <div class="ts-row"><div class="tag">H1 28 / 600</div><div class="demo" style="font-size:23px;font-weight:600">香山 · 经典环线</div></div>
+            <div class="ts-row"><div class="tag">Title 18 / 600</div><div class="demo" style="font-size:16px;font-weight:600">稳妥方案 · 综合评分 92</div></div>
+            <div class="ts-row"><div class="tag">Body 14 / 1.9</div><div class="demo" style="font-size:12.5px;color:#48655a">五维规则引擎，给出三套可解释方案</div></div>
+            <div class="ts-row"><div class="tag">Caption 11 / Mono</div><div class="demo" style="font:600 9px var(--mono);letter-spacing:.16em;color:var(--emerald)">SHANYE · AI OUTDOOR · 0.3</div></div>
+          </div>
+        </div>
+        <div class="tk-card" style="flex:.95">
+          <h3><i></i>图标 Icons<small>1.8PX STROKE · 圆头细线</small></h3>
+          <div class="icon-grid">
+            <div class="icell"><svg class="ic"><use href="#i-mountain"/></svg>山野</div>
+            <div class="icell"><svg class="ic"><use href="#i-compass"/></svg>探索</div>
+            <div class="icell"><svg class="ic"><use href="#i-route"/></svg>路线</div>
+            <div class="icell"><svg class="ic"><use href="#i-spark"/></svg>AI</div>
+            <div class="icell"><svg class="ic"><use href="#i-pack"/></svg>装备</div>
+            <div class="icell"><svg class="ic"><use href="#i-foot"/></svg>足垫</div>
+            <div class="icell"><svg class="ic"><use href="#i-sun"/></svg>天气</div>
+            <div class="icell"><svg class="ic"><use href="#i-cal"/></svg>行程</div>
+            <div class="icell"><svg class="ic"><use href="#i-pin"/></svg>位置</div>
+            <div class="icell"><svg class="ic"><use href="#i-shield"/></svg>安全</div>
+          </div>
+        </div>
+        <div class="tk-card" style="flex:1.15">
+          <h3><i></i>图片与插画 Image<small>柔和渐变 · 雾面质感</small></h3>
+          <div class="imgstyle">
+            <div class="imgtile" style="flex:1.3"><svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="url(#gC-sky)"/><circle cx="124" cy="26" r="14" fill="#fff6d8"/><path d="M0 94 36 54l22 22 28-38 38 48 34-24v56H0Z" fill="url(#gC-hill1)"/><path d="M0 110 46 84l32 18 38-16 44 24v10H0Z" fill="url(#gC-hill2)"/></svg><span>山脊 · 16:9</span></div>
+            <div class="imgtile" style="flex:1"><svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#dff5f3"/><circle cx="80" cy="60" r="40" fill="url(#gC-ocean)"/><path d="M54 44c16-14 42-14 54-2 10 10 4 20 14 28 10 8 20 14 17 28-4 13-20 14-25 26-5 10-5 20-18 22-13 2-19-11-21-23-2-13-15-20-17-33-2-12-6-35-4-46Z" fill="url(#gC-land)"/></svg><span>地球 · 1:1</span></div>
+            <div class="imgtile" style="flex:.9"><svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid slice"><rect width="160" height="120" fill="#eaf8d9"/><path d="M0 92 40 48l24 26 28-36 36 46 32-22v60H0Z" fill="#a7e3a0"/><path d="M0 108c40-16 80-10 160-18v30H0Z" fill="#5cc48c"/><circle cx="126" cy="24" r="12" fill="#fff"/></svg><span>薄雾 · 4:3</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

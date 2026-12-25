@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>T1 午夜极光 Aurora Glass · 首页</title><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#111}
+body{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+svg{display:block}
+.board{position:relative;width:1200px;height:920px;overflow:hidden;background:radial-gradient(620px 520px at 78% 8%,rgba(110,247,176,.16),transparent 65%),radial-gradient(620px 560px at 96% 92%,rgba(102,217,255,.14),transparent 62%),radial-gradient(520px 480px at 8% 86%,rgba(155,140,255,.14),transparent 65%),#050b14;}
+.phone{position:absolute;left:56px;top:29px;width:408px;height:862px;border-radius:58px;padding:9px;background:#0a1018;box-shadow:0 0 0 1.5px rgba(140,230,210,.28),0 34px 70px rgba(0,0,0,.6),inset 0 0 0 2px #0f1a24;}
+.screen{position:relative;width:390px;height:844px;border-radius:49px;overflow:hidden;display:flex;flex-direction:column;background:#071019;}
+.statusbar{height:46px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:14px 24px 0;font-size:13px;font-weight:600;color:#eaf6f1;font-weight:500;letter-spacing:.04em;}
+.statusbar .si{display:flex;gap:6px;align-items:center}
+.statusbar .si svg{width:14px;height:14px}
+.stage{position:relative;height:318px;flex:none;overflow:hidden;background:#071019;}
+.stage-bg{position:absolute;inset:0;width:100%;height:100%}
+.stage-top{position:absolute;z-index:5;top:6px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;letter-spacing:.04em;color:#eaf6f1;font-weight:600;letter-spacing:.08em;}
+.logo{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(140deg,#7cf5b4,#66d9ff);color:#062018;box-shadow:0 0 16px rgba(124,245,180,.5);}
+.logo svg{width:17px;height:17px}
+.stage-ava{width:28px;height:28px;display:grid;place-items:center;font-size:11px;font-weight:800;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(160,230,220,.35);color:#c9efe6;}
+.globe{position:absolute;z-index:2;left:50%;top:50px;width:220px;height:220px;transform:translateX(-50%)}
+.globe svg{width:100%;height:100%}
+.pin{position:absolute;z-index:4;display:flex;align-items:center;gap:5px;padding:4px 8px;font-size:9.5px;font-weight:700;white-space:nowrap;background:rgba(9,25,35,.72);border:1px solid rgba(140,245,200,.42);border-radius:999px;color:#ddf7ee;backdrop-filter:blur(8px);box-shadow:0 0 16px rgba(110,240,190,.16);font-weight:600;}
+.pin i{width:6px;height:6px;display:block;flex:none;border-radius:50%;background:#7cf5b4;box-shadow:0 0 8px #7cf5b4;}
+.pin.p1{left:22px;top:164px}
+.pin.p2{right:12px;top:208px}
+.zoomstack{position:absolute;z-index:5;right:12px;top:60px;display:flex;flex-direction:column;gap:6px}
+.zoomstack b{width:30px;height:30px;display:grid;place-items:center;font-size:12px;font-weight:700;border-radius:50%;background:rgba(12,28,38,.66);border:1px solid rgba(150,230,220,.28);color:#dff7f1;backdrop-filter:blur(8px);}
+.zoomstack b svg{width:14px;height:14px}
+.scalebar{position:absolute;z-index:5;left:14px;bottom:12px;font-size:8.5px;color:#8fb3b0;font-family:"SF Mono",monospace;letter-spacing:.06em;}
+.scalebar i{display:block;width:56px;height:4px;margin-top:2px;background:linear-gradient(90deg,#7cf5b4,#66d9ff);border-radius:2px;}
+.hint{position:absolute;z-index:5;left:50%;bottom:12px;transform:translateX(-50%);font-size:8.5px;white-space:nowrap;color:#8fb3b0;padding:4px 10px;border-radius:999px;background:rgba(8,22,32,.6);border:1px solid rgba(140,230,210,.16);}
+.agent{position:relative;z-index:6;flex:1;min-height:0;margin-top:-14px;padding:8px 14px 6px;display:flex;flex-direction:column;background:rgba(9,22,32,.9);border-top:1px solid rgba(140,240,210,.26);border-radius:28px 28px 0 0;backdrop-filter:blur(16px);box-shadow:0 -12px 34px rgba(0,0,0,.4),inset 0 1px 0 rgba(160,255,220,.14);}
+.grab{width:38px;height:4px;margin:0 auto 6px;flex:none;border-radius:99px;background:rgba(180,240,225,.26);}
+.ahead{flex:none;height:30px;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.atitle{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#eaf6f1;font-weight:600;}
+.atitle em{font-style:normal;font-weight:500;font-size:10px;opacity:.65}
+.adot{width:7px;height:7px;display:block;flex:none;border-radius:50%;background:linear-gradient(135deg,#7cf5b4,#66d9ff);box-shadow:0 0 8px #7cf5b4;}
+.achips{display:flex;gap:5px;align-items:center}
+.achips span{font-size:8.5px;font-weight:700;padding:3px 7px;border-radius:999px;border:1px solid rgba(124,245,180,.4);color:#9bf5c9;background:rgba(124,245,180,.08);font-weight:600;}
+.achips .newchat{color:#a9c4c2;border:1px solid rgba(160,200,210,.2);border-radius:999px;background:transparent;}
+.msgs{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+.u-msg{align-self:flex-end;max-width:80%;padding:7px 11px;font-size:11px;line-height:1.45;background:linear-gradient(135deg,rgba(110,240,180,.22),rgba(90,180,255,.16));border:1px solid rgba(140,240,220,.28);border-radius:16px 16px 4px 16px;color:#eaf7f3;}
+.a-msg{align-self:flex-start;max-width:94%;padding:8px 10px;font-size:10.5px;line-height:1.5;background:rgba(255,255,255,.045);border:1px solid rgba(160,220,220,.14);border-radius:16px 16px 16px 4px;color:#d6e8e5;}
+.a-msg p{color:#d6e8e5;}
+.rcard{margin-top:6px;padding:8px 9px;background:rgba(8,22,32,.62);border:1px solid rgba(140,240,210,.22);border-radius:14px;}
+.rc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.rc-top b{display:block;font-size:12px;font-weight:800;color:#f2fbf7;font-weight:700;}
+.rc-top span{display:block;margin-top:2px;font-size:8.5px;color:#8fb3b0;font-family:"SF Mono",monospace;font-size:8px;}
+.rscore{flex:none;min-width:34px;height:34px;display:grid;place-items:center;font-size:17px;font-weight:800;color:#7cf5b4;font-family:"Avenir Next","DIN Alternate",sans-serif;font-weight:600;background:rgba(124,245,180,.1);border:1px solid rgba(124,245,180,.35);border-radius:10px;}
+.rc-tags{display:flex;gap:4px;margin-top:6px}
+.rc-tags i{font-style:normal;font-size:8px;font-weight:700;padding:2px 6px;border-radius:999px;background:rgba(102,217,255,.12);color:#9fe4ff;}
+.rc-actions{display:flex;gap:5px;margin-top:7px}
+.rc-actions span{font-size:8.5px;font-weight:700;padding:4px 8px;white-space:nowrap;border:1px solid rgba(160,220,220,.25);color:#cfe8e2;border-radius:999px;background:transparent;}
+.rc-actions .pri{background:linear-gradient(135deg,#7cf5b4,#5ad8ff);color:#062018;border-color:transparent;font-weight:700;}
+.inputrow{flex:none;height:46px;display:flex;align-items:center;gap:6px;margin-top:4px}
+.ibtn{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid rgba(160,220,220,.2);color:#bfe3dc;}
+.ibtn svg{width:16px;height:16px}
+.ifield{flex:1;height:38px;display:flex;align-items:center;padding:0 12px;font-size:10.5px;white-space:nowrap;overflow:hidden;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(160,220,220,.16);color:#7e9a98;}
+.tabbar{flex:none;height:60px;margin:6px 12px 10px;display:flex;align-items:center;justify-content:space-around;padding:0 6px;background:rgba(11,26,36,.84);border:1px solid rgba(140,230,210,.2);border-radius:999px;backdrop-filter:blur(14px);box-shadow:0 12px 28px rgba(0,0,0,.42),inset 0 1px 0 rgba(160,255,220,.1);}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:8.5px;font-weight:600;width:54px;color:#7e9a98;font-weight:500;}
+.tab svg{width:18px;height:18px}
+.tab.on{color:#7cf5b4;font-weight:600;}
+/* 右侧风格说明区（布局通用，配色随主题覆盖） */
+.info{position:absolute;left:512px;top:29px;width:632px;height:862px;padding:34px 34px 26px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+.i-top{display:flex;justify-content:space-between;align-items:center;font:600 10px "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em}
+.i-tag{font-size:10px;letter-spacing:.06em;padding:4px 10px;border-radius:999px}
+.i-head h1{font-size:60px;line-height:1.08;font-weight:800;letter-spacing:.02em}
+.i-en{margin-top:6px;font:600 12px "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.22em}
+.i-desc{font-size:13.5px;line-height:1.85;max-width:548px}
+.i-block h3{font-size:11px;font-weight:700;letter-spacing:.08em;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.i-block h3 small{font:500 9px "SF Mono",ui-monospace,Menlo,monospace;letter-spacing:.12em;opacity:.55}
+.sw-row{display:flex;gap:8px}
+.sw{flex:1;height:62px;padding:7px 8px;display:flex;flex-direction:column;justify-content:flex-end;font-size:9px;font-weight:700;line-height:1.35}
+.sw b{display:block;font-weight:700}
+.sw span{font:500 8px "SF Mono",ui-monospace,Menlo,monospace;opacity:.82}
+.i-type{display:flex;gap:16px;align-items:center}
+.i-tsample{flex:none;font-size:30px;line-height:1.15;white-space:nowrap}
+.i-type p{font-size:11px;line-height:1.65;opacity:.75}
+.traits{display:flex;flex-wrap:wrap;gap:7px}
+.traits span{font-size:11px;font-weight:700;padding:5px 11px}
+.i-use{font-size:11.5px;line-height:1.65;padding:10px 12px;border-left:2px solid currentColor;background:rgba(127,127,127,.08)}
+.i-foot{margin-top:auto;font-size:10.5px;line-height:1.5;padding-top:12px;border-top:1px solid currentColor;opacity:.72}
+.info{color:#eaf6f1}.i-no{color:#7cf5b4}.i-tag{border:1px solid rgba(124,245,180,.35);color:#9bf5c9;background:rgba(124,245,180,.08)}.i-head h1{font-weight:300;letter-spacing:.06em}.i-en{color:#7cf5b4}.i-desc{color:#a9c4c2}.i-block h3{color:#d9ede9}.sw{border-radius:14px;border:1px solid rgba(160,230,220,.25);color:#062018;backdrop-filter:blur(8px)}.sw.sw-d{color:#eaf6f1}.i-tsample{font-weight:300;letter-spacing:.06em;color:#eaf6f1}.i-type p{color:#a9c4c2}.traits span{border-radius:999px;border:1px solid rgba(140,230,210,.3);color:#c9efe6;background:rgba(255,255,255,.04)}.i-foot{border-color:rgba(140,230,210,.2)}
+</style></head><body>
+<div class="board">
+  <div class="phone">
+    <div class="screen">
+      <div class="statusbar"><span>9:41</span><span class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.2 5.2l1.8 1.8M17 17l1.8 1.8M5.2 18.8 7 17M17 7l1.8-1.8"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3Z"/></svg></span></div>
+      <div class="stage">
+        <svg class="stage-bg" viewBox="0 0 390 318" preserveAspectRatio="none">
+<defs>
+<linearGradient id="auA" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6ef7b0" stop-opacity="0"/><stop offset=".45" stop-color="#6ef7b0" stop-opacity=".6"/><stop offset="1" stop-color="#66d9ff" stop-opacity=".1"/></linearGradient>
+<linearGradient id="auB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9b8cff" stop-opacity=".1"/><stop offset=".55" stop-color="#66d9ff" stop-opacity=".5"/><stop offset="1" stop-color="#6ef7b0" stop-opacity="0"/></linearGradient>
+<filter id="blurA" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="16"/></filter>
+</defs>
+<rect width="390" height="318" fill="#071019"/>
+<g fill="#dff"><circle cx="70" cy="70" r="1.2"/><circle cx="320" cy="40" r="1"/><circle cx="340" cy="140" r="1.3"/><circle cx="36" cy="200" r="1"/><circle cx="300" cy="250" r="1.2"/><circle cx="150" cy="26" r="1"/><circle cx="250" cy="290" r="1"/></g>
+<g filter="url(#blurA)"><path d="M-40 128 C70 40 170 150 290 78 S420 58 440 106" stroke="url(#auA)" stroke-width="44" fill="none"/><path d="M-30 196 C90 122 200 226 320 150 S430 140 440 188" stroke="url(#auB)" stroke-width="32" fill="none"/></g>
+</svg>
+        <div class="stage-top">
+          <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19.5 8.8 8l3.6 6 2.2-3.4 6.9 8.9H2.5Z"/><circle cx="17.2" cy="6" r="1.7"/></svg></span><span>山野智途</span></div>
+          <div class="stage-ava">野</div>
+        </div>
+        <div class="globe"><svg viewBox="0 0 240 240">
+<defs>
+<radialGradient id="auOcean" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#2a8f9e"/><stop offset="45%" stop-color="#0f4f63"/><stop offset="100%" stop-color="#062230"/></radialGradient>
+<linearGradient id="auLand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8ffd9"/><stop offset="55%" stop-color="#6ef7b0"/><stop offset="100%" stop-color="#2bb98a"/></linearGradient>
+<linearGradient id="auRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf5b4"/><stop offset=".5" stop-color="#66d9ff"/><stop offset="1" stop-color="#9b8cff"/></linearGradient>
+<radialGradient id="auShade" cx="70%" cy="76%" r="70%"><stop offset="0" stop-color="#02141c" stop-opacity=".55"/><stop offset="60%" stop-color="#02141c" stop-opacity=".12"/><stop offset="100%" stop-color="#02141c" stop-opacity="0"/></radialGradient>
+<filter id="glowAu" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+<clipPath id="clipAu"><circle cx="120" cy="120" r="98"/></clipPath>
+</defs>
+<circle cx="120" cy="120" r="104" fill="none" stroke="url(#auRim)" stroke-width="6" opacity=".55" filter="url(#glowAu)"/>
+<circle cx="120" cy="120" r="98" fill="url(#auOcean)"/>
+<g clip-path="url(#clipAu)">
+<path d="M62 58c20-19 58-20 76-4 14 13 6 29 20 39 15 10 29 20 25 40-4 19-27 21-35 38-7 15-6 31-23 34-18 3-27-16-29-32-3-18-20-25-21-44-1-19-8-51-13-71Z" fill="url(#auLand)" opacity=".95"/>
+<path d="M164 58c14-6 30 3 33 18s-4 27-16 30-24-9-25-23 0-19 8-25Z" fill="url(#auLand)" opacity=".9"/>
+<path d="M56 164c11-4 21 5 24 16s-4 22-14 24-20-8-21-20 2-17 11-20Z" fill="url(#auLand)" opacity=".8"/>
+<g stroke="rgba(160,255,230,.18)" stroke-width=".8" fill="none"><ellipse cx="120" cy="120" rx="98" ry="32"/><ellipse cx="120" cy="120" rx="98" ry="64"/><ellipse cx="120" cy="120" rx="33" ry="98"/><ellipse cx="120" cy="120" rx="66" ry="98"/></g>
+<ellipse cx="86" cy="70" rx="52" ry="30" fill="#fff" opacity=".16" transform="rotate(-24 86 70)"/>
+<circle cx="120" cy="120" r="98" fill="url(#auShade)"/>
+<path d="M68 148 Q116 96 172 118" fill="none" stroke="#eafff7" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="1 7" opacity=".9"/>
+<circle cx="68" cy="148" r="5" fill="#7cf5b4" stroke="#fff" stroke-width="1.6"/><circle cx="172" cy="118" r="4.5" fill="#66d9ff" stroke="#fff" stroke-width="1.6"/>
+</g>
+<circle cx="120" cy="120" r="98" fill="none" stroke="url(#auRim)" stroke-width="2.4"/>
+</svg></div>
+        <div class="pin p1"><i></i>香山 · 92</div>
+        <div class="pin p2"><i></i>麦理浩径 · 94</div>
+        <div class="zoomstack">
+          <b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></b><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></b><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 4-8 4-8-4 8-4Z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></b><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></b>
+        </div>
+        <div class="scalebar">5 km<i></i></div>
+        <div class="hint">拖拽旋转 · 放大进入街道图</div>
+      </div>
+      <div class="agent">
+        <div class="grab"></div>
+        <div class="ahead">
+          <div class="atitle"><span class="adot"></span>山野搭子 <em>· AI 路线助手</em></div>
+          <div class="achips"><span class="mode">规则引擎</span><span class="newchat">新对话</span></div>
+        </div>
+        <div class="msgs">
+          <div class="u-msg">周末想在北京周边徒步半天，新手，预算 500</div>
+          <div class="a-msg">
+            <p>给你挑了条稳妥的：香山经典环线，地铁可达、补给明确，适合第一次半日徒步。</p>
+            <div class="rcard">
+              <div class="rc-top"><div><b>香山 · 经典环线</b><span>6.8 km · 爬升 320 m · 2.5 h</span></div><div class="rscore">92</div></div>
+              <div class="rc-tags"><i>稳妥</i><i>新手友好</i><i>半日</i></div>
+              <div class="rc-actions"><span class="pri">在地球上查看</span><span>查看详情</span><span>收录</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="inputrow">
+          <div class="ibtn cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4V8Z"/><circle cx="12" cy="13" r="3.2"/></svg></div>
+          <div class="ifield">说点什么，或按住麦克风</div>
+          <div class="ibtn mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
+          <div class="ibtn send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-6-7-2Z"/></svg></div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2Z"/></svg>地球</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3Z"/></svg>规划</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.8"/></svg>路线</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V7a5 5 0 0 1 10 0v1"/><rect x="4.5" y="8" width="15" height="12" rx="4"/><path d="M9 13h6M9 16.5h4"/></svg>装备</div>
+        <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>论坛</div>
+      </div>
+    </div>
+  </div>
+  <aside class="info">
+    <div class="i-top"><span class="i-no">T1 / 05</span><span class="i-tag">新主题提案 · 可与「山野汽水」切换</span></div>
+    <div class="i-head"><h1>午夜极光</h1><div class="i-en">AURORA GLASS · DARK</div></div>
+    <p class="i-desc">深空蓝绿底色 + 极光渐变（青柠→冰青→星紫），玻璃拟态面板与细发光描边。像戴着夜视镜走进极夜山谷，安静、通透、有高级感。</p>
+    <div class="i-block"><h3>配色 <small>PALETTE</small></h3><div class="sw-row"><div class="sw sw-d" style="background:#050B14"><b>深空底</b><span>#050B14</span></div><div class="sw sw-d" style="background:#0C1E2C"><b>玻璃面</b><span>#0C1E2C</span></div><div class="sw" style="background:#7CF5B4"><b>极光绿</b><span>#7CF5B4</span></div><div class="sw" style="background:#66D9FF"><b>冰青</b><span>#66D9FF</span></div><div class="sw" style="background:#9B8CFF"><b>星紫</b><span>#9B8CFF</span></div><div class="sw" style="background:#EAF6F1"><b>雾白</b><span>#EAF6F1</span></div></div></div>
+    <div class="i-block"><h3>字体与形态 <small>TYPE &amp; SHAPE</small></h3><div class="i-type"><div class="i-tsample"><span style="font-weight:300;letter-spacing:.08em">山野有光</span></div><p>PingFang SC 300–600 轻字重标题 + Avenir Next 细数字；玻璃圆角 16–28，1px 发光描边，柔和外发光代替硬投影。</p></div></div>
+    <div class="i-block"><h3>风格要点 <small>KEY TRAITS</small></h3><div class="traits"><span>极光渐变</span><span>玻璃拟态</span><span>细发光描边</span><span>夜行氛围</span></div></div>
+    <div class="i-use">适合：夜跑/夜爬社群、强调科技与沉浸感的版本。注意：暗色主题需整套校验对比度、地图标注与弹窗可读性。</div>
+    <div class="i-foot">布局与功能保持不变 · 仅替换视觉皮肤（组件 / 地球 / 2D 街道图 / 插画）</div>
+  </aside>
+</div>
+</body></html>

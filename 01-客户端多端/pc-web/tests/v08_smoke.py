@@ -51,8 +51,9 @@ def main():
         body = page.inner_text("body")
         check("首页已无 Agent 对话面板/输入行", page.locator(".agent-panel").count() == 0 and page.locator(".agent-input-row").count() == 0)
         check("首页无旧聊天文案（山野搭子/按住麦克风/0/500）", "山野搭子" not in body and "按住麦克风" not in body and "说点什么" not in body)
-        check("首页展示路线推荐 3 张卡（当季榜单前 3）", page.locator(".home-route-card").count() == 3, f"count={page.locator('.home-route-card').count()}")
-        check("首页展示装备推荐 3 张卡", page.locator(".home-gear-card").count() == 3, f"count={page.locator('.home-gear-card').count()}")
+        # v0.9：桌面 1440×900 推荐栏改为 2 条路线 + 2 条装备（组内可收至 1 条），两组首屏均可见
+        check("首页展示路线推荐 2 张卡（桌面 1440×900 预览组内条数）", page.locator(".home-route-card").count() == 2, f"count={page.locator('.home-route-card').count()}")
+        check("首页展示装备推荐 2 张卡（桌面 1440×900 预览组内条数）", page.locator(".home-gear-card").count() == 2, f"count={page.locator('.home-gear-card').count()}")
         check("首页卡片含来源/更新时间与不确定提示", "来源：" in body and "更新 " in body and "参考价" in body)
         markers = page.evaluate("() => window.__mapStage.getState()")
         check("地球舞台可用（3D 模式，z=1）", markers["mode"] == "3d" and abs(markers["z"] - 1) < 0.05, json.dumps(markers, ensure_ascii=False))
@@ -143,7 +144,8 @@ def main():
         # ---- P3 装备：装备库搜索 + 加入我的装备 ----
         page.goto(BASE + "/#/pages/gear/gear", wait_until="domcontentloaded", timeout=60000); page.wait_for_timeout(1700)
         check("装备页默认进入装备库并展示 >=18 条", page.locator(".gear-tab").count() == 3 and page.locator(".lib-card").count() >= 18, f"cards={page.locator('.lib-card').count()}")
-        check("装备库卡片明确「品类参考价，非实时价格」与来源", "品类参考价，非实时价格" in page.inner_text(".lib-card >> nth=0") and "内置装备库" in page.inner_text(".lib-card >> nth=0"))
+        # v0.9：完整免责声明只在列表顶部统计行出现一次，卡片内仅保留「品类参考价」短角标
+        check("装备库列表顶部说明含「品类参考价，非实时价格」且卡片标注来源与短角标", "品类参考价，非实时价格" in page.inner_text(".lib-count") and "内置装备库" in page.inner_text(".lib-card >> nth=0") and "品类参考价" in page.inner_text(".lib-card >> nth=0"))
         page.locator(".gear-search input").fill("头灯"); page.wait_for_timeout(900)
         check("装备库搜索「头灯」命中 1 条", page.locator(".lib-card").count() == 1 and "头灯" in page.inner_text(".lib-card >> nth=0"))
         page.get_by_text("加入我的装备").first.click(); page.wait_for_timeout(1100)
@@ -238,7 +240,7 @@ def main():
         m.locator(".plan-mode-item", has_text="手动规划").click(); m.wait_for_timeout(500)
         check("移动规划可切换手动模式（显示表单）", m.locator(".plan-form-card").is_visible())
         m.screenshot(path=str(OUT / "v08-m07-plan-manual.png"))
-        m.locator(".plan-form-card .app-btn-wrap", has_text="生成三套方案").click()
+        m.locator(".plan-form-card .app-btn-wrap", has_text="生成方案").click()
         m.wait_for_selector(".pr-title", timeout=30000); m.wait_for_timeout(700)
         check("手动规划生成三套方案结果", m.locator(".pr-option").count() == 3)
         m.screenshot(path=str(OUT / "v08-m08-plan-result.png"))

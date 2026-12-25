@@ -220,7 +220,7 @@ onMounted(() => { /* 已由 onLoad 加载 */ });
 .pd-ref { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 14px; background: var(--he-color-surface); border: 1.5px solid var(--he-color-border); }
 .pd-ref-label { font-size: 11px; font-weight: 800; color: var(--he-color-muted); }
 .pd-ref-name { font-size: 13px; font-weight: 800; color: var(--he-color-text); flex: 1; }
-.pd-collect { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 10px; border-radius: 16px; border: 1.5px dashed var(--he-line); }
+.pd-collect { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 10px; border-radius: 16px; border: 1px solid var(--he-line); }
 .pd-collect-note { font-size: 11.5px; color: var(--he-color-muted); line-height: 1.55; }
 .pd-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pd-like { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); font-size: 13px; font-weight: 800; color: var(--he-color-text); cursor: pointer; }

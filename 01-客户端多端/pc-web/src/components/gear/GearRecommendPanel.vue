@@ -22,7 +22,10 @@
 
     <AppSkeleton v-if="loading" variant="card" :loading="true" />
     <AppError v-else-if="error" :message="error" title="推荐装备库加载失败" @retry="load" />
-    <AppEmpty v-else-if="!items.length" title="暂无推荐装备" desc="在地球页问问「去山里两天要带什么装备」，或到论坛「推荐装备」帖收录；AI 联网结果也会自动进入这里。" cta-text="刷新" @cta="load" />
+    <view v-else-if="!items.length" class="rec-empty">
+      <AppEmpty title="暂无推荐装备" desc="去规划页用 AI 推荐查找装备，或从论坛的「推荐装备」帖中收录；AI 联网结果也会自动进入这里。" cta-text="去 AI 规划" @cta="goAiPlan" />
+      <AppButton variant="ghost" size="md" icon="gear" @click="goLibrary">去装备库</AppButton>
+    </view>
 
     <view v-else class="rec-list">
       <AppCard v-for="item in items" :key="item.id" padding="sm" class="rec-item" :class="{ dim: item.status === 'ignored' }">
@@ -145,6 +148,12 @@ function openExternal(url: string): void {
 function openPost(postId: string): void {
   navigateSafe(withQuery('/pages/forum/detail', { id: postId }));
 }
+function goAiPlan(): void {
+  navigateSafe('/pages/plan/plan?mode=ai');
+}
+function goLibrary(): void {
+  navigateSafe('/pages/gear/gear?tab=library');
+}
 async function addToLedger(item: GearRecommendation): Promise<void> {
   if (busyId.value) return;
   busyId.value = item.id + ':ledger';
@@ -202,22 +211,23 @@ defineExpose({ reload: load });
 .rec-panel { display: flex; flex-direction: column; gap: 12px; }
 .rec-toolbar { display: flex; flex-direction: column; gap: 8px; }
 .rec-search { display: flex; align-items: center; gap: 8px; background: var(--he-color-panel); border: 2px solid var(--he-color-border); border-radius: 999px; box-shadow: 2px 2px 0 var(--pop-ink); padding: 0 8px 0 16px; min-height: 46px; }
-.rec-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; font-weight: 600; color: var(--he-color-text); height: 42px; }
-.rec-search:focus-within { box-shadow: 0 0 0 3px #FF6B3A, 2px 2px 0 var(--pop-ink); }
-.rec-clear { font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; }
+.rec-input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; font-weight: 600; color: var(--he-color-text); height: 44px; }
+.rec-search:focus-within { box-shadow: var(--he-focus-ring), 2px 2px 0 var(--pop-ink); }
+.rec-clear { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
+.rec-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .rec-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
 .rec-item { display: flex; flex-direction: column; gap: 5px; }
 .rec-item.dim { opacity: 0.62; }
 .rec-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .rec-name { font-size: 15px; font-weight: 800; color: var(--he-color-text); overflow-wrap: anywhere; }
-.rec-meta { font-size: 12px; font-weight: 700; color: var(--he-color-muted); }
+.rec-meta { font-size: 12px; font-weight: 500; color: var(--he-color-muted); }
 .rec-reason { font-size: 13px; line-height: 1.65; color: var(--he-color-text); }
 .rec-source-line { display: flex; flex-direction: column; gap: 2px; }
 .rec-source-text { font-size: 11.5px; color: var(--he-color-muted); line-height: 1.5; }
-.rec-ext { font-size: 12px; font-weight: 700; color: var(--he-color-info); text-decoration: underline; cursor: pointer; min-height: 28px; display: inline-flex; align-items: center; }
+.rec-ext { font-size: 12px; font-weight: 600; color: var(--he-link); text-decoration: underline; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
 .rec-forum { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border-radius: 12px; background: var(--he-color-surface); border: 1.5px solid var(--he-line); }
 .rec-forum-text { font-size: 11.5px; font-weight: 700; color: var(--he-color-text); flex: 1; min-width: 140px; }
-.rec-ai-note { font-size: 11.5px; font-weight: 800; color: var(--he-color-caution); }
+.rec-ai-note { font-size: 11.5px; font-weight: 600; color: var(--he-color-caution); }
 .rec-uncertain { font-size: 11.5px; color: var(--he-color-muted); line-height: 1.55; }
 .rec-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 @media (max-width: 560px) { .rec-list { grid-template-columns: 1fr; } }

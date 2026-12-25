@@ -10,6 +10,7 @@
     position="bottom"
     :close-on-click-modal="false"
     :safe-area-inset-bottom="true"
+    :z-index="300"
     :lock-scroll="true"
     :lazy-render="true"
     :duration="motionOff() ? 0 : 280"
@@ -24,7 +25,7 @@
       <view class="app-sheet-head">
         <text class="app-sheet-title">{{ title }}</text>
         <view class="app-sheet-close" role="button" data-kbd-own="true" tabindex="0" aria-label="关闭" @click="requestClose" @keydown.enter.prevent="requestClose" @keydown.space.prevent="requestClose">
-          <UniIcons type="close" :size="18" color="#a7b5aa" />
+          <UniIcons type="close" :size="18" color="currentColor" />
         </view>
       </view>
       <view class="app-sheet-body">

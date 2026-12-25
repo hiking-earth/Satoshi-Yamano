@@ -935,3 +935,18 @@ html[data-theme="air-white"] .nav-item:focus-visible { outline: 3px solid rgba(4
 .page-shell[data-theme="air-white"] .mine-trip-entry {
   background: #ffffff !important; border: 1px solid rgba(0, 0, 0, 0.06) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
 }
+
+/* ===== v0.9 语义令牌（按主题覆盖；仅新增变量，不改主题既有配色） ===== */
+.page-shell[data-theme="alpine-pop"], html[data-theme="alpine-pop"] {
+  --he-link: #1D7A45; --he-color-soft-accent: #E4F5CE; --he-color-soft-warn: #FFEDC2; --he-color-on-caution: #14261C;
+}
+.page-shell[data-theme="air-white"], html[data-theme="air-white"] {
+  --he-link: #1F7A52; --he-color-soft-accent: #E9F2EE; --he-color-soft-warn: #FFF4E5; --he-color-on-caution: #FFFFFF;
+  --he-color-caution: #9A5A18;
+}
+.page-shell[data-theme="trail-neon"], html[data-theme="trail-neon"] {
+  --he-link: #C9FF4F; --he-color-soft-accent: #1C3D28; --he-color-soft-warn: #3A2F12; --he-color-on-caution: #0A1805;
+}
+.page-shell[data-theme="mist-mint"], html[data-theme="mist-mint"] {
+  --he-link: #0E8A57; --he-color-soft-accent: #E3F7E9; --he-color-soft-warn: #FFF3D6; --he-color-on-caution: #0B231B;
+}
