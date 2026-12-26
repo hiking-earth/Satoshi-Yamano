@@ -106,7 +106,14 @@ paths:
     get:
       tags:
       - routes
-      summary: 路线列表摘要
+      summary: 路线列表摘要（不含 track）
+      parameters:
+      - {name: includeProfile, in: query, schema: {type: boolean, default: false}, description: 仅补充 elevationProfile}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: activity, in: query, schema: {type: string}}
+      - {name: region, in: query, schema: {type: string}}
+      - {name: difficulty, in: query, schema: {type: string}}
+      - {name: duration, in: query, schema: {type: string}}
       responses:
         '200':
           description: OK
@@ -121,6 +128,36 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Route'
+  /api/routes/recommended:
+    get:
+      tags: [routes]
+      summary: 按季节排序的路线摘要（不含 track）
+      parameters:
+      - {name: season, in: query, schema: {type: string, enum: [春, 夏, 秋, 冬]}}
+      - {name: limit, in: query, schema: {type: integer, default: 6}}
+      - {name: includeProfile, in: query, schema: {type: boolean, default: false}}
+      responses:
+        '200':
+          description: 当季推荐
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: {type: string}
+                  season: {type: string}
+                  generatedAt: {type: string}
+                  rule: {type: string}
+                  items:
+                    type: array
+                    items:
+                      allOf:
+                      - $ref: '#/components/schemas/Route'
+                      - type: object
+                        properties:
+                          rank: {type: integer}
+                          recommendScore: {type: number}
+                          reasons: {type: array, items: {type: string}}
   /api/routes/{id}:
     get:
       tags:
@@ -856,6 +893,30 @@ paths:
                     type: string
                   plan:
                     $ref: '#/components/schemas/PlanResponse'
+                  recommendations:
+                    type: object
+                    properties:
+                      routes:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            routeId: {type: string}
+                            name: {type: string}
+                            inLibrary: {type: boolean}
+                            lat: {type: number, nullable: true}
+                            lon: {type: number, nullable: true}
+                            score: {type: number}
+                            reason: {type: string}
+                      gear: {type: array, items: {type: object}}
+                  mapFocus:
+                    type: object
+                    nullable: true
+                    properties:
+                      routeId: {type: string}
+                      lat: {type: number}
+                      lon: {type: number}
+                      zoom: {type: number}
                   llmNote:
                     type: string
   /api/account/llm:
@@ -1124,6 +1185,10 @@ components:
     BriefInput:
       type: object
       properties:
+        routeId:
+          type: string
+          maxLength: 80
+          description: 可选公共路线 ID，指定后仅对该路线评分。下线返回空方案与说明。
         query:
           type: string
           maxLength: 300
@@ -1216,6 +1281,8 @@ components:
       - available
       - source
       properties:
+        targetRouteId: {type: string, description: 仅适用于该路线}
+        targetRouteName: {type: string}
         available:
           type: boolean
         source:

@@ -1,24 +1,35 @@
-<!-- 地球首页（pages/index/index.vue · v0.8「地球 + 路线/装备推荐」）
-  职责：左/上 MapStage（3D 可旋转扁平地球 ↔ 2D 主题化示意街道图、锚点落地镜头与落点卡）；
-  右/下为「路线推荐（当前季节榜单前 3）」与「装备推荐（推荐装备/内置装备库前 3）」两组卡片。
-  说明：v0.8 起 Agent 对话整体迁至「规划」页 AI 推荐模式，首页不再出现任何对话输入行或示例提问；
-  地球锚点默认只使用当季推荐前 3 条库内路线（带有效经纬度），来源与更新时间随卡片展示，
-  示例档案出发前请向官方复核开放、预约与天气。 -->
+<!-- 总览。规划、搜索和榜单共享地图，独立保存各自的状态。 -->
 <template>
   <PageShell fluid active="index" :version="version">
-    <view class="earth-layout" :class="{ mobile: isMobile }">
-      <view class="earth-stage-col">
-        <view class="atlas-heading">探索山野<text>发现山川 · 规划路线 · 记录足迹</text></view>
-        <view class="atlas-search">
-          <view class="search-field"><input v-model="query" placeholder="搜索山峰、路线、地区" confirm-type="search" @confirm="searchRoute" /><button @click="searchRoute">搜索</button></view>
-          <button @click="navigateSafe('/pages/plan/plan?mode=ai')">✦　AI 规划路线</button>
+    <view class="overview" :class="{expanded,compact:!!focusTarget && !expanded}">
+      <view class="workspace">
+        <view class="search-line">
+          <text class="explore">探索山野</text>
+          <input v-model="query" placeholder="搜索山峰、路线、地区" confirm-type="search" @confirm="searchRoute" />
+          <button v-if="query" aria-label="清空搜索" @click="query=''">×</button>
+          <button @click="searchRoute">搜索</button>
         </view>
-        <view class="earth-stage">
+        <view class="map-frame">
           <MapStage ref="stageRef" :markers="markers" :selected-id="selectedId" @select="onSelect" />
+          <view v-if="term && searchOpen" class="matches">
+            <button v-for="r in matches" :key="r.id" @click="locateRoute(r)">{{ r.name }} · {{ r.region }}</button>
+            <text v-if="!matches.length">{{ pending?'正在查询…':failed || '没有匹配路线' }}</text>
+          </view>
+        </view>
+        <view v-if="message" class="notice" role="status">{{ message }}<button v-if="retryId" @click="choose(retryId)">重试</button></view>
+        <view v-if="focusTarget" class="summary">
+          <view role="button" tabindex="0" @click="expanded=!expanded" @keydown.enter="expanded=!expanded">
+            <view>{{ focusTarget.name }}</view>
+            <text v-if="current">{{ current.distanceKm }} km · {{ current.durationHours }} h · ↑ {{ current.ascentM }} m · 风险{{ current.riskLevel }}</text>
+            <text v-else>暂无轨迹，仅显示位置</text>
+          </view>
+          <button v-if="current" @click="openDetail(current.id)">详情</button>
+          <button v-if="current" @click="goPlan(current)">去规划</button>
         </view>
       </view>
-
-      <view class="earth-rec-col">
+      <view ref="side" class="planner-side">
+        <button class="grip" @touchstart="startDrag" @touchend="endDrag" @click="expanded=!expanded">{{ expanded ? '收起面板 ↓' : '展开面板 ↑' }}</button>
+        <OverviewPlanner ref="planner" @choose="choose" @edit="expanded=true"/>
         <!-- 路线推荐 · 当前季节 -->
         <view class="rec-section">
           <view class="rec-section-head">
@@ -40,7 +51,7 @@
               <!-- v0.9 卡片头部：第一行 [序号][标题 15px/800][分数右对齐]；第二行单独放元信息（nowrap 片段 flex 换行） -->
               <view class="hr-top">
                 <view v-if="route.rank" class="hr-rank" aria-hidden="true">#{{ route.rank }}</view>
-                <text class="hr-name">{{ route.name }}</text>
+                <text class="hr-name" role="button" tabindex="0" @click="openDetail(route.id)" @keydown.enter="openDetail(route.id)">{{ route.name }}</text>
                 <text v-if="route.recommendScore != null" class="hr-score">{{ route.recommendScore }}<text class="hr-score-unit"> 分</text></text>
               </view>
               <view class="hr-meta-row">
@@ -58,9 +69,9 @@
               <text class="hr-reason">{{ route.reasons?.[0] || route.summary }}</text>
               <text class="hr-source">来源：{{ route.source?.label || '示例档案' }} · 更新 {{ route.updatedAt }} · {{ route.uncertainty?.[0] || '示例路线，开放/预约/天气请向官方复核' }}</text>
               <TrailProfile :route="route" :key="route.id" /><view class="hr-actions">
-                <AppButton variant="primary" size="sm" icon="map-pin" @click="openDetail(route.id)">查看详情</AppButton>
-                <AppButton variant="ghost" size="sm" icon="location" @click="locateRoute(route)">在地球上查看</AppButton>
-                <text class="hr-plan-link" role="button" tabindex="0" @click="goPlan(route)" @keydown.enter.prevent="goPlan(route)" @keydown.space.prevent="goPlan(route)">去规划 ›</text>
+                <AppButton variant="primary" size="sm" icon="map-pin" @click="locateRoute(route)">地图预览</AppButton>
+
+                <text class="hr-plan-link" role="button" tabindex="0" @click="goPlan(route)" @keydown.enter.prevent="goPlan(route)" @keydown.space.prevent="goPlan(route)">用此路线规划 ›</text>
               </view>
             </AppCard>
           </view>
@@ -105,6 +116,11 @@
 </template>
 
 <script setup lang="ts">
+import OverviewPlanner from '@/components/OverviewPlanner.vue'
+import { getRoute } from '@/api'
+import { takePlanningQuery } from '@/services/nav'
+import { routeReader, trackOf, validPoint } from '@/services/overview'
+import type { GeoPoint } from '@/types'
 import AtlasSeries from "@/components/ui/AtlasSeries.vue";
 import { computed, watch, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
@@ -141,9 +157,30 @@ const homeRoutes = ref<RecommendedRoute[]>([]);
 const loadingRoutes = ref(true);
 const routeError = ref('');
 const selectedId = ref('');
-const focusId = ref('');
+
+const current=ref<Route>()
+const expanded=ref(false)
+const searchOpen=ref(false)
+const message=ref('')
+const retryId=ref('')
+const reader=routeReader(getRoute)
+const side=ref()
+const planner=ref<InstanceType<typeof OverviewPlanner>>()
+const stageRef=ref<InstanceType<typeof MapStage>>()
+let dragY=0
+function startDrag(e:TouchEvent){ dragY=e.touches[0].clientY }
+function endDrag(e:TouchEvent){
+  const delta=e.changedTouches[0].clientY-dragY
+  if(Math.abs(delta)>18) expanded.value=delta<0
+}
+function toTop(){
+  // #ifdef H5
+  const el=side.value?.$el || side.value
+  if(el) el.scrollTop=0
+  window.scrollTo(0,0)
+  // #endif
+}
 const focusTarget = ref<{ routeId: string; name: string; lat: number; lon: number; score?: number } | null>(null);
-const stageRef = ref<{ focusRoute?: (t: { routeId: string; name: string; score?: number; lat: number; lon: number }) => void; setCenter?: (lon: number, lat: number) => void; getState?: () => { mode: string } } | null>(null);
 
 interface HomeGear {
   key: string;
@@ -209,7 +246,7 @@ function schedule(immediate=false) {
   const q = term.value
   matches.value = []
   failed.value = ''
-  selectedId.value = ''
+  searchOpen.value=!!q
   pending.value = !!q
   if (!q) return
   timer = setTimeout(async () => {
@@ -218,7 +255,7 @@ function schedule(immediate=false) {
       if (ticket !== sequence) return
       matches.value = data.routes
       const first = data.routes.find(validCenter)
-      if (immediate && first) {
+      if (immediate && first && data.routes.length===1) {
         await nextTick()
         if (ticket === sequence) locateRoute(first)
       }
@@ -236,7 +273,7 @@ const previewGear = computed(() => homeGear.value.slice(0, previewCountOf()));
 const markers = computed<StreetMarker[]>(() => {
   const target = focusTarget.value;
   const list = baseMarkers.value;
-  if (term.value || !target) return list;
+  if (!target) return list;
   const exists = list.some((item) => item.id === target.routeId);
   if (exists) return list;
   return [{ id: target.routeId, name: target.name, lat: target.lat, lon: target.lon, score: target.score, selected: target.routeId === selectedId.value }, ...list];
@@ -254,20 +291,56 @@ function gearSourceLabel(source: string): string {
 function shortTime(value: string): string {
   return (value || '').replace('T', ' ').slice(0, 16) || '时间未记录';
 }
-function onSelect(id: string): void {
-  if (id) selectedId.value = id;
+
+function onSelect(id:string){
+  if(id==='custom-focus' && focusTarget.value) stageRef.value?.focusRoute(focusTarget.value)
+  else void choose(id)
 }
-function locateRoute(route: CardRoute): void {
-  if (!validCenter(route)) return;
-  selectedId.value = route.id;
-  stageRef.value?.focusRoute?.({ routeId: route.id, name: route.name, score: route.recommendScore ?? 0, lat: route.center.lat, lon: route.center.lon });
+function locateRoute(route:CardRoute){ void choose(route.id,route) }
+async function choose(id:string, supplied?:CardRoute, editing=false){
+  linkSequence++
+  if(!id) return
+  stageRef.value?.clearFocus()
+  // #ifdef H5
+  if(document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  // #endif
+  searchOpen.value=false
+  current.value=undefined
+  selectedId.value=''
+  focusTarget.value=null
+  retryId.value=''
+  message.value='正在加载路线…'
+  try{
+    const route=await reader.select(id,supplied)
+    if(!route) return
+    const track=trackOf(route)
+    const point=validPoint(route.center)?route.center:track[0]
+    if(!point) throw Error((route.region || '')+' 坐标无效，请补充地点或改选路线')
+    current.value=route
+    message.value=track.length?'':route.track?.length?'轨迹点不足或无效，仅显示位置':'暂无轨迹，仅显示位置'
+    land({routeId:id,name:route.name,lat:point.lat,lon:point.lon,score:supplied?.recommendScore,track})
+    if(editing) expanded.value=true
+  }catch(err){
+    retryId.value=id
+    message.value=err instanceof Error ? err.message : '路线不存在或已下线'
+  }
+}
+function land(target:{routeId:string;name:string;lat:number;lon:number;score?:number;track?:GeoPoint[]}){
+  selectedId.value=target.routeId
+  focusTarget.value=target
+  expanded.value=false
+  toTop()
+  nextTick(()=>{if(selectedId.value===target.routeId) stageRef.value?.focusRoute(target)})
 }
 function openDetail(id: string): void {
   if (!id) return;
   navigateSafe(withQuery('/pages/route/detail', { id }));
 }
 function goPlan(route?: CardRoute): void {
-  navigateSafe(withQuery('/pages/plan/plan', route ? { mode: 'ai', activity: route.type, routeName: route.name } : { mode: 'ai' }));
+  if(route && selectedId.value!==route.id) void choose(route.id,route,true)
+  planner.value?.prefill({mode:'ai',routeName:route?.name || '',activity:route?.type || '',routeId:route?.id || ''})
+  expanded.value=true
+  toTop()
 }
 function goRecommended(): void { navigateSafe('/pages/routes/routes?tab=recommended'); }
 function goGearRecs(): void { navigateSafe('/pages/gear/gear?tab=recommended'); }
@@ -279,16 +352,6 @@ async function loadRoutes(): Promise<void> {
     const data = await getRecommendedRoutes('', 6, true);
     season.value = data.season || '';
     homeRoutes.value = data.items || [];
-    if (focusTarget.value) {
-      const target = focusTarget.value;
-      selectedId.value = target.routeId;
-      nextTick(() => stageRef.value?.focusRoute?.({ routeId: target.routeId, name: target.name, score: target.score, lat: target.lat, lon: target.lon }));
-      focusTarget.value = null;
-    } else if (focusId.value) {
-      const target = homeRoutes.value.find((route) => route.id === focusId.value);
-      if (target) nextTick(() => locateRoute(target));
-      focusId.value = '';
-    }
   } catch (err) {
     routeError.value = err instanceof Error ? err.message : '路线推荐加载失败';
   } finally {
@@ -379,58 +442,80 @@ async function wishGear(item: HomeGear): Promise<void> {
   }
 }
 
-let loadedOnce = false;
-/** 解析 focus 参数（onLoad 与 SPA 复用页面时的 onShow/hash 兜底共用） */
-function applyFocusFromOptions(options: Record<string, string> | undefined): void {
-  if (!options) return;
-  if (options.focusRouteId) focusId.value = options.focusRouteId;
-  const lat = Number(options.focusLat);
-  const lon = Number(options.focusLon);
-  if (options.focusLat !== undefined && options.focusLon !== undefined && String(options.focusLat) !== '' && String(options.focusLon) !== ''
-    && Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
-    focusTarget.value = { routeId: options.focusRouteId || 'custom-focus', name: options.focusName || '我的路线落点', lat, lon };
+
+let initial:Record<string,string>={}
+let ready=false
+let consumed=''
+let linkSequence=0
+async function consume(){
+  if(!ready) return
+  let params=initial
+  // #ifdef H5
+  const hash=window.location.hash
+  if(hash.includes('?')){
+    params={}
+    new URLSearchParams(hash.slice(hash.indexOf('?')+1)).forEach((value,key)=>{params[key]=value})
+  }
+  // #endif
+  const query=takePlanningQuery()
+  if(query) params={mode:'manual',query}
+  const key=JSON.stringify(params)
+  if(key===consumed && !query) return
+  consumed=key
+  const token=++linkSequence
+  reader.cancel()
+  if(params.mode || params.routeName || params.routeId){
+    try{
+      if(params.routeId){
+        const r=await reader.read(params.routeId)
+        params={...params,activity:r.type,routeName:r.name}
+      }else if(params.routeName){
+        const name=params.routeName.trim()
+        const {routes}=await listRoutes({q:name})
+        const possible=routes.filter(r=>r.name.trim()===name && (!params.region || params.region===r.region) && (!params.activity || params.activity===r.type))
+        if(token!==linkSequence) return
+        if(possible.length>1){queryText(name);return}
+        if(possible.length===1) params={...params,routeId:possible[0].id}
+      }
+      if(token===linkSequence) planner.value?.prefill(params)
+    }catch{message.value='指定路线无法读取，请核对路线或重试'}
+  }
+  if(token!==linkSequence) return
+  if(params.focusRouteId) void choose(params.focusRouteId)
+  else if(params.focusName || params.focusLat || params.focusLon){
+    const point={lat:Number(params.focusLat),lon:Number(params.focusLon)}
+    if(params.focusLat && params.focusLon && validPoint(point)){
+      reader.cancel()
+      current.value=undefined
+      message.value=''
+      land({...point,routeId:'custom-focus',name:params.focusName || '我的路线'})
+    }else message.value='暂无可靠的路线坐标，请补充地点'
   }
 }
-function applyFocusFromHash(): void {
+function queryText(text:string){query.value=text;searchOpen.value=true}
+onLoad(o=>{initial=(o || {}) as Record<string,string>})
+onShow(consume)
+onMounted(()=>{
+  ready=true
+  syncLayout()
+  uni.onWindowResize(syncLayout)
+  void reload()
+  void consume()
   // #ifdef H5
-  if (typeof window === 'undefined') return;
-  const hash = window.location.hash || '';
-  const qIndex = hash.indexOf('?');
-  if (qIndex < 0) return;
-  const params = new URLSearchParams(hash.slice(qIndex + 1));
-  const raw: Record<string, string> = {};
-  params.forEach((value, key) => { raw[key] = value; });
-  applyFocusFromOptions(raw);
-  if (focusTarget.value || focusId.value) void loadRoutes();
+  window.addEventListener('hashchange',consume)
   // #endif
-}
-onLoad((options: Record<string, string> | undefined) => {
-  applyFocusFromOptions(options);
-});
-onMounted(() => {
-  syncLayout();
-  uni.onWindowResize(syncLayout);
-  void reload().then(() => { loadedOnce = true; });
-});
-onShow(() => {
-  applyFocusFromHash();
-  if (loadedOnce && !homeRoutes.value.length) void reload();
-});
-onUnmounted(() => uni.offWindowResize(syncLayout));
-</script>
+})
+onUnmounted(()=>{
+  reader.cancel()
+  linkSequence++
+  uni.offWindowResize(syncLayout)
+  // #ifdef H5
+  window.removeEventListener('hashchange',consume)
+  // #endif
+})
 
+</script>
 <style scoped>
-/* 桌面（≥1100，1440×900 基线）：主舞台 1fr + 推荐栏 440px（≤1180 收至 400px），右栏不内部滚动隐藏装备推荐 */
-.earth-layout {
-  display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 14px; align-items: start;
-  max-width: 1480px; margin: 0 auto; padding: 0 24px 20px; min-height: 560px; box-sizing: border-box;
-}
-.earth-stage-col { min-width: 0; min-height: 0; }
-.earth-stage { width: 100%; height: 100%; min-height: 360px; }
-.earth-rec-col {
-  min-width: 0; min-height: 0; height: auto; overflow: visible; display: flex; flex-direction: column; gap: 12px;
-  padding-right: 2px; box-sizing: border-box;
-}
 .rec-section { display: flex; flex-direction: column; gap: 8px; }
 .rec-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .rec-section-title-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -460,25 +545,8 @@ onUnmounted(() => uni.offWindowResize(syncLayout));
 .hg-warn { font-size: 11.5px; font-weight: 500; color: var(--he-color-caution); line-height: 1.5; text-wrap: pretty; }
 .home-foot { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.55; padding: 2px 2px 6px; text-wrap: pretty; }
 
-/* 移动端：地球约占顶部 42vh，推荐区在下方纵向滚动（首屏能看到路线推荐标题与首卡开头） */
-.earth-layout.mobile {
-  display: flex; flex-direction: column; align-items: stretch; gap: 10px;
-  height: auto; min-height: 0; padding: 4px 10px calc(96px + var(--syz-safe-bottom)); overflow: visible;
-  scroll-padding-bottom: calc(96px + var(--syz-safe-bottom));
-}
-.earth-layout.mobile .earth-stage { height: 42vh; min-height: 260px; max-height: 400px; flex: none; }
-.earth-layout.mobile .earth-rec-col { height: auto; overflow: visible; padding-right: 0; }
-.earth-layout.mobile .home-route-card, .earth-layout.mobile .home-gear-card { padding: 10px !important; }
-@media (max-width: 1180px) and (min-width: 901px) {
-  .earth-layout { grid-template-columns: minmax(0, 1fr) 400px; padding: 0 16px 14px; gap: 12px; }
-}
 @media (max-width: 900px) {
   .rec-section-title { font-size: 14.5px; }
   .hr-actions :deep(.app-btn-wrap), .hg-actions :deep(.app-btn-wrap) { flex: 0 1 auto; }
-}
-/* 窄短屏（≤360，如 320×640）：压缩地球舞台与装饰空隙，首卡主操作不被底栏遮挡 */
-@media (max-width: 360px) {
-  .earth-layout.mobile .earth-stage { height: 33vh; min-height: 180px; max-height: 240px; }
-  .earth-layout.mobile { gap: 8px; padding-bottom: calc(100px + var(--syz-safe-bottom)); }
 }
 </style>

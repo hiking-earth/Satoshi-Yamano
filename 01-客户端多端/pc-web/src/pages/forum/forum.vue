@@ -19,7 +19,7 @@
           <view class="fm-sort" :class="{ on: sort === 'latest' }" role="button" tabindex="0" @click="setSort('latest')" @keydown.enter.prevent="setSort('latest')">最新</view>
           <view class="fm-sort" :class="{ on: sort === 'hot' }" role="button" tabindex="0" @click="setSort('hot')" @keydown.enter.prevent="setSort('hot')">热门</view>
         </view>
-        <text class="fm-count">共 {{ total }} 帖</text>
+        <text v-if="!loading && !error" class="fm-count">共 {{ total }} 帖</text>
       </view>
     </view>
 

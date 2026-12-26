@@ -131,8 +131,8 @@ function riskTone(level: string): 'accent' | 'warn' | 'danger' {
 function goPlan(): void {
   const current = route.value;
   if (!current) return;
-  navigateSafe(withQuery('/pages/plan/plan', {
-    routeName: current.name,
+  navigateSafe(withQuery('/pages/index/index', {
+    routeId: current.id, routeName: current.name,
     activity: current.type,
     region: current.region,
   }));

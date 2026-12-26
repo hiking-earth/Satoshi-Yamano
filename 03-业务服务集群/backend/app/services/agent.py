@@ -134,6 +134,8 @@ async def _plan_tools(store: Store, settings: Settings, owner: str, message: str
         trace.append({"tool": "gear_advice", "args": {"route": top["route"]["name"]}, "summary": f"装备 {gear['total']} 项，必备缺口 {gear['missingRequired']} 项"})
         trace.append({"tool": "build_checklist", "args": {"route": top["route"]["name"]}, "summary": "生成 10 项出发前检查单与应急卡"})
         lines = [f"首选「{top['role']}」：{top['route']['name']}（匹配分 {top['score']}/100，风险{top['route']['riskLevel']}，最佳季节 {'/'.join(top['route']['bestSeasons'])}）。"]
+        if plan.get("note"):
+            lines.append(plan["note"])
         for option in plan["options"][1:]:
             lines.append(f"备选「{option['role']}」：{option['route']['name']}（匹配分 {option['score']}）。")
         lines.append(f"装备缺口：必备 {gear['missingRequired']} 项，缺口预估 {gear['estimatedCost']['low']}–{gear['estimatedCost']['high']} 元。")
@@ -147,7 +149,7 @@ async def _plan_tools(store: Store, settings: Settings, owner: str, message: str
         lines.append("以上为行前参考，出发前请核对官方开放状态、天气与预约信息；平台不是导航或救援机构。")
         reply = "\n".join(lines)
     else:
-        reply = "当前条件不足或过严，暂时无法给出方案，请补充运动类型、可支配时长、体能自评和出发日期后重试。"
+        reply = plan.get("note") or "当前条件不足或过严，暂时无法给出方案，请补充运动类型、可支配时长、体能自评和出发日期后重试。"
     return reply, plan, trace, recommendations, map_focus
 
 

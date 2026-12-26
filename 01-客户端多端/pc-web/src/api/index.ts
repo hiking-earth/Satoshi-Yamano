@@ -23,7 +23,7 @@ export const listRoutes = (params: { includeProfile?: boolean; q?: string; activ
     .join('&');
   return get<{ version: string; routes: Route[] }>(query ? `/api/routes?${query}` : '/api/routes');
 };
-export const getRoute = (id: string) => get<{ route: Route }>(`/api/routes/${id}`);
+export const getRoute = (id: string) => get<{ route: Route }>(`/api/routes/${encodeURIComponent(id)}`);
 /** v0.8：按季节的路线推荐榜单（公共路线库，规则确定性排序；季节缺省按服务器当前月份） */
 export const getRecommendedRoutes = (season = '', limit = 6, includeProfile = false) => {
   const query = [includeProfile ? 'includeProfile=true' : '', season ? `season=${encodeURIComponent(season)}` : '', limit ? `limit=${limit}` : ''].filter(Boolean).join('&');

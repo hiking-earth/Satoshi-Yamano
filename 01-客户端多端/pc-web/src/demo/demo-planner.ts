@@ -172,6 +172,7 @@ export function normalizeBrief(rawInput: Raw | null | undefined): PlanBrief {
     if (t && !ownedGear.includes(t)) ownedGear.push(t);
   }
   return {
+    routeId: text(raw.routeId, 80),
     query,
     parsedHints: parsed.hints,
     activity,
@@ -323,6 +324,11 @@ export function scoreRoute(route: Route, brief: PlanBrief): Omit<Scored, 'route'
 
 /** 对应 planner._filter_routes：先按活动类型过滤，再按目的地关键词匹配 */
 export function filterRoutes(routes: Route[], brief: PlanBrief): { candidates: Route[]; note: string } {
+  if (brief.routeId) {
+    const candidates = routes.filter(r => r.id === brief.routeId);
+    const conflict = candidates.length && brief.activity && !['不限', candidates[0].type].includes(brief.activity);
+    return { candidates, note: !candidates.length ? '指定路线不存在或已下线' : conflict ? '运动类型与指定路线不一致，请核对条件。' : '' };
+  }
   const candidates = routes.filter((route) => !brief.activity || brief.activity === '不限' || route.type === brief.activity);
   const query = brief.query || '';
   if (!query && !(brief.placeHints || []).length) return { candidates, note: '' };
@@ -424,7 +430,7 @@ export function recommendRoutes(brief: PlanBrief, routes: Route[] = SEED_ROUTES)
     });
   }
   if (!options.length) {
-    return { options: [], note: '当前条件下没有可推荐的路线，请放宽运动类型或补充需求。' };
+    return { options: [], note: note || '当前条件下没有可推荐的路线，请放宽运动类型或补充需求。' };
   }
   return { options, note };
 }

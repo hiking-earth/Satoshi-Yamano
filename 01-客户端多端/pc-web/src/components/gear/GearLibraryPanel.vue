@@ -8,6 +8,7 @@
   <view class="lib-panel">
     <!-- v0.9 顺序：分类 chips（横向滑动+渐隐）→ 统计/唯一免责说明行 → 列表 -->
     <view class="lib-toolbar">
+      <text class="swipe-tip">左右滑动查看更多品类 →</text>
       <view class="chip-scroll">
         <view class="chip-row chip-nowrap">
           <AppChip label="全部品类" :selected="category === ''" @change="category = ''" />
@@ -156,7 +157,7 @@ async function wish(item: GearLibraryItem): Promise<void> {
   }
 }
 function goPlan(item: GearLibraryItem): void {
-  navigateSafe(withQuery('/pages/plan/plan', { mode: 'ai', activity: item.activities[0] || '' }));
+  navigateSafe(withQuery('/pages/index/index', { mode: 'ai', activity: item.activities[0] || '' }));
 }
 
 watch(() => props.query, () => { /* 关键词由 computed 过滤，无需重复请求 */ });

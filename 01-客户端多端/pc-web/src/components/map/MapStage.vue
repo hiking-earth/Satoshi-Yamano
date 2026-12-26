@@ -1,18 +1,11 @@
-<!-- 地图舞台（components/map/MapStage.vue）
-  职责：统一相机管理「3D 扁平地球（ExploreGlobe）↔ 2D 主题化示意街道图（Canvas）」：
-  - 单一虚拟缩放 z：3D 阶段 z∈[1,5.2]，过渡 5.2–6.4 交叉淡入淡出 350ms，2D 阶段 z∈[6.4,18]，缩回 z≤6.0 切回 3D；
-  - 3D 阶段沿用 ExploreGlobe 的拖拽/惯性/缩放/锚点/键盘/自转；2D 阶段单指平移、双指捏合以手势中点为焦点、滚轮/双击缩放、
-    右侧贴纸控件（+ / − / 3D·2D / 复位）、左下比例尺与指北针、常驻署名；
-  - 落地镜头 flyTo：2.4s（起跳微后拉 → 俯冲到 z=16.2 → 回弹落定，reduced-motion 350ms 直接淡入），落定显示落点卡；
-  - 动画可被用户手势打断；缩放阈值与镜头参数集中在常量区，便于调优与自动化验证（H5 暴露 window.__mapStage）。
-  边界：2D 地图为示意街区（不伪造真实导航数据），常驻「示意地图 · 非导航用途 · 数据 © OpenStreetMap contributors」。 -->
+<!-- 总览地图。一个动画时钟驱动球面和二维轨迹，示意图不用于导航。 -->
 <template>
   <view class="map-stage" :class="{ 'is-map': showMap, 'is-flying': flying }" @wheel.prevent="onWheel3d">
-    <!-- 3D 地球层（2D 模式下卸载以暂停球体 rAF） -->
-    <view v-if="!showMap" class="stage3d" :class="{ faded: fadeOut }">
+    <!-- 2D 模式暂停自转，保留球面供返回过渡 -->
+    <view class="stage3d" @wheel="cancelFlight" :style="{visibility: opacity===1 ? 'hidden':'visible'}" @touchstart="cancelFlight" @mousedown="cancelFlight">
       <ExploreGlobe
         ref="globeRef"
-        v-if="globeReady"
+        :controlled="flying || showMap"
         :routes="globeRoutes"
         :selected-id="selectedId"
         :max-diameter="960" :zoom-level="z3d"
@@ -24,23 +17,14 @@
     </view>
 
     <!-- 2D 街道图层（H5 原生 canvas；小程序降级提示，由 uni 地图/3D 球承接） -->
-    <view v-if="showMap" class="stage2d" :class="{ fadeIn: !fadeOut }">
+    <view class="stage2d" :style="{opacity,pointerEvents: showMap ? 'auto':'none'}">
       <!-- #ifdef H5 -->
       <view :id="hostId" class="street-host" />
-      <canvas
-        :id="canvasId"
-        class="street-canvas"
-        tabindex="0"
-        role="application"
-        aria-label="2D 示意街道地图：拖拽平移，双指或滚轮缩放，方向键平移，加减键缩放，0 复位，G 切换 3D/2D"
-        @keydown="onMapKey"
-      />
+
       <!-- #endif -->
       <!-- #ifndef H5 -->
-      <view class="street-mp">
-        <text class="street-mp-title">{{ mapHintTitle }}</text>
-        <text class="street-mp-desc">当前端使用 3D 地球选点；放大后的街道图在 H5 / 桌面端完整可用。</text>
-      </view>
+      <canvas :id="canvasId" :canvas-id="canvasId" class="street-canvas"
+        @touchstart="touchMap" @touchmove.stop.prevent="moveMap" @touchend="lastTouch=null" />
       <!-- #endif -->
     </view>
 
@@ -70,41 +54,22 @@
     </view>
 
     <!-- 常驻署名与提示 -->
-    <text class="map-credit">{{ showMap ? '示意地图 · 非导航用途 · 数据 © OpenStreetMap contributors' : '扁平示意地球 · 非精确地图' }}</text>
+    <text class="map-credit">{{ showMap ? '模拟街区 · 示例轨迹 · 非导航用途' : '扁平示意地球 · 非精确地图' }}</text>
 
-    <!-- 落点卡（桌面右下浮卡 / 移动底部 Sheet） -->
-    <view v-if="landing" class="landing-card" role="dialog" aria-label="落点信息">
-      <view class="landing-head">
-        <view class="landing-pin" aria-hidden="true"><UniIcons type="location" size="16" color="currentColor" /></view>
-        <view class="landing-title-wrap">
-          <text class="landing-name">{{ landing.name }}</text>
-          <text class="landing-sub">落点 · {{ landing.score ? '匹配分 ' + landing.score + '/100' : '行前选线示意' }}</text>
-        </view>
-        <view class="landing-close" role="button" tabindex="0" aria-label="关闭落点卡" @click="landing = null" @keydown.enter.prevent="landing = null"><UniIcons type="closeempty" size="14" color="currentColor" /></view>
-      </view>
-      <text class="landing-note">等待天气或官方开放状态确认前，请把此落点当作示意参考；出发前向属地管理方与气象部门复核。</text>
-      <view class="landing-actions">
-        <AppButton variant="primary" size="sm" icon="map-pin" :disabled="!landing.routeId" @click="openDetail">查看路线详情</AppButton>
-        <AppButton variant="ghost" size="sm" icon="paperplane" :disabled="!landing.routeId" @click="planWith">用这条路规划</AppButton>
-        <AppButton variant="ghost" size="sm" icon="star" :loading="saving" :disabled="!landing.routeId" @click="saveToMyRoutes">收录到我的路线</AppButton>
-        <AppButton variant="text" size="sm" icon="undo" @click="go3d(true)">返回地球</AppButton>
-      </view>
-    </view>
+    <button v-if="flying" class="skip" @click="skip">跳过</button>
+    <button v-if="failed" class="skip" @click="setupCanvas">画布加载失败 · 重试</button>
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import type { GeoPoint } from '@/types'
+import { getCurrentInstance, computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 // @ts-ignore uni-ui 单文件组件由 uni-app 编译器解析
 import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue';
 import ExploreGlobe from '@/components/globe/ExploreGlobe.vue';
-import AppButton from '@/components/ui/AppButton.vue';
-import { showConfirm, showToast } from '@/components/ui/feedback';
-import { createMyRoute } from '@/api';
-import { navigateSafe, withQuery } from '@/services/nav';
 import { currentTheme } from '@/store/theme';
 import {
-  drawStreetMarkers, geoToScreen, mapZoomOf, pxPerDeg, renderStreetMap, scaleBarOf, screenToGeo,
+  fitTrack, drawTrack, drawStreetMarkers, geoToScreen, mapZoomOf, pxPerDeg, renderStreetMap, scaleBarOf, screenToGeo,
   STREET_MAX_Z, STREET_MIN_Z, type StreetMarker, type StreetView,
 } from './street-canvas';
 
@@ -118,28 +83,20 @@ const emit = defineEmits<{ (e: 'select', id: string): void; (e: 'landing', paylo
 const Z_3D_MIN = 1;
 const Z_3D_MAX = 5.2;
 const Z_SWITCH_IN = 6.4; // 放大超过此值进入 2D
-const Z_SWITCH_OUT = 6.0; // 缩回 ≤ 此值回到 3D（回差防抖）
 const Z_LANDING = 16.2; // 落地镜头目标缩放
 const FLY_MS = 2400; // 落地镜头总时长
-const BACK_MS = 1200; // 反向飞回 3D 时长
-const REDUCED_FLY_MS = 350;
 
 const hostId = 'map-host-' + Math.random().toString(36).slice(2, 8);
 const canvasId = 'street-' + Math.random().toString(36).slice(2, 8);
 const globeRef = ref<unknown>(null);
-const globeReady = ref(true);
 const showMap = ref(false);
-const fadeOut = ref(false);
 const flying = ref(false);
-const saving = ref(false);
 const z3d = ref(1);
 const zMap = ref(8);
-const center = reactive({ lon: 108, lat: 30 });
+const center = reactive({ lon: 105, lat: 28 });
 const size = reactive({ w: 640, h: 360 });
 const landing = ref<{ routeId: string; name: string; score?: number; lat: number; lon: number } | null>(null);
 
-const radius = computed(() => Math.sqrt((center.lon - 108) ** 2 + (center.lat - 30) ** 2));
-const mapHintTitle = computed(() => (radius.value > 20 ? '已放大地图视野' : '附近示意街区'));
 const scale = computed(() => scaleBarOf(zMap.value, center.lat));
 const globeRoutes = computed(() => props.markers
   .filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lon))
@@ -148,6 +105,7 @@ const globeRoutes = computed(() => props.markers
 /* —— 工具 —— */
 function reduceMotion(): boolean {
   // #ifdef H5
+  if (typeof navigator !== "undefined" && navigator.hardwareConcurrency && navigator.hardwareConcurrency<=2) return true
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // #endif
   return false;
@@ -171,15 +129,14 @@ function cancelFrame(handle: number): void {
 /* —— 3D 事件 —— */
 function onGlobeSelect(id: string): void {
   emit('select', id);
-  const marker = props.markers.find((m) => m.id === id);
-  if (marker) flyTo({ routeId: marker.id, name: marker.name, score: marker.score, lat: marker.lat, lon: marker.lon });
 }
 function onGlobeZoom(z: number): void {
+  if(flying.value) return
   z3d.value = clamp(z, Z_3D_MIN, Z_3D_MAX);
   if (!showMap.value) zMap.value = Z_SWITCH_IN;
 }
 function onGlobeCenter(lon: number, lat: number): void {
-  center.lon = lon; center.lat = lat;
+  if(!flying.value && !showMap.value){center.lon = lon; center.lat = lat}
 }
 function onWheel3d(e: WheelEvent): void {
   // 3D 模式滚轮由 ExploreGlobe 自身处理（原生 canvas 监听），容器层无需重复处理
@@ -188,56 +145,34 @@ function onWheel3d(e: WheelEvent): void {
 }
 
 /* —— 3D / 2D 切换 —— */
-let fadeTimer: ReturnType<typeof setTimeout> | undefined;
-function enterMap(): void {
-  if (showMap.value) return;
-  cancelFlight();
-  showMap.value = true;
-  zMap.value = Z_SWITCH_IN;
-  // 保持中心一致（地球当前经纬度即地图中心），避免视觉跳动
-  nextTick(() => { setupCanvas(); requestDraw(); });
-  startCrossFade();
-}
-function startCrossFade(): void {
-  fadeOut.value = true;
-  clearTimeout(fadeTimer);
-  nextTick(() => {
-    // 350ms 交叉淡入淡出（reduced-motion 下瞬切）
-    fadeTimer = setTimeout(() => { fadeOut.value = false; }, reduceMotion() ? 0 : 30);
-  });
-}
-function go3d(animated = false): void {
-  if (!showMap.value && !animated) return;
-  cancelFlight();
-  landing.value = null;
-  if (!showMap.value) return;
-  const finish = () => {
-    showMap.value = false;
-    landing.value = null;
-    z3d.value = clamp(1.6, Z_3D_MIN, Z_3D_MAX);
-    globeReady.value = false;
-    nextTick(() => { globeReady.value = true; });
-  };
-  if (!animated || reduceMotion()) { finish(); return; }
-  // 反向飞回 1.2s：缩回 3D 缩放层级，保持当前经纬度朝向
-  const startZ = zMap.value, startLon = center.lon, startLat = center.lat;
-  const startTime = Date.now();
-  flying.value = true;
-  const tick = () => {
-    const t = Math.min(1, (Date.now() - startTime) / BACK_MS);
-    const p = easeInOutCubic(t);
-    zMap.value = lerp(startZ, 4.4, p);
-    center.lon = lerp(startLon, startLon, p); center.lat = lerp(startLat, startLat, p);
-    if (t >= 1) { flying.value = false; finish(); return; }
-    drawMapFrame();
-    rafFlight = frame(tick);
-  };
-  rafFlight = frame(tick);
-}
-function toggleMode(): void {
-  if (showMap.value) go3d(true); else enterMap();
-}
 
+const opacity=ref(0)
+const failed=ref(false)
+function enterMap(){
+  if(showMap.value) return
+  if(active){flyTo(active);return}
+  cancelFlight()
+  zMap.value=Z_SWITCH_IN
+  drawMapFrame()
+  showMap.value=true
+  opacity.value=1
+}
+function go3d(animated=false){
+  cancelFlight()
+  const start=Date.now(),z=zMap.value
+  flying.value=true
+  returning=true
+  const tick=()=>{
+    const t=(!animated||reduceMotion())?1:Math.min(1,(Date.now()-start)/750)
+    opacity.value=1-easeInOutCubic(Math.min(1,t*2))
+    zMap.value=lerp(z,Z_SWITCH_IN,t)
+    setGlobe(lerp(Z_3D_MAX,1,easeInOutCubic(t)))
+    if(t<1){drawMapFrame();rafFlight=frame(tick)}
+    else{showMap.value=false;flying.value=false;landing.value=null}
+  }
+  tick()
+}
+function toggleMode(){if(showMap.value) go3d(true);else enterMap()}
 /* —— 3D 定位（回到 3D 时同步视角） —— */
 function syncGlobeView(): void {
   // #ifdef H5
@@ -268,7 +203,7 @@ function setupCanvas(): void {
   // #ifdef H5
   if (typeof document === 'undefined') return;
   const host = document.getElementById(hostId);
-  if (!host) return;
+  if (!host) { failed.value=true;return }
   let el = host.querySelector('canvas') as HTMLCanvasElement | null;
   if (!el) {
     el = document.createElement('canvas');
@@ -286,6 +221,9 @@ function setupCanvas(): void {
   el.style.height = h + 'px';
   canvasEl = el;
   ctx2d = el.getContext('2d');
+  failed.value=!ctx2d
+  el.tabIndex=0
+  el.setAttribute('aria-label','示意地图，方向键平移，加减键缩放，G 返回地球')
   bindCanvas();
   requestDraw();
   // #endif
@@ -297,12 +235,57 @@ function requestDraw(): void {
   rafDraw = frame(() => { rafDraw = 0; if (!disposed && showMap.value) drawMapFrame(); });
 }
 
+// #ifndef H5
+const owner=getCurrentInstance()?.proxy
+let lastTouch:{x:number;y:number;distance:number}|null=null
+function sample(e:TouchEvent){
+  const a=e.touches[0],b=e.touches[1]
+  return {x:a.clientX,y:a.clientY,distance:b?Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY):0}
+}
+function touchMap(e:TouchEvent){ lastTouch=sample(e) }
+function moveMap(e:TouchEvent){
+  const point=sample(e)
+  if(lastTouch){
+    if(point.distance && lastTouch.distance) zoomAround(size.w/2,size.h/2,point.distance/lastTouch.distance)
+    else panBy(point.x-lastTouch.x,point.y-lastTouch.y)
+  }
+  lastTouch=point
+}
+function measureMap(){
+  uni.createSelectorQuery().in(owner).select('.street-canvas').boundingClientRect(rect=>{
+    if(!rect || Array.isArray(rect) || !rect.width || !rect.height) return
+    size.w=rect.width;size.h=rect.height
+    if(active && showMap.value) refit(active)
+    requestDraw()
+  }).exec()
+}
+// #endif
 function drawMapFrame(): void {
+  // #ifndef H5
+  const ctx=uni.createCanvasContext(canvasId,owner)
+  ctx.setFillStyle(palette().background)
+  ctx.fillRect(0,0,size.w,size.h)
+  const points=active?.track?.length?active.track:active?[active]:props.markers
+  const path=points.map(pt=>geoToScreen(pt.lon,pt.lat,view(),size.w,size.h))
+  if(active?.track?.length){
+    ctx.setLineWidth(5);ctx.setStrokeStyle('#214830');ctx.beginPath()
+    path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y))
+    ctx.stroke()
+  }
+  path.forEach((p,i)=>{
+    ctx.setFillStyle('#ce581e');ctx.beginPath();ctx.arc(p.x,p.y,6,0,2*Math.PI);ctx.fill()
+    if(active && (i===0 || i===path.length-1)) ctx.fillText(path.length===1?active.name:i?'终':'起',p.x+7,p.y+(i?14:-8))
+  })
+  ctx.draw()
+  // #endif
+  // #ifdef H5
   if (!ctx2d || !canvasEl) return;
   ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
   hits = renderStreetMap(ctx2d, size.w, size.h, view(), palette(), []);
   // 路线锚点单独绘制（不与路网标注混在一起，便于选中态命中）
-  hits = drawStreetMarkers(ctx2d, props.markers.map((m) => ({ ...m, selected: m.id === props.selectedId })), view(), size.w, size.h, palette());
+  hits = drawStreetMarkers(ctx2d, props.markers.filter(m=>!active?.track?.length || m.id!==active.routeId).map((m) => ({ ...m, selected: m.id === props.selectedId })), view(), size.w, size.h, palette());
+  if(active?.track) drawTrack(ctx2d,active.track,view(),size.w,size.h,progress)
+  // #endif
 }
 
 /* —— 2D 手势 —— */
@@ -331,7 +314,6 @@ function panBy(dx: number, dy: number): void {
 function onPointerDown(e: PointerEvent): void {
   if (!canvasEl) return;
   cancelFlight();
-  flightInterrupted = true;
   canvasEl.setPointerCapture?.(e.pointerId);
   const pt = localPoint(e);
   pointers.set(e.pointerId, pt);
@@ -383,8 +365,6 @@ function onPointerUp(e: PointerEvent): void {
       const hit = hits.find((h) => Math.hypot(h.x - pt.x, h.y - pt.y) <= 24);
       if (hit) {
         emit('select', hit.id);
-        const marker = props.markers.find((m) => m.id === hit.id);
-        if (marker) flyTo({ routeId: marker.id, name: marker.name, score: marker.score, lat: marker.lat, lon: marker.lon });
       }
     }
   } else if (pointers.size === 1) {
@@ -467,6 +447,7 @@ function resetView(): void {
   cancelFlight();
   landing.value = null;
   if (showMap.value) {
+    if(active){refit(active);requestDraw();return}
     const target = props.markers.find((m) => m.id === props.selectedId) || props.markers[0];
     if (target) { center.lon = target.lon; center.lat = target.lat; }
     zMap.value = 8.6;
@@ -478,111 +459,80 @@ function resetView(): void {
   globe?.setView?.(105, 28, 1);
 }
 
-/* —— 落地镜头 flyTo —— */
-let flightInterrupted = false;
-interface FlyTarget { routeId: string; name: string; score?: number; lat: number; lon: number }
-function cancelFlight(): void {
-  if (rafFlight) cancelFrame(rafFlight);
-  rafFlight = 0;
-  flying.value = false;
-}
-function flyTo(target: FlyTarget): void {
-  if (!Number.isFinite(target.lat) || !Number.isFinite(target.lon)) return;
-  cancelFlight();
-  flightInterrupted = false;
-  const reduced = reduceMotion();
-  if (reduced) {
-    showMap.value = true;
-    zMap.value = Z_LANDING;
-    center.lon = target.lon; center.lat = target.lat;
-    landing.value = { ...target };
-    nextTick(() => { setupCanvas(); });
-    emit('landing', { routeId: target.routeId, name: target.name });
-    return;
-  }
-  const from3d = !showMap.value;
-  const startZ = from3d ? z3d.value : zMap.value;
-  const startLon = from3d ? center.lon : center.lon;
-  const startLat = from3d ? center.lat : center.lat;
-  const startTime = Date.now();
-  flying.value = true;
-  landing.value = null;
-  const duration = FLY_MS;
-  const tick = () => {
-    if (disposed || flightInterrupted) { flying.value = false; return; }
-    const t = Math.min(1, (Date.now() - startTime) / duration);
-    if (t < 0.12) {
-      // 0–12% 起跳前轻微后拉并开始倾斜
-      if (from3d && !showMap.value) {
-        z3d.value = clamp(startZ - 0.15 * (t / 0.12), Z_3D_MIN, Z_3D_MAX);
-      } else {
-        zMap.value = clamp(startZ - 0.15 * (t / 0.12), STREET_MIN_Z, STREET_MAX_Z);
-      }
-    } else if (t < 0.82) {
-      const p = easeInOutCubic((t - 0.12) / 0.70);
-      const targetZ = lerp(startZ, Z_LANDING, p);
-      center.lon = lerp(startLon, target.lon, p);
-      center.lat = lerp(startLat, target.lat, p);
-      if (targetZ >= Z_SWITCH_OUT) {
-        if (!showMap.value) { showMap.value = true; zMap.value = Z_SWITCH_IN; nextTick(() => setupCanvas()); }
-        zMap.value = Math.max(Z_SWITCH_IN, targetZ);
-        z3d.value = Z_3D_MAX;
-        drawMapFrame();
-      } else {
-        z3d.value = clamp(targetZ, Z_3D_MIN, Z_3D_MAX);
-      }
-    } else {
-      // 82–100% 回弹落定：z 16.2-0.15 → 16.2
-      const p = easeInOutCubic((t - 0.82) / 0.18);
-      zMap.value = lerp(Z_LANDING - 0.15, Z_LANDING, p);
-      center.lon = target.lon; center.lat = target.lat;
-      drawMapFrame();
-    }
-    if (t >= 1) {
-      flying.value = false;
-      showMap.value = true;
-      zMap.value = Z_LANDING;
-      center.lon = target.lon; center.lat = target.lat;
-      landing.value = { ...target };
-      nextTick(() => { setupCanvas(); drawMapFrame(); });
-      emit('landing', { routeId: target.routeId, name: target.name });
-      return;
-    }
-    rafFlight = frame(tick);
-  };
-  rafFlight = frame(tick);
-}
 
-/* —— 落点卡操作 —— */
-async function openDetail(): Promise<void> {
-  if (!landing.value?.routeId) return;
-  navigateSafe(withQuery('/pages/route/detail', { id: landing.value.routeId }));
+interface FlyTarget extends GeoPoint {routeId:string;name:string;score?:number;track?:GeoPoint[]}
+let active:FlyTarget|undefined
+let progress=1,flights=0,returning=false
+function setGlobe(z:number){
+  z3d.value=z
+  const globe=globeRef.value as {setView?:(x:number,y:number,z:number)=>void}|null
+  globe?.setView?.(center.lon,center.lat,z)
 }
-function planWith(): void {
-  if (!landing.value?.routeId) return;
-  navigateSafe(withQuery('/pages/plan/plan', { routeName: landing.value.name }));
+function cancelFlight(){
+  if(rafFlight) cancelFrame(rafFlight)
+  rafFlight=0
+  flying.value=false
+  opacity.value=showMap.value?1:0
+  progress=1
 }
-async function saveToMyRoutes(): Promise<void> {
-  const target = landing.value;
-  if (!target || !target.routeId || saving.value) return;
-  saving.value = true;
-  try {
-    await createMyRoute({
-      source: 'favorite', libraryRouteId: target.routeId, title: target.name,
-      score: target.score || 0, lat: target.lat, lon: target.lon, activity: '',
-    });
-    showToast('已收录到「我的路线 · 收藏」', 'success');
-  } catch (error) {
-    showToast(error instanceof Error ? error.message : '收录失败，请稍后重试', 'error');
-  } finally {
-    saving.value = false;
+function clearFocus(){
+  cancelFlight()
+  active=undefined
+  landing.value=null
+  requestDraw()
+}
+function targetView(t:FlyTarget){
+  return t.track?.length ? fitTrack(t.track,size.w,size.h) : {lat:t.lat,lon:t.lon,z:Z_LANDING}
+}
+function refit(t:FlyTarget){
+  const dest=targetView(t)
+  center.lon=dest.lon;center.lat=dest.lat;zMap.value=dest.z
+}
+function finish(t:FlyTarget){
+  cancelFlight()
+  refit(t)
+  drawMapFrame()
+  showMap.value=true;opacity.value=1
+  landing.value=t
+  emit('landing',{routeId:t.routeId,name:t.name})
+}
+function skip(){if(returning) go3d(false);else if(active) finish(active)}
+function flyTo(target:FlyTarget){
+  cancelFlight()
+  flights++
+  returning=false
+  // #ifndef H5
+  nextTick(measureMap)
+  // #endif
+  active=target
+  landing.value=null
+  const fromMap=showMap.value
+  const start=Date.now(),lon=center.lon,lat=center.lat,z=fromMap?zMap.value:z3d.value
+  if(reduceMotion() || !ctx2d || !globeRef.value){finish(target);return}
+  flying.value=true
+  const tick=()=>{
+    if(disposed || !flying.value) return
+    const t=Math.min(1,(Date.now()-start)/(fromMap?650:FLY_MS))
+    const dest=targetView(target)
+    const turn=easeInOutCubic(Math.min(1,t*(fromMap?1:4)))
+    center.lon=lon+((dest.lon-lon+540)%360-180)*turn
+    center.lat=lerp(lat,dest.lat,turn)
+    if(!fromMap){
+      setGlobe(lerp(z,Z_3D_MAX,easeInOutCubic(clamp((t-.2)/.53,0,1))))
+      opacity.value=easeInOutCubic(clamp((t-.64)/.21,0,1))
+    }
+    zMap.value=lerp(fromMap?z:Z_SWITCH_IN,dest.z,easeInOutCubic(fromMap?t:clamp((t-.65)/.29,0,1)))
+    progress=clamp((t-.8)*5,0,1)
+    if(opacity.value>0) drawMapFrame()
+    if(t>=1) finish(target)
+    else rafFlight=frame(tick)
   }
+  tick()
 }
-
 /* —— 调试句柄（H5 自动化验证用） —— */
 function getState() {
   return {
-    mode: showMap.value ? '2d' : '3d',
+    flights, size:{...size}, track:active?.track, mode: showMap.value ? '2d' : '3d',
     z: showMap.value ? zMap.value : z3d.value,
     mapZoom: showMap.value ? mapZoomOf(zMap.value) : 0,
     center: { lon: center.lon, lat: center.lat },
@@ -596,6 +546,7 @@ function getState() {
 }
 
 defineExpose({
+  clearFocus,
   flyTo,
   setZoom(z: number) {
     if (!showMap.value) return;
@@ -618,8 +569,8 @@ let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 function onResize(): void {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
-    if (!showMap.value) return;
     setupCanvas();
+    if(active && showMap.value && !flying.value) refit(active)
     drawMapFrame();
   }, 120);
 }
@@ -629,8 +580,15 @@ function onGlobalKey(e: KeyboardEvent): void {
   onKeyDown(e);
 }
 
+let observer:ResizeObserver|undefined
 onMounted(() => {
   // #ifdef H5
+  setupCanvas()
+  const host=document.getElementById(hostId)
+  if(host && typeof ResizeObserver!=='undefined'){
+    observer=new ResizeObserver(onResize)
+    observer.observe(host)
+  }
   window.addEventListener('resize', onResize);
   window.addEventListener('keydown', onGlobalKey);
   (window as unknown as { __mapStage?: unknown }).__mapStage = {
@@ -643,16 +601,19 @@ onMounted(() => {
     getLanding: () => landing.value,
   };
   // #endif
-  if (props.markers.length) {
-    const first = props.markers.find((m) => m.id === props.selectedId) || props.markers[0];
-    center.lon = first.lon; center.lat = first.lat;
-  }
+  // #ifndef H5
+  nextTick(measureMap)
+  uni.onWindowResize(measureMap)
+  // #endif
 });
 onUnmounted(() => {
+  // #ifndef H5
+  uni.offWindowResize(measureMap)
+  // #endif
   disposed = true;
   cancelFlight();
   if (rafDraw) cancelFrame(rafDraw);
-  clearTimeout(fadeTimer);
+  observer?.disconnect()
   clearTimeout(resizeTimer);
   unbindCanvas();
   // #ifdef H5
@@ -668,15 +629,11 @@ watch(() => props.markers, () => {
   if (showMap.value) requestDraw();
 }, { deep: true });
 watch(() => currentTheme().id, () => { if (showMap.value) requestDraw(); });
-watch(showMap, (isMap) => {
-  if (isMap) nextTick(() => { setupCanvas(); requestDraw(); });
-  else { unbindCanvas(); canvasEl = null; ctx2d = null; hits = []; syncGlobeView(); }
-});
 </script>
 
 <style scoped>
 .map-stage {
-  position: relative; width: 100%; height: 100%; min-height: 260px;
+  position: relative; width: 100%; height: 100%; min-height: 0;
   border-radius: var(--he-home-panel-radius, 26px); border: 2.5px solid var(--he-color-border);
   box-shadow: var(--pop-hero); overflow: hidden; background: var(--he-surface);
   touch-action: none; user-select: none;
@@ -685,14 +642,14 @@ watch(showMap, (isMap) => {
 /* 3D 模式下由 MapStage 统一提供控件/署名/提示，隐藏 ExploreGlobe 自带的重复控件与文字 */
 .stage3d :deep(.globe-tools), .stage3d :deep(.globe-hint), .stage3d :deep(.globe-credit) { display: none !important; }
 .stage3d.faded { opacity: 0.35; transition: opacity 350ms ease; }
-.stage2d { animation: map-fade-in 350ms ease both; background: var(--he-color-surface); }
+.stage2d {  background: var(--he-color-surface); }
 .street-host { width: 100%; height: 100%; }
 .street-host :deep(.street-native), .street-canvas {
   width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none;
 }
 .street-host :deep(.street-native):active { cursor: grabbing; }
 .street-host :deep(.street-native):focus-visible, .street-canvas:focus-visible { outline: 3px solid #FF6B3A; outline-offset: -3px; }
-.stage2d :deep(canvas) { display: none; }
+.skip{position:absolute;z-index:10;top:12px;left:12px;font-size:14px}
 .street-mp { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
 .street-mp-title { font-size: 15px; font-weight: 800; color: var(--he-color-text); }
 .street-mp-desc { font-size: 12px; color: var(--he-color-muted); line-height: 1.6; }
@@ -706,7 +663,7 @@ watch(showMap, (isMap) => {
 .map-ctrl:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pop-ink); }
 .map-toggle { background: var(--he-color-accent); color: var(--he-color-on-accent); }
 
-.map-scale { position: absolute; z-index: 7; left: 12px; bottom: 12px; display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+.map-scale { position: absolute; z-index: 7; left: 12px; bottom: 34px; display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
 .scale-compass { width: 32px; height: 32px; border-radius: 50%; background: var(--he-color-panel); border: 2px solid var(--he-color-border); display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--he-color-text); font-size: 11px; font-weight: 800; line-height: 1; }
 .compass-arrow { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 8px solid var(--he-color-caution); margin-top: 1px; }
 .scale-bar { display: flex; flex-direction: column; gap: 3px; background: var(--he-color-panel); border: 1.5px solid var(--he-color-border); border-radius: 10px; padding: 4px 8px; }

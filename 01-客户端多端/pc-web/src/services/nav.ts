@@ -149,7 +149,7 @@ export function navigateBackSafe(fallbackUrl = '/pages/index/index'): void {
 let pendingQuery = '';
 export function startPlanning(text: string): void {
   pendingQuery = text.trim();
-  navigateSafe('/pages/plan/plan');
+  navigateSafe('/pages/index/index?mode=manual');
 }
 export function takePlanningQuery(): string {
   const text = pendingQuery;

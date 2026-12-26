@@ -66,6 +66,7 @@ export interface Route {
 }
 
 export interface PlanBrief {
+  routeId?: string;
   query: string;
   parsedHints: string[];
   activity: string;

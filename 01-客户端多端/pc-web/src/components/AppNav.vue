@@ -99,14 +99,12 @@ const platformLabel = computed(() => PLATFORM_LABELS[detectPlatform()] || 'H5 / 
 const demoOn = import.meta.env.DEV && import.meta.env.VITE_DEMO !== '0';
 const panelOpen = ref(false);
 
-// 底栏 7 项：地球 / 规划 / 路线 / 装备 / 足垫数据 / 论坛（新增）/ 账号与多端（延续旧版独立入口）
 // 行程不占底栏，并入「路线」页的「行程」分段；账号页仍保留右上角头像/登录快捷入口
 const tabs: NavItem[] = [
-  { key: 'index', short: '地球', label: '地球', icon: 'map', url: '/pages/index/index' },
-  { key: 'plan', short: '规划', label: '规划', icon: 'paperplane', url: '/pages/plan/plan' },
+  { key: 'index', short: '总览', label: '总览', icon: 'map', url: '/pages/index/index' },
   { key: 'routes', short: '路线', label: '路线', icon: 'map-pin', url: '/pages/routes/routes' },
   { key: 'gear', short: '装备', label: '装备', icon: 'gear', url: '/pages/gear/gear' },
-  { key: 'insole', short: '足垫', label: '足垫数据', icon: 'heart', url: '/pages/insole/insole' },
+  { key: 'insole', short: '足垫', label: '足垫', icon: 'heart', url: '/pages/insole/insole' },
   { key: 'forum', short: '论坛', label: '论坛', icon: 'chat', url: '/pages/forum/forum' },
   { key: 'account', short: '我的', label: '我的', icon: 'person', url: '/pages/account/account' },
 ];

@@ -49,3 +49,52 @@ test('规划结果标题按真实方案数量生成，不硬编码三套', () =>
   assert.equal(shouldShowOptionComparison(2), true);
   assert.equal(shouldShowOptionComparison(3), true);
 });
+
+import { firstCandidate, routeReader, trackOf, weatherFor } from '../src/services/overview.ts'
+import { fitTrack, geoToScreen } from '../src/components/map/street-canvas.ts'
+
+test('榜外详情合并请求，乱序时只最新一次选择能驱动镜头',async()=>{
+  const pending=new Map()
+  let requests=0
+  const reader=routeReader(id=>new Promise(resolve=>{
+    requests++
+    pending.set(id,()=>resolve({route:{id}}))
+  }))
+  const flights=[]
+  const choose=async id=>{
+    const route=await reader.select(id)
+    if(route) flights.push(route.id)
+  }
+  const all=Promise.all([choose('a'),choose('b'),choose('b')])
+  pending.get('b')()
+  pending.get('a')()
+  await all
+  assert.equal(requests,2)
+  assert.deepEqual(flights,['b'])
+  assert.equal((await reader.read('a')).id,'a')
+})
+test('同角色换路线、仅装备、无效候选和天气归属',()=>{
+  const a={routeId:'a',inLibrary:true,roleKey:'safe'}
+  const b={...a,routeId:'b'}
+  assert.equal(firstCandidate([a,b],'b'),b)
+  assert.equal(firstCandidate([a,b],'a'),a)
+  assert.equal(firstCandidate([{...a,inLibrary:false},b]),b)
+  assert.equal(firstCandidate([]),undefined)
+  for(const [id,weather] of [['a','晴'],['b','雪']]){
+    const w={targetRouteId:id,weather}
+    assert.equal(weatherFor(w,id).weather,weather)
+    assert.equal(weatherFor(w,id==='a'?'b':'a'),undefined)
+  }
+})
+test('不补造缺失、两点或非法轨迹，手机和桌面全段可见',()=>{
+  const p={lat:30,lon:119}
+  for(const track of [undefined,[p,p],[p,p,{lat:99,lon:0}]]) assert.deepEqual(trackOf({track}),[])
+  const track=[p,{lat:30.02,lon:119.05},{lat:30.01,lon:119.04}]
+  for(const [w,h] of [[355,260],[890,550]]){
+    const view=fitTrack(track,w,h)
+    for(const {lon,lat} of track){
+      const {x,y}=geoToScreen(lon,lat,view,w,h)
+      assert.ok(x>65 && x<w-65 && y>60 && y<h-60)
+    }
+  }
+})

@@ -107,7 +107,7 @@
     <view class="agent-input-row">
       <view class="agent-row-line">
         <AgentCamera :disabled="busy" @scanned="onScanned" @saved="onScanSaved" />
-        <input
+        <textarea @focus="emit('edit')"
           v-model="draft"
           class="agent-input"
           maxlength="500"
@@ -158,8 +158,10 @@ import type {
   GearScanResult, PlanResponse,
 } from '@/types';
 
-const props = withDefaults(defineProps<{ agentInfo?: Record<string, unknown>; initialDraft?: string }>(), { agentInfo: () => ({}), initialDraft: '' });
+const props = withDefaults(defineProps<{ agentInfo?: Record<string, unknown>; routeId?: string; initialDraft?: string }>(), { agentInfo: () => ({}), initialDraft: '' });
 const emit = defineEmits<{
+  (e: 'plan', plan:PlanResponse):void;
+  (e: 'edit'): void;
   (e: 'locate', route: AgentRecommendationRoute): void;
   (e: 'results', payload: { routes: AgentRecommendationRoute[]; mapFocus?: AgentMapFocus | null }): void;
 }>();
@@ -359,7 +361,8 @@ async function requestReply(message: string, existing?: ChatMessage): Promise<vo
   }
   scrollToBottom();
   try {
-    const result = await agentChat(message);
+    const id=props.routeId
+    const result = await agentChat(message, id ? {routeId:id} : undefined);
     target.pending = false;
     target.content = result.reply || '（无文本回复）';
     target.mode = result.mode;
@@ -373,7 +376,7 @@ async function requestReply(message: string, existing?: ChatMessage): Promise<vo
     target.followUps = ['换个时间再推荐', '帮我看看装备'].slice(0, 0);
     cacheLocal();
     scrollToBottom();
-    if (routes.length) emit('results', { routes, mapFocus: result.mapFocus || null });
+    if (routes.length && id===props.routeId && messages.value.includes(target)) emit('results', { routes, mapFocus: result.mapFocus || null });
   } catch (error) {
     target.pending = false;
     target.error = true;
@@ -494,8 +497,7 @@ function openRoute(routeId: string): void {
   navigateSafe(withQuery('/pages/route/detail', { id: routeId }));
 }
 function goPlanWith(plan: PlanResponse): void {
-  void plan;
-  navigateSafe('/pages/plan/plan');
+  emit('plan',plan)
 }
 function openExternal(url: string): void {
   if (!url || !/^https?:\/\//i.test(url)) return;
@@ -509,7 +511,7 @@ function openExternal(url: string): void {
 
 watch(() => props.initialDraft, (value) => {
   // v0.8：从首页/路线卡带入的提示只预填输入框，不自动发送，用户可编辑后再发
-  if (value) draft.value = String(value).slice(0, 500);
+  if (value || !props.routeId) draft.value = String(value || "").slice(0, 500);
 }, { immediate: true });
 
 onMounted(() => {

@@ -153,6 +153,7 @@ def normalize_brief(raw: dict[str, Any] | None) -> dict[str, Any]:
             owned_gear.append(text)
     return {
         "query": query,
+        "routeId": str(raw.get("routeId") or "").strip()[:80],
         "parsedHints": parsed["hints"],
         "activity": activity,
         "hours": hours,
@@ -286,6 +287,13 @@ def score_route(route: dict[str, Any], brief: dict[str, Any]) -> dict[str, Any]:
 
 
 def _filter_routes(routes: list[dict[str, Any]], brief: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:
+    # 明确指定的公共路线不能被同类型备选替代，仍然执行后续评分和风险校验。
+    if route_id := brief.get("routeId"):
+        selected = [route for route in routes if route["id"] == route_id]
+        if not selected:
+            return [], "指定路线不存在或已下线，请解除指定后重试。"
+        conflict = brief.get("activity") not in (None, "", "不限", selected[0]["type"])
+        return selected, "运动类型与指定路线不一致，请核对条件。" if conflict else ""
     candidates = [route for route in routes if brief.get("activity") in (None, "", "不限") or route.get("type") == brief.get("activity")]
     query = brief.get("query") or ""
     if not query and not brief.get("placeHints"):
@@ -363,7 +371,7 @@ def recommend_routes(brief: dict[str, Any], routes: list[dict[str, Any]] | None 
             "updatedAt": route.get("updatedAt"),
         })
     if not options:
-        return {"options": [], "note": "当前条件下没有可推荐的路线，请放宽运动类型或补充需求。"}
+        return {"options": [], "note": note or "当前条件下没有可推荐的路线，请放宽运动类型或补充需求。"}
     return {"options": options, "note": note}
 
 

@@ -24,7 +24,7 @@ export interface StreetView {
 }
 
 export const STREET_MIN_Z = 6.4;
-export const STREET_MAX_Z = 18;
+export const STREET_MAX_Z = 30;
 
 /** 虚拟缩放 → 每经度像素数（城市尺度：z=10 约 50px/°，z=16.2 约 540px/°，可辨街区与路名） */
 export function pxPerDeg(z: number): number {
@@ -295,4 +295,53 @@ export function renderStreetMap(
   const hits = drawStreetMarkers(ctx, markers, view, width, height, palette);
   ctx.restore();
   return hits;
+}
+
+/** 沿用街区投影，给侧边工具、比例尺和起终点标签留出空间。 */
+type Point = {lon:number;lat:number}
+export function fitTrack(track:Point[],w:number,h:number):StreetView {
+  const x=track.map(p=>p.lon), y=track.map(p=>p.lat)
+  const left=Math.min(...x),right=Math.max(...x),top=Math.max(...y),bottom=Math.min(...y)
+  const scale=Math.min(Math.max(40,w-152)/Math.max(.00001,right-left),Math.max(40,h-146)/Math.max(.00001,top-bottom))
+  return {lon:(left+right)/2,lat:(top+bottom)/2,z:Math.min(STREET_MAX_Z,Math.max(STREET_MIN_Z,STREET_MIN_Z+Math.log2(scale/10)/.62))}
+}
+export function drawTrack(ctx:CanvasRenderingContext2D,track:Point[],view:StreetView,w:number,h:number,progress:number){
+  if(track.length<3 || !progress) return
+  const points=track.map(p=>geoToScreen(p.lon,p.lat,view,w,h))
+  ctx.save()
+  ctx.lineJoin='round'
+  ctx.lineCap='round'
+  ctx.beginPath()
+  ctx.moveTo(points[0].x,points[0].y)
+  const end=progress*(points.length-1)
+  for(let i=1;i<=Math.ceil(end);i++){
+    const a=points[i-1],b=points[i],t=Math.min(1,end-i+1)
+    ctx.lineTo(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t)
+  }
+  ctx.lineWidth=9;ctx.strokeStyle='#183f32';ctx.stroke()
+  ctx.lineWidth=5;ctx.strokeStyle='#b8f36b';ctx.stroke()
+  const last=points[points.length-1]
+  const gap=Math.hypot(last.x-points[0].x,last.y-points[0].y)
+  const loop=gap<1
+  points.forEach(({x,y},i)=>{
+    if(loop && i===0 && progress===1) return
+    if(i>end) return
+    const label=i===0?'起':i===points.length-1?(loop?'起终':'终'):''
+    // 免把相距很近的两个端点标成同一地点。用引线向两侧错开文字。
+    if(!loop && label && gap<30){
+      const dx=i===0?-17:17
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y-12)
+      ctx.strokeStyle='#19351f';ctx.lineWidth=2;ctx.stroke()
+      ctx.beginPath();ctx.arc(x,y,3,0,2*Math.PI);ctx.fillStyle='#19351f';ctx.fill()
+      x+=dx;y-=12
+    }
+    ctx.beginPath();ctx.arc(x,y,label==='起终'?17:label?12:4,0,Math.PI*2)
+    ctx.fillStyle=label==='终'?'#c14b1e':'#153f2b';ctx.fill()
+    ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke()
+    if(label){
+      ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px sans-serif'
+      ctx.fillText(label,x,y)
+    }
+  })
+  ctx.restore()
 }

@@ -149,7 +149,7 @@ function openPost(postId: string): void {
   navigateSafe(withQuery('/pages/forum/detail', { id: postId }));
 }
 function goAiPlan(): void {
-  navigateSafe('/pages/plan/plan?mode=ai');
+  navigateSafe('/pages/index/index?mode=ai');
 }
 function goLibrary(): void {
   navigateSafe('/pages/gear/gear?tab=library');

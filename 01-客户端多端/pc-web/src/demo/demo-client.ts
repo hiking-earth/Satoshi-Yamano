@@ -985,7 +985,7 @@ function dispatch(method: string, pathname: string, query: Record<string, string
   if (method === 'GET' && pathname === '/api/routes') {
     let routes = SEED_ROUTES.map((route) => {
       const { elevationProfile, track, ...summary } = route;
-      void elevationProfile;
+      if (query.includeProfile === 'true') return { ...summary, elevationProfile };
       void track;
       return summary;
     });
@@ -993,6 +993,11 @@ function dispatch(method: string, pathname: string, query: Record<string, string
     if (keyword) routes = routes.filter((route) => `${route.name}${route.region}${route.summary}${route.type}${route.difficulty}`.toLowerCase().includes(keyword));
     if (query.activity) routes = routes.filter((route) => route.type === query.activity);
     if (query.difficulty) routes = routes.filter((route) => route.difficulty === query.difficulty);
+    if (query.duration) {
+      const raw = query.duration.trim().toLowerCase()
+      const hours = Number(raw.replace(/[h+]+$/, ''))
+      if (hours>0) routes = routes.filter(r=>raw.endsWith('+')?r.durationHours>=hours:Math.abs(r.durationHours-hours)<=hours*.6)
+    }
     if (query.region) routes = routes.filter((route) => route.region.includes(query.region));
     return { version: VERSION, routes };
   }
@@ -1004,7 +1009,8 @@ function dispatch(method: string, pathname: string, query: Record<string, string
     return {
       version: VERSION, season, generatedAt: nowIso(),
       rule: '季节匹配优先(含当季+60/相邻+15) → 风险与难度适配 → 里程耗时友好度 → 补给下撤成熟度；总分 0–100，同分按路线 id 稳定排序。示例档案，出发前请向官方复核开放、预约与天气。',
-      items,
+      items: items.map(({ track, elevationProfile, ...item }) => query.includeProfile === 'true'
+        ? { ...item, elevationProfile: SEED_ROUTES.find(r => r.id === item.id)?.elevationProfile } : item),
     };
   }
   if (method === 'GET' && pathname.startsWith('/api/routes/')) {

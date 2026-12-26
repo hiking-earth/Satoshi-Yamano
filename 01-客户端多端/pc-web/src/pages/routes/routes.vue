@@ -26,7 +26,7 @@
     <view v-if="tab === 'library'">
       <view class="filter-bar rt-filters">
         <view class="filter-row">
-          <text class="filter-label">运动类型</text>
+          <text class="filter-label">运动类型</text><text class="swipe-tip">左右滑动查看更多 →</text>
           <view class="chip-scroll"><view class="chip-row chip-nowrap">
             <AppChip label="全部" :selected="filters.activity === ''" @change="filters.activity = ''" />
             <AppChip v-for="a in activityOptions" :key="a" :label="a" :selected="filters.activity === a" @change="filters.activity = a" />
@@ -130,7 +130,7 @@
           <view class="mine-actions">
             <AppButton v-if="item.libraryRouteId" variant="ghost" size="sm" icon="map-pin" @click="openDetail(item.libraryRouteId)">查看详情</AppButton>
             <AppButton variant="ghost" size="sm" icon="paperplane" @click="replan(item)">去规划</AppButton>
-            <AppButton v-if="item.lat !== null && item.lon !== null" variant="ghost" size="sm" icon="location" @click="viewMineOnGlobe(item)">在地球上看</AppButton>
+            <AppButton v-if="item.libraryRouteId || item.plan?.routeId || (item.lat !== null && item.lon !== null)" variant="ghost" size="sm" icon="location" @click="viewMineOnGlobe(item)">在地球上看</AppButton>
             <AppButton variant="ghost" size="sm" icon="close" :loading="deletingId === item.id" @click="removeMine(item)">删除</AppButton>
           </view>
         </AppCard>
@@ -462,13 +462,13 @@ function openDetail(id: string): void {
   navigateSafe(withQuery('/pages/route/detail', { id }));
 }
 function goPlan(): void {
-  navigateSafe('/pages/plan/plan?mode=ai');
+  navigateSafe('/pages/index/index?mode=ai');
 }
-function goPlanWith(route: { name?: string; title?: string; type?: string; activity?: string }): void {
-  navigateSafe(withQuery('/pages/plan/plan', { mode: 'ai', routeName: route.name || route.title || '', activity: route.type || route.activity || '' }));
+function goPlanWith(route: { id?: string; name?: string; title?: string; type?: string; activity?: string }): void {
+  navigateSafe(withQuery('/pages/index/index', { mode: 'ai', routeId: route.id, routeName: route.name || route.title || '', activity: route.type || route.activity || '' }));
 }
 function replan(item: UserRoute): void {
-  navigateSafe(withQuery('/pages/plan/plan', { mode: 'ai', routeName: item.title, activity: item.activity || '' }));
+  navigateSafe(withQuery('/pages/index/index', { mode: 'ai', routeId: item.libraryRouteId || String(item.plan?.routeId || ''), routeName: item.title, activity: item.activity || '' }));
 }
 function goTrips(): void {
   // 从路线页进入行程：高亮「路线」、返回文案「返回路线」并恢复到「我的路线」分段
@@ -481,7 +481,7 @@ function viewRouteOnGlobe(route: Route): void {
 }
 function viewMineOnGlobe(item: UserRoute): void {
   navigateSafe(withQuery('/pages/index/index', {
-    focusRouteId: item.libraryRouteId || '', focusLat: item.lat ?? '', focusLon: item.lon ?? '', focusName: item.title,
+    focusRouteId: item.libraryRouteId || String(item.plan?.routeId || ''), focusLat: item.lat ?? '', focusLon: item.lon ?? '', focusName: item.title,
   }));
 }
 async function toggleFavorite(route: Pick<Route, 'id' | 'name' | 'type' | 'summary' | 'distanceKm' | 'ascentM' | 'durationHours' | 'difficulty' | 'center'>): Promise<void> {

@@ -55,6 +55,7 @@ import { globeZoomSignal, globeZoomFactor } from '@/services/globe-control';
 
 const props = withDefaults(defineProps<{
   routes: { id: string; center: [number, number]; risk?: string }[];
+  controlled?: boolean;
   selectedId?: string;
   pageScrollTop?: number;
   maxDiameter?: number;
@@ -212,10 +213,7 @@ function end(e: any): void {
   if (!moved && touch) {
     const p = point(e, true);
     const hit = p && hitGlobePin(hits, p);
-    if (hit && hit.id === props.selectedId) {
-      const route = props.routes.find(item => item.id === hit.id);
-      if (route) glide(...route.center, 1.05, true);
-    } else if (hit) emit('select', hit.id);
+    if (hit) emit('select', hit.id);
   }
   cancel();
 }
@@ -339,7 +337,7 @@ function geometry() {
   const cx = width / 2;
   const cy = h * 0.47;
   // 纹理与锚点共用半径，底部预留缩放控件空间。
-  const r = Math.min(width * 0.45, h * (width > 580 ? 0.68 : 0.49), props.maxDiameter / 2) * zoom;
+  const r = Math.min(width * 0.39, h * 0.43, props.maxDiameter / 2) * zoom;
   return { cx, cy, r, h };
 }
 
@@ -560,7 +558,7 @@ const mouseBindings = [['mousedown', mouseStart], ['mousemove', mouseMove], ['mo
 function idleLoop(_ts: number): void {
   if (disposed) return;
   const now = Date.now();
-  const shouldSpin = visible && !document.hidden && !flight && !interacting && !inertiaRaf && !reduceMotion() && now - lastInteract > 4000;
+  const shouldSpin = !props.controlled && visible && !document.hidden && !flight && !interacting && !inertiaRaf && !reduceMotion() && now - lastInteract > 4000;
   // #ifdef H5
   // #endif
   if (shouldSpin) {
@@ -579,7 +577,15 @@ function idleLoop(_ts: number): void {
   idleRaf = frame(idleLoop);
 }
 
+let sizeObserver: ResizeObserver | undefined
 onMounted(async () => {
+  // #ifdef H5
+  const shell=document.getElementById(id)?.closest('.globe-shell')
+  if(shell && typeof ResizeObserver !== 'undefined'){
+    sizeObserver=new ResizeObserver(resize)
+    sizeObserver.observe(shell)
+  }
+  // #endif
   resize();
   uni.onWindowResize(resize);
   // #ifdef H5
@@ -609,6 +615,7 @@ onUnmounted(() => {
   if (pulseRaf) cancelFrame(pulseRaf);
   if (idleRaf) cancelFrame(idleRaf);
   if (rafHandle) cancelFrame(rafHandle);
+  sizeObserver?.disconnect()
   uni.offWindowResize(resize);
   // #ifdef H5
   if (nativeCanvas) {
@@ -621,10 +628,7 @@ onUnmounted(() => {
 });
 
 watch(() => props.routes, schedule, { deep: false });
-watch(() => props.selectedId, () => {
-  const route = props.routes.find((item) => item.id === props.selectedId);
-  if (route) glide(route.center[0], route.center[1], Math.max(1.04, Math.min(zoom, 1.45)), true);
-});
+watch(() => props.selectedId, schedule);
 // 外部相机缩放同步（MapStage 用单一虚拟缩放 z 驱动 3D 球）
 watch(() => props.zoomLevel, (z) => {
   if (typeof z !== 'number' || !Number.isFinite(z)) return;
