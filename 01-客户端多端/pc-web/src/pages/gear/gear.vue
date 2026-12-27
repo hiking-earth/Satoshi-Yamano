@@ -405,10 +405,14 @@ function switchTab(next: GearTab): void {
   gearTab.value = next;
   if (next === 'mine') void load();
 }
+let appliedHash = ''
 function applyTabFromHash(): void {
   // #ifdef H5
   if (typeof window === 'undefined') return;
   const hash = window.location.hash || '';
+  // 仅在本页深链改变时应用参数，从账号页返回时保留手动筛选。
+  if (hash.split('?')[0] !== '#/pages/gear/gear' || hash === appliedHash) return;
+  appliedHash = hash;
   const qIndex = hash.indexOf('?');
   if (qIndex < 0) { gearTab.value = 'library'; return; }
   const params = new URLSearchParams(hash.slice(qIndex + 1));

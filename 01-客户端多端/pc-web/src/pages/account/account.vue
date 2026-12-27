@@ -1,142 +1,60 @@
-<!-- 账号与多端（pages/account/account.vue）
-  职责：v4 账号与多端（I10）——未登录为居中玻璃卡（桌面左右分栏：多端/边界说明 + 表单）；
-  标签「登录 / 注册 / 重置密码」，登录支持密码 / 验证码切换；邮箱格式校验、验证码 60s 冷却
-  （按响应 resendAfter，截止时间戳存本地、离开页面再进仍继续；429 按 retryAfter 对齐）、
-  密码 ≥8 位显隐切换、字段下方内联错误、提交单飞；devMode 才显示演示模式 devCode 提示，生产不显示。
-  已登录：当前账号资料卡（昵称修改）、我的设备（平台芯片、current 标记、UA 摘要、下线二次确认、
-  当前设备禁用并说明）、多端功能矩阵（meta.platforms，高亮当前端）、AI 模型配置卡
-  （平台默认 DSH SDK / 自定义 OpenAI 兼容接口；Key 密码输入不显示明文，仅显示掩码；
-  保存 / 测试连接 / 恢复默认均单飞）、危险区折叠内注销（需密码 + 二次确认）。
-  401 由 api/http.ts 统一清 token 并只提示一次；登录 / 退出 / 注销后标记 all-business dirty。 -->
+<!-- 个人中心按需展示访客说明、登录和受保护的设置，沿用原账号与模型服务。 -->
 <template>
-  <PageShell active="account" :version="version">
-    <PageHeader
-      icon="person"
-      eyebrow="MY · SETTINGS"
-      title="我的"
-      desc="外观主题、行程复盘、足垫数据、AI 模型与账号安全都在这里管理；登录后跨设备同步装备、路线与足垫记录。"
-    >
-      <template #actions>
-        <template v-if="loggedIn">
-          <AppButton variant="ghost" size="md" icon="back" :loading="loggingOut" loading-text="退出中…" @click="doLogout">退出登录</AppButton>
-        </template>
-        <template v-else>
-          <AppTag :tone="auth.devMode ? 'warn' : auth.smtpConfigured ? 'accent' : 'danger'" :label="smtpStatusLabel" />
-        </template>
-      </template>
-    </PageHeader>
-
-    <AppNotice v-if="metaError" tone="danger" :text="metaError" />
-
-    <!-- v0.9 我的 / 统一设置中心：未登录也展示完整分组（需登录项标注并引导到登录区）；顺序 外观→数据入口→AI 模型→账号安全→隐私边界→关于 -->
-    <AppCard class="mine-settings">
-      <view class="mine-row" role="button" tabindex="0" aria-label="更改外观主题" @click="themeSheet = true" @keydown.enter.prevent="themeSheet = true">
-        <view class="mine-row-main">
-          <text class="mine-row-title">外观主题</text>
-          <text class="mine-row-desc">当前：{{ themeDef.name }}（{{ themeDef.enName }} · {{ themeDef.mode === 'dark' ? '暗色' : '浅色' }}）</text>
+  <PageShell active="account" :version="version" :max-width="1120" account-page>
+    <view class="personal">
+      <view class="identity">
+        <view>
+          <view class="heading">个人中心<text v-if="demo" class="env">演示模式</text></view>
+          <text class="identity-note">{{ loggedIn ? (session.user?.nickname || '用户')+' · '+maskedEmail : '访客 · 登录后可跨设备同步' }}</text>
         </view>
-        <view class="mine-swatches" aria-hidden="true"><view v-for="(c, ci) in themeDef.swatch" :key="c" class="mine-swatch" :class="{ 'is-current': ci === 0 }" :style="{ background: c }" /></view>
-        <text class="mine-row-go">更改 ›</text>
+        <AppButton :variant="loggedIn?'ghost':'primary'" @click="goSection(loggedIn?'account':'auth')">{{ loggedIn?'账号管理':'登录' }}</AppButton>
       </view>
-      <view class="mine-section-label" aria-hidden="true">数据入口</view>
-      <view class="mine-row" role="button" tabindex="0" aria-label="进入我的路线" @click="goMyRoutes" @keydown.enter.prevent="goMyRoutes">
-        <view class="mine-row-main">
-          <text class="mine-row-title">我的路线</text>
-          <text class="mine-row-desc">收藏、AI 推荐与手动登记路线</text>
-        </view>
-        <text class="mine-row-go">进入 ›</text>
+      <view v-if="loggedIn && canReview" class="review-entry">
+        <AppButton variant="ghost" icon="checkmarkempty" @click="navigateSafe('/pages/admin/route-review')">路线审查</AppButton>
       </view>
-      <view class="mine-row" role="button" tabindex="0" aria-label="进入我的装备" @click="goMyGear" @keydown.enter.prevent="goMyGear">
-        <view class="mine-row-main">
-          <text class="mine-row-title">我的装备</text>
-          <text class="mine-row-desc">装备台账、健康更换提示与拍照入库</text>
-        </view>
-        <text class="mine-row-go">进入 ›</text>
-      </view>
-      <view class="mine-row" role="button" tabindex="0" aria-label="进入行程与复盘" @click="goTrips" @keydown.enter.prevent="goTrips">
-        <view class="mine-row-main">
-          <text class="mine-row-title">行程与复盘</text>
-          <text class="mine-row-desc">新建行程、记录实际数据并查看计划 vs 实际复盘建议</text>
-        </view>
-        <text class="mine-row-go">进入 ›</text>
-      </view>
-      <view class="mine-row" role="button" tabindex="0" aria-label="进入足垫数据" @click="goInsole" @keydown.enter.prevent="goInsole">
-        <view class="mine-row-main">
-          <text class="mine-row-title">足垫数据</text>
-          <text class="mine-row-desc">模拟步态、左右平衡与足底压力分区（非医疗器械）</text>
-        </view>
-        <text class="mine-row-go">进入 ›</text>
-      </view>
-      <view class="mine-row" role="button" tabindex="0" aria-label="AI 模型配置" @click="goSection('llm')" @keydown.enter.prevent="goSection('llm')">
-        <view class="mine-row-main">
-          <text class="mine-row-title">AI 模型配置</text>
-          <text class="mine-row-desc">{{ loggedIn ? '平台默认 DSH 或自定义 OpenAI 兼容接口（密钥仅服务端保存）' : '登录后可修改：配置自定义 OpenAI 兼容接口' }}</text>
-        </view>
-        <text class="mine-row-go">{{ loggedIn ? '查看 ›' : '登录后可修改 ›' }}</text>
-      </view>
-      <view class="mine-row" role="button" tabindex="0" aria-label="账号与安全" @click="goSection('account')" @keydown.enter.prevent="goSection('account')">
-        <view class="mine-row-main">
-          <text class="mine-row-title">账号与安全</text>
-          <text class="mine-row-desc">{{ loggedIn ? '资料与昵称、设备会话、注销账号' : '登录后可修改：邮箱验证码登录、设备管理与注销' }}</text>
-        </view>
-        <text class="mine-row-go">{{ loggedIn ? '查看 ›' : '登录后可修改 ›' }}</text>
-      </view>
-      <view class="mine-row" role="button" tabindex="0" aria-label="隐私与边界" @click="goSection('privacy')" @keydown.enter.prevent="goSection('privacy')">
-        <view class="mine-row-main">
-          <text class="mine-row-title">隐私与边界</text>
-          <text class="mine-row-desc">最小必要收集、数据使用边界；平台非医疗器械、导航或救援机构</text>
-        </view>
-        <text class="mine-row-go">了解 ›</text>
-      </view>
-      <view class="mine-row mine-row-static">
-        <view class="mine-row-main">
-          <text class="mine-row-title">关于与版本</text>
-          <text class="mine-row-desc">山野智途 {{ version }} · 主题、模型配置与账号偏好随账号同步</text>
-        </view>
-        <text class="mine-row-meta">{{ version }}</text>
-      </view>
-    </AppCard>
-
-    <!-- 主题选择 Sheet：即时切换并保存（登录同步账号偏好） -->
-    <view v-if="themeSheet" class="theme-overlay" @click.self="themeSheet = false">
-      <view class="theme-sheet" role="dialog" aria-label="外观主题">
-        <view class="theme-head">
-          <text class="theme-title">选择外观主题</text>
-          <view class="theme-close" role="button" tabindex="0" aria-label="关闭主题选择" @click="themeSheet = false" @keydown.enter.prevent="themeSheet = false">关闭</view>
-        </view>
-        <view class="theme-grid">
-          <view
-            v-for="item in themeList" :key="item.id" class="theme-card"
-            :class="{ on: item.id === themeState.id, coming: item.status !== 'ready' }"
-            role="button" tabindex="0" :aria-disabled="item.status !== 'ready'"
-            :aria-label="item.name + (item.status === 'ready' ? '' : '（敬请期待）')"
-            @click="pickTheme(item)" @keydown.enter.prevent="pickTheme(item)"
-          >
-            <view class="theme-card-top">
-              <view class="theme-globe" :style="{ background: 'radial-gradient(circle at 35% 32%, ' + item.globe.oceanLight + ', ' + item.globe.oceanDeep + ' 68%)', borderColor: item.globe.ink }">
-                <view class="theme-globe-land" :style="{ background: item.globe.landDark }" />
-              </view>
-              <view class="theme-swatches"><view v-for="c in item.swatch" :key="c" class="mine-swatch" :style="{ background: c }" /></view>
-            </view>
-            <text class="theme-name">{{ item.name }}</text>
-            <text class="theme-en">{{ item.enName }}</text>
-            <view class="theme-tags">
-              <text class="theme-tag">{{ item.mode === 'dark' ? '暗色' : '浅色' }}</text>
-              <text v-if="item.id === themeState.id" class="theme-tag on">当前使用</text>
-              <text v-else-if="item.status !== 'ready'" class="theme-tag coming-tag">敬请期待</text>
+      <AppNotice v-if="metaError" tone="danger" :text="metaError" />
+      <view class="dashboard">
+        <view class="common">
+          <text class="section-label">常用功能</text>
+          <view class="shortcuts">
+            <view v-for="item in shortcuts" :key="item.title" role="button" tabindex="0" class="quick surface"
+              @click="item.open()" @keydown.enter.prevent="item.open()" @keydown.space.prevent="item.open()">
+              <view class="symbol"><UniIcons :type="item.icon" size="21" color="currentColor"/></view>
+              <text class="row-name">{{item.title}}</text><text class="caption">{{item.desc}}</text>
             </view>
           </view>
+          <view id="theme-trigger" class="theme-trigger surface" role="button" tabindex="0" :aria-label="'更改外观主题，当前'+themeDef.name"
+            @click="openTheme" @keydown.enter.prevent="openTheme" @keydown.space.prevent="openTheme">
+            <view><text class="row-name">外观主题</text><text class="caption">{{ themeDef.name }}</text></view>
+            <view class="palette" aria-hidden="true"><view v-for="(c,index) in themeDef.swatch" :key="index" :style="{background:c}" /></view>
+            <text>更改 ›</text>
+          </view>
         </view>
-        <text class="theme-note">主题同时作用于地球、地图与插画；未上线的主题会显示「敬请期待」。</text>
+        <view>
+          <text class="section-label">账号与设置</text>
+          <view class="surface settings">
+            <view v-for="item in settings" :key="item.key" class="setting" role="button" tabindex="0"
+              :aria-expanded="section===item.key" @click="toggleSection(item.key)"
+              @keydown.enter.prevent="toggleSection(item.key)" @keydown.space.prevent="toggleSection(item.key)">
+              <UniIcons :type="item.icon" size="20" color="currentColor"/>
+              <view class="setting-copy"><text class="row-name">{{ item.title }}</text><text class="caption">{{item.desc}}</text></view>
+              <view v-if="!loggedIn && item.key!=='privacy'" class="lock"><UniIcons type="locked" size="14" color="currentColor"/>需登录</view>
+              <text class="arrow">{{section===item.key?'−':'›'}}</text>
+            </view>
+            <view class="setting"><UniIcons type="info" size="20" color="currentColor"/><text class="setting-copy row-name">关于与版本</text><text class="caption">{{ version }}</text></view>
+          </view>
+        </view>
       </view>
-    </view>
-
-    <!-- 未登录：居中玻璃卡，桌面左右分栏 -->
-    <view v-if="!loggedIn" id="sec-auth" class="auth-wrap">
+      <view v-if="section" id="settings-detail" class="detail">
+        <view class="detail-head">
+          <text>{{ section==='auth' ? (requested ? '登录后可管理'+sectionTitle(requested) : '登录或注册') : sectionTitle(section) }}</text>
+          <view class="collapse" role="button" tabindex="0" @click="closeSection" @keydown.enter.prevent="closeSection" @keydown.space.prevent="closeSection">{{ section==='auth'?'取消':'收起' }}</view>
+        </view>
+    <view v-if="!loggedIn && section==='auth'" id="sec-auth" class="auth-wrap">
       <AppCard class="auth-card">
         <view class="auth-grid">
           <view class="auth-aside">
-            <text class="auth-eyebrow">TRAILHEAD ACCOUNT</text>
+            <text class="auth-eyebrow">邮箱账号</text>
             <text class="auth-title">随时接着上一次探索</text>
             <view class="auth-points">
               <text class="bullet-item">· 验证码 {{ Math.round(codeTtl / 60) || 10 }} 分钟内有效，60 秒后可重新发送。</text>
@@ -165,7 +83,7 @@
             <view class="field">
               <text class="field-label">邮箱</text>
               <wd-input
-                v-model="form.email"
+                v-model="form.email" class="email-field" :focus="emailFocus"
                 type="text"
                 aria-label="邮箱"
                 placeholder="name@example.com"
@@ -195,6 +113,7 @@
                 </AppButton>
               </view>
               <text v-if="fieldErrors.code" class="field-error">{{ fieldErrors.code }}</text>
+              <text v-if="initialized && !auth.devMode && !auth.smtpConfigured" class="field-error">邮箱验证暂不可用</text>
               <view v-if="auth.devMode" class="dev-box">
                 <AppNotice
                   tone="warn"
@@ -259,9 +178,7 @@
         </view>
       </AppCard>
     </view>
-
-    <!-- 已登录：资料、设备、多端矩阵、AI 模型配置、危险区 -->
-    <view v-else class="account-layout">
+    <view v-if="loggedIn && section==='account'" id="sec-account" class="account-layout">
       <AppCard>
         <SectionTitle icon="person" title="当前账号" />
         <view class="profile-grid">
@@ -344,7 +261,46 @@
           </AppCard>
         </view>
       </AppCard>
+      <AppCard class="account-danger">
+        <view class="card-head">
+          <SectionTitle icon="info" title="账号注销" />
+          <AppButton variant="ghost" size="sm" :icon="dangerOpen ? 'arrow-up' : 'arrow-down'" :aria-expanded="dangerOpen" @click="toggleDanger">{{ dangerOpen ? '收起' : '展开注销账号' }}</AppButton>
+        </view>
+        <view v-if="dangerOpen" class="danger-body">
+          <AppNotice tone="danger" text="注销将永久删除账号及其名下的装备账本、行程与复盘、足垫记录和 AI 模型配置，无法恢复。需输入当前密码并二次确认。" />
+          <view class="field">
+            <text class="field-label">当前密码（用于确认注销）</text>
+            <wd-input
+              v-model="deletePassword"
+              type="text"
+              aria-label="当前密码（用于确认注销）"
+              :show-password="true"
+              placeholder="输入当前密码"
+              :maxlength="128"
+              clearable
+            />
+          </view>
+          <text v-if="deleteError" class="field-error">{{ deleteError }}</text>
+          <view class="danger-actions">
+            <AppButton
+              variant="danger"
+              size="md"
+              icon="trash"
+              :loading="deleting"
+              loading-text="注销中…"
+              @click="doDeleteAccount"
+            >注销账号</AppButton>
+          </view>
+        </view>
+        <text v-else class="tiny muted">折叠区：注销账号需输入密码并二次确认，删除后数据不可恢复。</text>
+      </AppCard>
 
+      <view class="sign-out">
+          <AppButton variant="ghost" size="md" icon="back" :loading="loggingOut" loading-text="退出中…" @click="doLogout">退出登录</AppButton>
+
+      </view>
+    </view>
+    <view v-if="loggedIn && section==='llm'" class="account-layout">
       <AppCard id="sec-llm">
         <view class="card-head">
           <SectionTitle icon="settings" title="AI 模型配置（Agent）" />
@@ -443,60 +399,64 @@
         <view v-if="llm.testMessage" class="status-slot"><AppNotice tone="ok" :text="llm.testMessage" /></view>
         <view v-if="llm.testError" class="status-slot"><AppNotice tone="danger" :text="llm.testError" /></view>
       </AppCard>
-
-      <AppCard class="account-danger">
-        <view class="card-head">
-          <SectionTitle icon="info" title="账号注销" />
-          <AppButton variant="ghost" size="sm" :icon="dangerOpen ? 'arrow-up' : 'arrow-down'" :aria-expanded="dangerOpen" @click="toggleDanger">{{ dangerOpen ? '收起' : '展开注销账号' }}</AppButton>
-        </view>
-        <view v-if="dangerOpen" class="danger-body">
-          <AppNotice tone="danger" text="注销将永久删除账号及其名下的装备账本、行程与复盘、足垫记录和 AI 模型配置，无法恢复。需输入当前密码并二次确认。" />
-          <view class="field">
-            <text class="field-label">当前密码（用于确认注销）</text>
-            <wd-input
-              v-model="deletePassword"
-              type="text"
-              aria-label="当前密码（用于确认注销）"
-              :show-password="true"
-              placeholder="输入当前密码"
-              :maxlength="128"
-              clearable
-            />
-          </view>
-          <text v-if="deleteError" class="field-error">{{ deleteError }}</text>
-          <view class="danger-actions">
-            <AppButton
-              variant="danger"
-              size="md"
-              icon="trash"
-              :loading="deleting"
-              loading-text="注销中…"
-              @click="doDeleteAccount"
-            >注销账号</AppButton>
-          </view>
-        </view>
-        <text v-else class="tiny muted">折叠区：注销账号需输入密码并二次确认，删除后数据不可恢复。</text>
-      </AppCard>
-
+    </view>
+    <view v-if="section==='privacy'" class="account-layout">
       <AppCard id="sec-privacy">
         <SectionTitle icon="locked" title="隐私与边界" />
         <view class="bullet-list">
           <text class="bullet-item">· 仅在你主动提交时保存账号、装备、行程与模拟足垫记录；不采集真实位置轨迹与原始压力波形。</text>
-          <text class="bullet-item">· 验证码 10 分钟内有效。可在设备列表中退出其他设备。</text>
+          <text class="bullet-item">· 验证码 {{ Math.round(codeTtl / 60) || 10 }} 分钟内有效。可在设备列表中退出其他设备。</text>
           <text class="bullet-item">· 平台是行前规划与安全辅助工具，不是医疗器械、导航或救援机构；天气与开放状态请以官方为准。</text>
         </view>
       </AppCard>
     </view>
+      </view>
+    </view>
 
+    <!-- 主题选择 Sheet：即时切换并保存（登录同步账号偏好） -->
+    <view v-if="themeSheet" class="theme-overlay" @click.self="closeDialog()">
+      <view class="theme-sheet" role="dialog" aria-modal="true" @keydown.esc.prevent="closeDialog" @keydown.tab="trapFocus" aria-label="外观主题">
+        <view class="theme-head">
+          <text class="theme-title">选择外观主题</text>
+          <view class="theme-close" @keydown.space.prevent="closeDialog" role="button" tabindex="0" aria-label="关闭主题选择" @click="closeDialog()" @keydown.enter.prevent="closeDialog()">关闭</view>
+        </view>
+        <view class="theme-grid">
+          <view
+            v-for="item in themeList" :key="item.id" class="theme-card"
+            :class="{ on: item.id === themeState.id, coming: item.status !== 'ready' }"
+            role="button" tabindex="0" :aria-disabled="item.status !== 'ready'"
+            :aria-label="item.name + (item.status === 'ready' ? '' : '（敬请期待）')"
+            @keydown.space.prevent="pickTheme(item)" @click="pickTheme(item)" @keydown.enter.prevent="pickTheme(item)"
+          >
+            <view class="theme-card-top">
+              <view class="theme-globe" :style="{ background: 'radial-gradient(circle at 35% 32%, ' + item.globe.oceanLight + ', ' + item.globe.oceanDeep + ' 68%)', borderColor: item.globe.ink }">
+                <view class="theme-globe-land" :style="{ background: item.globe.landDark }" />
+              </view>
+              <view class="theme-swatches"><view v-for="c in item.swatch" :key="c" class="mine-swatch" :style="{ background: c }" /></view>
+            </view>
+            <text class="theme-name">{{ item.name }}</text>
+            <text class="theme-en">{{ item.enName }}</text>
+            <view class="theme-tags">
+              <text class="theme-tag">{{ item.mode === 'dark' ? '暗色' : '浅色' }}</text>
+              <text v-if="item.id === themeState.id" class="theme-tag on">当前使用</text>
+              <text v-else-if="item.status !== 'ready'" class="theme-tag coming-tag">敬请期待</text>
+            </view>
+          </view>
+        </view>
+        <text class="theme-note">主题同时作用于地球、地图与插画；未上线的主题会显示「敬请期待」。</text>
+      </view>
+    </view>
     <view style="height: 24px" />
   </PageShell>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
-import { onShow } from '@dcloudio/uni-app';
+import { computed, nextTick, provide, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { onBackPress, onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
-import PageHeader from '@/components/ui/PageHeader.vue';
+// @ts-ignore uni-app 编译器解析 uni-ui 组件
+import UniIcons from '@dcloudio/uni-ui/lib/uni-icons/uni-icons.vue'
+import { demoEnabled } from '@/demo/demo-panel'
 import SectionTitle from '@/components/ui/SectionTitle.vue';
 import AppCard from '@/components/ui/AppCard.vue';
 import AppButton from '@/components/ui/AppButton.vue';
@@ -512,12 +472,13 @@ import {
   requestCode, resetPassword, revokeDevice, saveLlmConfig, testLlmConfig, updateMe,
 } from '@/api';
 import { FEATURE_LABELS, detectPlatform, PLATFORM_LABELS } from '@/config/platforms';
+import {permissions} from '@/api/review'
 import { clearSession, consumeDemoResetNotice, restoreSession, session, setSession } from '@/store/session';
 import { consumeDirty, markDirty } from '@/store/dirty';
 import { uiState } from '@/store/ui-state';
 import { THEMES, getTheme } from '@/theme/themes';
 import { setTheme, themeState } from '@/store/theme';
-import { navigateSafe } from '@/services/nav';
+import { ACCOUNT_PATH, normalizeHashPath, navigateSafe, accountDestination, type AccountSection } from '@/services/nav';
 import type { ThemeDefinition } from '@/types';
 import type { AuthResponse, LLMConfigResponse, PlatformInfo, SessionInfo } from '@/types';
 
@@ -566,17 +527,91 @@ function goMyGear(): void {
 function goInsole(): void {
   navigateSafe('/pages/insole/insole');
 }
-/** 滚动到指定设置分组；未登录时引导到登录区（不自动发送验证码） */
-function goSection(key: 'llm' | 'account' | 'privacy'): void {
-  if (!loggedIn.value) {
-    if (key !== 'privacy') showToast('登录后可修改该设置', 'info');
-    const target = document.getElementById('sec-auth');
-    if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    return;
-  }
-  const target = document.getElementById(`sec-${key}`);
-  if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+const demo=import.meta.env.DEV && demoEnabled()
+const shortcuts=[
+  {title:'我的路线',icon:'map',desc:'收藏与已保存方案',open:goMyRoutes},
+  {title:'我的装备',icon:'gear',desc:'装备台账与更换提醒',open:goMyGear},
+  {title:'行程与复盘',icon:'calendar',desc:'对照计划与实际行程',open:goTrips},
+  {title:'足垫数据',icon:'heart',desc:'模拟数据 · 非医疗用途',open:goInsole},
+]
+const settings=[
+  {key:'llm',icon:'settings',title:'AI 模型配置',desc:'平台默认或自定义模型'},
+  {key:'account',icon:'person',title:'账号与安全',desc:'昵称、设备与登录管理'},
+  {key:'privacy',icon:'locked',title:'隐私与边界',desc:'数据用途与服务说明'},
+] as const
+const maskedEmail=computed(()=>{
+  const [user,host]=session.user?.email?.split('@') || []
+  return user && host ? user.slice(0,1)+'***@'+host : '邮箱未设置'
+})
+const section=ref<AccountSection>()
+const requested=ref<AccountSection>()
+const emailFocus=ref(false)
+function sectionTitle(key:AccountSection){
+  return settings.find(item=>item.key===key)?.title
 }
+function closeSection(){
+  section.value=requested.value=undefined
+  emailFocus.value=false
+  devCode.value=llm.apiKey=''
+  form.password=form.code=deletePassword.value=''
+  dangerOpen.value=false
+}
+function toggleSection(key:AccountSection){
+  if(section.value===key) closeSection()
+  else goSection(key)
+}
+async function goSection(key:AccountSection){
+  const target=accountDestination(key,loggedIn.value)
+  requested.value=target!==key && target==='auth' ? key : undefined
+  if(target==='auth') switchTab('login')
+  if(section.value!==target){
+    devCode.value=llm.apiKey=''
+    form.password=form.code=deletePassword.value=''
+    dangerOpen.value=false
+  }
+  section.value=target
+  emailFocus.value=false
+  await nextTick()
+  if(section.value!==target) return
+  // #ifdef H5
+  requestAnimationFrame(()=>{
+    if(section.value!==target) return
+    const detail=document.getElementById('settings-detail')
+    detail?.scrollIntoView({block:'start'})
+    if(target==='auth') detail?.querySelector<HTMLInputElement>('.email-field input')?.focus({preventScroll:true})
+  })
+  // #endif
+  // #ifndef H5
+  uni.pageScrollTo({selector:'#settings-detail',offsetTop:-84,duration:0})
+  emailFocus.value=target==='auth'
+  // #endif
+}
+function openTheme(){
+  themeSheet.value=true
+  // #ifdef H5
+  nextTick(()=>document.querySelector<HTMLElement>('.theme-close')?.focus())
+  // #endif
+}
+function closeDialog(){
+  if(!themeSheet.value) return false
+  themeSheet.value=false
+  // #ifdef H5
+  nextTick(()=>document.getElementById('theme-trigger')?.focus())
+  // #endif
+  return true
+}
+function trapFocus(event:KeyboardEvent){
+  // #ifdef H5
+  const nodes=document.querySelectorAll<HTMLElement>('.theme-sheet [tabindex="0"]')
+  const first=nodes[0],last=nodes[nodes.length-1]
+  if(document.activeElement===(event.shiftKey?first:last)){
+    event.preventDefault()
+    ;(event.shiftKey?last:first)?.focus()
+  }
+  // #endif
+}
+provide('account-actions',{login:()=>goSection('auth'),closeDialog})
 const initialized = ref(false);
 const currentPlatform = detectPlatform();
 const tab = ref<AuthTab>('login');
@@ -690,11 +725,17 @@ function startCooldown(seconds: number): void {
 }
 
 /* —— 派生状态 —— */
+const canReview=ref(false)
+async function checkReview(){
+  const token=session.token
+  canReview.value=false
+  if(!token || demo)return
+  try{const access=await permissions();canReview.value=session.token===token && !!access.role}catch{ /* 普通账号无入口 */ }
+}
+watch(()=>session.token,checkReview)
+onShow(checkReview)
 const loggedIn = computed(() => Boolean(session.token && session.user));
-const smtpStatusLabel = computed(() => {
-  if (auth.devMode) return '演示模式';
-  return auth.smtpConfigured ? '邮箱验证可用' : '邮箱验证暂不可用';
-});
+
 const purpose = computed<Purpose>(() => (tab.value === 'register' ? 'register' : tab.value === 'reset' ? 'reset' : 'login'));
 const emailValid = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()));
 const showCodeField = computed(() => tab.value === 'register' || tab.value === 'reset' || (tab.value === 'login' && loginMethod.value === 'code'));
@@ -812,7 +853,7 @@ async function sendCode(): Promise<void> {
     codeTtl.value = res.expiresIn || codeTtl.value;
     startCooldown(res.resendAfter || 60);
     infoMessage.value = `${res.message || '验证码已发送'}（${res.expiresIn} 秒内有效）`;
-    if (res.devCode && auth.devMode) devCode.value = res.devCode;
+    if (res.devCode && auth.devMode && section.value==='auth') devCode.value = res.devCode;
   } catch (err) {
     const wrapped = err as Error & { status?: number; retryAfter?: number };
     if (wrapped.status === 429 && wrapped.retryAfter) {
@@ -869,7 +910,10 @@ async function submit(): Promise<void> {
 }
 
 async function onAuthed(res: AuthResponse, message: string): Promise<void> {
+  const destination=requested.value
   setSession(res);
+  closeSection()
+  if(destination) void goSection(destination)
   nickname.value = res.user.nickname || '';
   form.password = '';
   form.code = '';
@@ -1005,6 +1049,7 @@ async function doLogout(): Promise<void> {
     // 即使服务端失败也清理本地会话
   }
   clearSession();
+  closeSection()
   devices.value = [];
   nickname.value = '';
   deletePassword.value = '';
@@ -1063,6 +1108,7 @@ async function doDeleteAccount(): Promise<void> {
   try {
     await deleteAccount(deletePassword.value);
     clearSession();
+    closeSection()
     devices.value = [];
     nickname.value = '';
     deletePassword.value = '';
@@ -1167,8 +1213,28 @@ async function resetLlm(): Promise<void> {
   }
 }
 
+let focusAuth=false
+onLoad(options=>{ focusAuth=options?.focus==='auth' })
+// H5 在同一路径复用页面实例。按本次实际链接重读入口，不沿用上次展开的表单。
+function handleEntry(){
+  // #ifdef H5
+  if(normalizeHashPath(location.hash)!==ACCOUNT_PATH){
+    closeSection()
+    themeSheet.value=false
+    return
+  }
+  focusAuth=new URLSearchParams(location.hash.split('?')[1] || '').get('focus')==='auth'
+  // #endif
+  if(!focusAuth) return
+  focusAuth=false
+  void goSection('auth')
+}
 onMounted(async () => {
   restoreSession();
+  // #ifdef H5
+  window.addEventListener('hashchange',handleEntry)
+  // #endif
+  handleEntry()
   restoreCooldown();
   startTick();
   if (consumeDemoResetNotice()) showToast('演示数据已重置，请重新登录', 'info');
@@ -1192,18 +1258,15 @@ onMounted(async () => {
 
 onShow(() => {
   if (initialized.value && consumeDirty('account')) void loadAccountData();
-  // 从论坛游客空态「登录后发帖」跳入时，把已有登录表单滚到可见位置（不自动发送验证码）
-  // #ifdef H5
-  if (typeof window !== 'undefined' && /[?&]focus=auth/.test(window.location.hash || '')) {
-    setTimeout(() => {
-      const el = document.getElementById('sec-auth');
-      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
-  }
+  // #ifndef H5
+  if(initialized.value) handleEntry()
   // #endif
-});
-
+})
+onBackPress(()=>closeDialog())
 onUnmounted(() => {
+  // #ifdef H5
+  window.removeEventListener('hashchange',handleEntry)
+  // #endif
   if (tickTimer) {
     clearInterval(tickTimer);
     tickTimer = null;
@@ -1545,23 +1608,55 @@ onUnmounted(() => {
 </style>
 
 <style scoped>
-/* v0.4 我的 / 设置列表与主题选择面板 */
-/* v0.9：登录卡、设置卡与已登录布局统一 960px 容器，左右边缘对齐 */
-.mine-settings { display: flex; flex-direction: column; gap: 0; padding: 6px 8px !important; margin: 0 auto 16px; width: 100%; max-width: 960px; box-sizing: border-box; }
-.mine-section-label { font-size: 11px; font-weight: 600; letter-spacing: .12em; color: var(--he-color-muted); padding: 8px 10px 2px; text-transform: uppercase; }
-.mine-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; border-radius: 14px; cursor: pointer; flex-wrap: wrap; }
-.mine-row + .mine-row { /* 分隔线统一实线发丝线（去掉 dashed 混用） */ border-top: 1px solid var(--he-line); }
-.mine-row-static { cursor: default; }
-.mine-row:focus-visible, .theme-card:focus-visible, .theme-close:focus-visible { outline: 3px solid var(--he-color-caution); outline-offset: 2px; }
-.mine-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mine-row-title { font-size: 14.5px; font-weight: 700; color: var(--he-color-text); }
-.mine-row-desc { font-size: 12px; font-weight: 500; color: var(--he-color-muted); line-height: 1.5; text-wrap: pretty; }
-.mine-swatches { display: flex; gap: 5px; flex: none; align-items: center; }
-.mine-swatch { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--he-color-border); box-sizing: border-box; }
-/* 当前主题色板加 2px 墨线选中环（不只靠文字） */
-.mine-swatch.is-current { outline: 2px solid var(--he-color-border); outline-offset: 2px; }
-.mine-row-go { font-size: 13px; font-weight: 700; color: var(--he-link); flex: none; min-height: 44px; display: inline-flex; align-items: center; }
-.mine-row-meta { font-size: 12px; font-weight: 600; color: var(--he-color-muted); flex: none; }
+.personal{padding:24px 0 12px;color:var(--he-color-text);font-size:14px;line-height:1.5}
+.identity,.setting,.theme-trigger,.detail-head{display:flex;align-items:center;gap:12px}
+.identity,.detail-head{justify-content:space-between}
+.identity{margin-bottom:24px}
+.heading{display:flex;align-items:center;gap:10px;font-size:28px;line-height:1.3;font-weight:800}
+.identity-note,.caption,.env{display:block;color:var(--he-color-muted);overflow-wrap:anywhere;font-weight:500}
+.identity-note{margin-top:6px}
+.env,.caption,.lock{font-size:13px}
+.dashboard{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.section-label{display:block;font-size:17px;font-weight:800;margin-bottom:12px}
+.surface{background:var(--he-color-panel);border:1px solid var(--he-line);border-radius:18px;box-shadow:0 3px 10px #14261c06}
+.shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.quick{display:flex;flex-direction:column;align-items:flex-start;padding:16px;gap:4px}
+.symbol{display:grid;place-items:center;width:36px;height:36px;background:var(--he-color-soft-accent);border-radius:12px;margin-bottom:4px}
+.row-name{display:block;font-weight:750;font-size:16px}
+.theme-trigger{margin-top:12px;padding:16px;font-weight:700}
+.theme-trigger>view:first-child,.setting-copy{flex:1;min-width:0}
+.palette,.theme-swatches{display:flex;border-radius:6px;overflow:hidden;border:1px solid var(--he-line)}
+.palette>view,.mine-swatch{width:16px;height:18px}
+.settings{padding:0 18px}
+.setting{min-height:68px;padding:12px 0;box-sizing:border-box}
+.setting+.setting{border-top:1px solid var(--he-line)}
+.setting .caption{margin-top:3px}
+.lock{display:flex;gap:4px;align-items:center;color:var(--he-color-muted)}
+.arrow{font-size:22px}
+.personal [role=button]{cursor:pointer}
+.personal [role=button]:focus-visible,.theme-card:focus-visible,.theme-close:focus-visible{outline:3px solid var(--he-color-caution);outline-offset:2px}
+.quick:hover,.setting[role=button]:hover,.theme-trigger:hover{background:var(--he-color-surface)}
+.detail{margin:20px auto 0;max-width:960px}
+.detail-head{font-size:17px;font-weight:750;margin-bottom:8px}
+.collapse{min-width:44px;line-height:44px;text-align:center;font-size:14px}
+.sign-out{text-align:right}
+.personal .detail :deep(.app-card){border-width:1px!important;box-shadow:none!important;border-radius:18px!important}
+@media(max-width:900px){
+ .personal{padding-top:14px}
+ .heading{font-size:24px}
+ .identity{margin-bottom:16px}
+ .identity-note{font-size:13px}
+ .dashboard{grid-template-columns:minmax(0,1fr);gap:16px}
+ .quick{padding:12px;gap:3px}
+ .row-name{font-size:15px}
+ .caption,.lock{font-size:12px}
+ .section-label{margin-bottom:8px}
+ .theme-trigger{padding:12px}
+ .setting{gap:8px}
+ .settings{padding:0 12px}
+ .detail{margin-top:12px}
+}
+@media(max-width:359px){.shortcuts{grid-template-columns:1fr}.theme-trigger{flex-wrap:wrap}.palette{order:3}.identity{flex-wrap:wrap}}
 .theme-overlay { position: fixed; inset: 0; z-index: 120; background: rgba(10, 20, 15, 0.5); display: flex; align-items: flex-end; justify-content: center; padding: 20px 12px calc(16px + var(--syz-safe-bottom)); box-sizing: border-box; }
 .theme-sheet { width: min(860px, 100%); max-height: 86vh; overflow-y: auto; background: var(--he-color-panel); color: var(--he-color-text); border: 2.5px solid var(--he-color-border); border-radius: 26px; box-shadow: 6px 6px 0 var(--pop-ink); padding: 16px; box-sizing: border-box; }
 .theme-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }

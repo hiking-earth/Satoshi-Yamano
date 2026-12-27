@@ -27,6 +27,12 @@
       @touchend="end"
       @touchcancel="cancel"
     />
+    <!-- #ifdef H5 -->
+    <view role="button" tabindex="0" data-kbd-own="true" v-for="pin in visiblePins" :key="pin.id" class="anchor-key"
+      :style="{left:pin.x+'px',top:pin.y+'px'}" :aria-label="pinLabel(pin.id)"
+      @keydown.enter.prevent="emit('select',pin.id)" @keydown.space.prevent="emit('select',pin.id)"
+      @focus="hoverId=pin.id" @blur="hoverId=''" @click="emit('select',pin.id)" />
+    <!-- #endif -->
     <view class="globe-tools" role="group" aria-label="地球缩放控制">
       <view class="zoom-btn globe-zoom" role="button" data-kbd-own="true" tabindex="0" aria-label="放大地球" @click="zoomBy(1.12)" @keydown.enter.prevent="zoomBy(1.12)" @keydown.space.prevent="zoomBy(1.12)">
         <UniIcons type="plus" :size="18" color="#14261C" />
@@ -38,7 +44,7 @@
         <UniIcons type="refreshempty" :size="16" color="#14261C" />
       </view>
     </view>
-    <view class="globe-hint" aria-hidden="true"><text>拖动地球 · 点选路线</text></view>
+    <view v-if="hoverId" class="globe-hint" aria-hidden="true"><text>{{ pinLabel(hoverId) || '拖动地球 · 点选路线' }}</text></view>
     <text class="globe-credit">扁平示意地球 · 非精确地图</text>
   </view>
 </template>
@@ -54,7 +60,7 @@ import { globePoint, globeTouchDistance, hitGlobePin } from './globe-input';
 import { globeZoomSignal, globeZoomFactor } from '@/services/globe-control';
 
 const props = withDefaults(defineProps<{
-  routes: { id: string; center: [number, number]; risk?: string }[];
+  routes: { id: string; name?:string; region?:string; count?:number; center: [number, number]; risk?: string }[];
   selectedId?: string;
   pageScrollTop?: number;
   maxDiameter?: number;
@@ -105,7 +111,12 @@ let inertiaRaf = 0;
 let pulseRaf = 0;
 let idleRaf = 0;
 let flight = 0;
-let hoverId = '';
+const hoverId = ref('')
+const visiblePins = ref<{id:string;x:number;y:number}[]>([])
+const pinLabel=(id:string)=>{
+  const route=props.routes.find(r=>r.id===id)
+  return [route?.name,route?.region].filter(Boolean).join(' · ')
+}
 let targetZoom = 1;
 
 const born = Date.now();
@@ -204,7 +215,7 @@ function move(e: any): void {
   schedule();
 }
 function cancel(): void {
-  hoverId = '';
+  hoverId.value = '';
   touch = null; origin = null; pinch = 0;
   finishGesture();
 }
@@ -212,10 +223,7 @@ function end(e: any): void {
   if (!moved && touch) {
     const p = point(e, true);
     const hit = p && hitGlobePin(hits, p);
-    if (hit && hit.id === props.selectedId) {
-      const route = props.routes.find(item => item.id === hit.id);
-      if (route) glide(...route.center, 1.05, true);
-    } else if (hit) emit('select', hit.id);
+    if (hit) emit('select', hit.id);
   }
   cancel();
 }
@@ -251,7 +259,7 @@ function mouseMove(e: any): void {
   if (e.buttons === 1) { move(e); return; }
   const pt = point(e);
   const id = pt && hitGlobePin(hits, pt)?.id || '';
-  if (id !== hoverId) { hoverId = id; drawOverlay(); }
+  if (id !== hoverId.value) { hoverId.value = id; drawOverlay(); }
 }
 function wheel(e: any): void {
   e.preventDefault?.();
@@ -336,10 +344,10 @@ function ensurePhotoCanvas(): CanvasRenderingContext2D | null {
 
 function geometry() {
   const h = height.value;
-  const cx = width / 2;
+  const cx = (width-42) / 2;
   const cy = h * 0.47;
   // 纹理与锚点共用半径，底部预留缩放控件空间。
-  const r = Math.min(width * 0.39, h * 0.405, props.maxDiameter / 2) * zoom;
+  const r = Math.min((width-68) * 0.46, (h-32) * 0.46, props.maxDiameter / 2) * zoom;
   return { cx, cy, r, h };
 }
 
@@ -417,11 +425,14 @@ function drawOverlay(): void {
   if (selectedPoint) kept.push(selectedPoint);
   for (const item of points) {
     if (item.route.id === props.selectedId) continue;
-    if (kept.some((q) => Math.hypot(q.x - item.x, q.y - item.y) < 18 * scale)) continue;
+    if (kept.some((q) => Math.hypot(q.x - item.x, q.y - item.y) < 22 * scale)) continue;
     kept.push(item);
   }
   const drawOrder = kept.filter((p) => p.route.id !== props.selectedId).concat(kept.filter((p) => p.route.id === props.selectedId));
   hits = drawOrder.map(({ route, x, y }) => ({ id: route.id, x, y }));
+  // #ifdef H5
+  visiblePins.value=hits
+  // #endif
   // #ifdef H5
   {
     if (disposed) return;
@@ -447,7 +458,7 @@ function drawOverlay(): void {
         ? (selected ? '#2E9E6B' : '#2E9E6B')
         : (selected ? '#C6F36B' : route.risk === '高' ? '#E5484D' : '#FF6B3A');
       const intro = reduceMotion() ? 1 : Math.min(1, (now - born) / 360);
-      const rad = (selected ? 9 : 7.5) * scale * (route.id === hoverId ? 1.32 : 1) * (.65 + .35 * intro);
+      const rad = ((route.count || 0)>1 ? 11 : selected ? 9 : 7.5) * scale * (route.id === hoverId.value ? 1.32 : 1) * (.65 + .35 * intro);
       if (selected) {
         if (airWhite) {
           // 留白：选中项静态柔环（不无限呼吸），锚点绿点白边
@@ -483,6 +494,12 @@ function drawOverlay(): void {
       ctx.fillStyle = color; ctx.fill();
       ctx.lineWidth = (airWhite ? 2 : 2.2) * scale;
       ctx.strokeStyle = airWhite ? 'rgba(255,255,255,0.95)' : '#FFFDF7'; ctx.stroke();
+      if(route.count && route.count>1){
+        ctx.fillStyle=airWhite?'#fff':'#14261c'
+        ctx.font='bold '+Math.max(9,11*scale)+'px sans-serif'
+        ctx.textAlign='center'
+        ctx.fillText(String(route.count),x,y+3.5,rad*1.7)
+      }
     }
   }
   // #endif
@@ -492,12 +509,18 @@ function drawOverlay(): void {
   for (const { route, x, y } of drawOrder) {
     const selected = route.id === props.selectedId;
     ctx.beginPath();
-    ctx.arc(x, y, (selected ? 8 : 6.5) * scale, 0, Math.PI * 2);
+    ctx.arc(x, y, ((route.count || 0)>1 ? 11 : selected ? 8 : 6.5) * scale, 0, Math.PI * 2);
     ctx.setFillStyle(selected ? '#C6F36B' : '#FF6B3A');
     ctx.fill();
     ctx.setStrokeStyle('#FFFDF7');
     ctx.setLineWidth(2);
     ctx.stroke();
+    if(route.count && route.count>1){
+      ctx.setTextAlign('center')
+      ctx.setFontSize(10)
+      ctx.setFillStyle('#14261c')
+      ctx.fillText(String(route.count),x,y+3)
+    }
   }
   ctx.draw();
   // #endif
@@ -579,7 +602,15 @@ function idleLoop(_ts: number): void {
   idleRaf = frame(idleLoop);
 }
 
+let boundsObserver:ResizeObserver|undefined
 onMounted(async () => {
+  // #ifdef H5
+  const container=document.getElementById(id)?.closest('.globe-shell')
+  if(container && typeof ResizeObserver!=='undefined'){
+    boundsObserver=new ResizeObserver(resize)
+    boundsObserver.observe(container)
+  }
+  // #endif
   resize();
   uni.onWindowResize(resize);
   // #ifdef H5
@@ -609,6 +640,7 @@ onUnmounted(() => {
   if (pulseRaf) cancelFrame(pulseRaf);
   if (idleRaf) cancelFrame(idleRaf);
   if (rafHandle) cancelFrame(rafHandle);
+  boundsObserver?.disconnect()
   uni.offWindowResize(resize);
   // #ifdef H5
   if (nativeCanvas) {
@@ -621,10 +653,7 @@ onUnmounted(() => {
 });
 
 watch(() => props.routes, schedule, { deep: false });
-watch(() => props.selectedId, () => {
-  const route = props.routes.find((item) => item.id === props.selectedId);
-  if (route) glide(route.center[0], route.center[1], Math.max(1.04, Math.min(zoom, 1.45)), true);
-});
+watch(() => props.selectedId, schedule);
 // 外部相机缩放同步（MapStage 用单一虚拟缩放 z 驱动 3D 球）
 watch(() => props.zoomLevel, (z) => {
   if (typeof z !== 'number' || !Number.isFinite(z)) return;
@@ -683,4 +712,8 @@ defineExpose({
 @media (prefers-reduced-motion: reduce) {
   .earth-photo { transition: none; }
 }
+.anchor-key{position:absolute;z-index:4;transform:translate(-50%,-50%);pointer-events:none;width:24px;height:24px;border-radius:50%;background:transparent;padding:0}
+.anchor-key:after{border:0}
+.anchor-key:focus-visible{outline:3px solid var(--he-color-text)}
+.globe-hint{width:max-content;max-width:70%;top:12px;bottom:auto;white-space:normal;text-align:center;font-size:13px;box-shadow:none}
 </style>

@@ -2027,3 +2027,40 @@ input { font-size: 14px; }
   .app-btn-wrap, .app-chip, .wd-button, .wd-input, .he-input, .he-textarea, .agent-prompt, .sport-chip,
   [role="button"], [role="tab"], [role="link"] { scroll-margin-bottom: 104px; scroll-margin-top: 12px; }
 }
+
+/* 所有页面共用固定栏尺寸。正文仅由外壳避让一次，弹窗层级高于导航。 */
+.page-shell{--top-bar:76px;--bottom-bar:0px}
+.page-shell .app-nav{
+ position:fixed;inset:0 0 auto;z-index:90;box-sizing:border-box;
+ height:calc(var(--top-bar) + var(--syz-safe-top));padding:var(--syz-safe-top) max(24px,calc((100vw - 1456px)/2)) 0;
+ background:#f6f1e3;border-bottom:1px solid #14261c26;display:flex;align-items:center
+}
+.page-shell[data-theme="trail-neon"] .app-nav{background:#0b2017;border-color:#c9ff4f52}
+.page-shell .app-nav .ap-ava{width:44px!important;height:44px!important;box-sizing:border-box}
+.page-shell .app-nav .ap-ava.current{outline:2px solid var(--he-color-text);outline-offset:2px;border-color:transparent!important;box-shadow:none!important}
+.page-shell .app-nav .ap-login{background:transparent!important;color:var(--he-color-text)!important;box-shadow:none!important;border:0!important}
+.page-shell .app-nav .ap-login{display:inline-flex;justify-content:center;align-items:center;box-sizing:border-box;height:44px;min-width:44px}
+.page-shell .app-nav .nav-scroll{overflow:visible!important}
+.page-shell .app-nav .nav-row{justify-content:center;width:100%}
+.page-shell[data-theme="mist-mint"] .app-nav{background:#ecf8f4}
+.page-shell[data-theme="air-white"] .app-nav{background:#fff}
+@media(min-width:901px){.page-shell .app-nav .nav-scroll{display:flex;justify-content:center}}
+
+.page-shell .page-body{padding-bottom:24px!important}
+.page-shell [id]{scroll-margin-top:calc(var(--top-bar) + var(--syz-safe-top) + 8px)}
+@media(max-width:900px){
+ .page-shell{--top-bar:62px;--bottom-bar:calc(86px + var(--syz-safe-bottom))}
+ .page-shell .app-nav{padding:var(--syz-safe-top) 14px 0;justify-content:space-between;gap:4px!important}
+ .page-shell .app-nav .ap-nav-right{position:static;gap:8px}
+ .page-shell .app-nav .ap-login{padding:0 12px!important}
+ .page-shell .app-nav .nav-pills{margin:0}
+ .page-shell .app-nav .nav-scroll{position:fixed;left:8px!important;right:8px!important;width:auto!important;bottom:calc(10px + var(--syz-safe-bottom));overflow:hidden!important}
+ .page-shell .app-nav .nav-row{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));height:100%;gap:0!important}
+ .page-shell .app-nav .nav-item{width:100%!important;min-width:0!important;height:100%;padding:0!important;flex-direction:column}
+ .page-shell .app-nav.keyboard .nav-scroll{display:none}
+}
+
+/* 仅个人中心降低点阵密度，主题背景色仍由现有主题提供。 */
+.page-shell.account-page.app-page{background-image:radial-gradient(rgba(85,112,94,.07) 1px,transparent 1px)!important}
+.page-shell.account-page .page-body{max-width:1120px!important}
+@media(max-width:900px){.page-shell.account-page .page-body{padding-left:16px!important;padding-right:16px!important}}

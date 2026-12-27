@@ -15,7 +15,7 @@ from typing import Any
 
 from ..config import Settings
 from ..data import get_routes
-from . import community, dsh_runtime, gear_search, insole, ledger, llm_config, planner, weather
+from . import catalog, community, dsh_runtime, gear_search, insole, ledger, llm_config, planner, weather
 from .store import Store
 
 logger = logging.getLogger("shanyezhitu.agent")
@@ -96,9 +96,10 @@ async def _plan_tools(store: Store, settings: Settings, owner: str, message: str
     map_focus: dict[str, Any] | None = None
     brief = planner.normalize_brief(raw)
     trace.append({"tool": "parse_brief", "args": {"text": raw["query"]}, "summary": f"运动类型={brief.get('activity')}，时长={brief.get('hours')}h，体能={brief.get('fitness') or '未填写'}"})
-    filtered, note = planner._filter_routes(get_routes(), brief)
+    selection=catalog.candidates(settings.data_dir,raw)
+    filtered, note = planner._filter_routes(selection[0], brief)
     trace.append({"tool": "search_routes", "args": {"activity": brief.get("activity"), "placeHints": brief.get("placeHints")}, "summary": f"匹配候选 {len(filtered)} 条" + (f"；{note}" if note else "")})
-    plan = planner.build_plan(raw)
+    plan = catalog.make_plan(raw,selection)
     trace.append({"tool": "build_plan", "args": {"options": len(plan["options"])}, "summary": f"生成 {len(plan['options'])} 套方案，首选 {plan['options'][0]['route']['name'] if plan['options'] else '无'}"})
     if plan["options"]:
         top = plan["options"][0]
@@ -147,7 +148,7 @@ async def _plan_tools(store: Store, settings: Settings, owner: str, message: str
         lines.append("以上为行前参考，出发前请核对官方开放状态、天气与预约信息；平台不是导航或救援机构。")
         reply = "\n".join(lines)
     else:
-        reply = "当前条件不足或过严，暂时无法给出方案，请补充运动类型、可支配时长、体能自评和出发日期后重试。"
+        reply = plan.get("note") or "当前条件不足或过严，暂时无法给出方案，请补充运动类型、可支配时长、体能自评和出发日期后重试。"
     return reply, plan, trace, recommendations, map_focus
 
 
@@ -211,6 +212,11 @@ async def _combined_plan_gear(store: Store, settings: Settings, owner: str, mess
 
 async def _run_tools(store: Store, settings: Settings, owner: str, message: str, brief_override: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None, list[dict[str, Any]], dict[str, Any], dict[str, Any] | None]:
     empty = {"routes": [], "gear": []}
+    # 先识别用户点名的资料，避免天气、装备或组合意图替换成无关示例。
+    target={**(brief_override or {}),"query":message}
+    _,reason,hits=catalog.candidates(settings.data_dir,target)
+    if reason or hits:
+        return await _plan_tools(store, settings, owner, message, target)
     if _is_combined(message):
         # 组合意图优先：同一句同时规划路线与装备（路线卡 + 装备卡，各自落库去重）
         return await _combined_plan_gear(store, settings, owner, message, brief_override)
@@ -251,7 +257,9 @@ async def _run_tools(store: Store, settings: Settings, owner: str, message: str,
         gear_items = [ledger.enrich_gear(item) for item in store.list_records(owner, "gear")]
         route = _find_route(message)
         raw = {"activity": route["type"] if route else "徒步登山", "hours": 8, "fitness": "进阶"}
-        target = route or get_routes()[0]
+        if not route:
+            return "请先指定路线，才能核对装备清单。",None,trace,empty,None
+        target = route
         advice = planner.build_gear_list(target, planner.normalize_brief(raw))
         trace.append({"tool": "gear_ledger", "args": {"owner": owner}, "summary": f"账本 {len(gear_items)} 件装备"})
         trace.append({"tool": "gear_advice", "args": {"route": target["name"]}, "summary": f"清单 {advice['summary']['total']} 项，必备缺口 {advice['summary']['missingRequired']}"})
@@ -383,7 +391,10 @@ async def chat(
 ) -> dict[str, Any]:
     draft, plan, trace, recommendations, map_focus = await _run_tools(store, settings, owner, message, brief_override)
     user_llm = llm_config.get_secret_config(store, settings, user_id) if user_id else None
-    text, mode, model_or_note = await _llm_synthesize(settings, draft, trace, user_llm)
+    if plan is not None and not plan["options"]:
+        text, mode, model_or_note = "", "rule-agent", "资料不足，保留规则说明"
+    else:
+        text, mode, model_or_note = await _llm_synthesize(settings, draft, trace, user_llm)
     if text:
         reply, final_mode, model = text, mode or "rule-agent", model_or_note
         trace.append({"tool": "llm_summarize", "args": {"sdk": mode, "model": model_or_note}, "summary": f"由 {mode}（{model_or_note}）生成摘要，未改变规则结论"})

@@ -22,6 +22,7 @@ export const KNOWN_ROUTES: readonly string[] = [
   '/pages/forum/compose',
   '/pages/trip/detail',
   '/pages/account/account',
+  '/pages/admin/route-review',
   '/pages/not-found/index',
 ];
 
@@ -57,6 +58,7 @@ export function withQuery(path: string, params: Record<string, string | number |
 interface SyzHistoryState {
   syzNav?: boolean;
   depth?: number;
+  accountEntry?: number;
 }
 
 /** 当前历史项的站内深度（刷新后仍从 history.state 恢复） */
@@ -75,9 +77,12 @@ function pushHash(url: string): void {
   const targetHash = `#${normalized}`;
   if (window.location.hash === targetHash) return;
   const depth = currentDepth() + 1;
+  // 仅由本次页面运行中确认过的站内跳转生成返回凭据，刷新后自动失效。
+  const accountEntry = normalizeHashPath(url) === ACCOUNT_PATH && validAccountSource(location.hash)
+    ? rememberSource() : undefined;
   window.location.hash = targetHash;
   try {
-    window.history.replaceState({ syzNav: true, depth }, '', window.location.href);
+    window.history.replaceState({ syzNav: true, depth, accountEntry }, '', window.location.href);
   } catch {
     // 极少数环境不允许 replaceState 时仅失去站内深度标记，不影响页面渲染
   }
@@ -100,6 +105,10 @@ export function navigateSafe(url: string): void {
   return;
   // #endif
   // #ifndef H5
+  if (normalizeHashPath(url) === ACCOUNT_PATH) {
+    uni.navigateTo({ url });
+    return;
+  }
   const stackDepth = getCurrentPages().length;
   if (stackDepth >= 9) {
     uni.redirectTo({ url });
@@ -149,10 +158,78 @@ export function navigateBackSafe(fallbackUrl = '/pages/index/index'): void {
 let pendingQuery = '';
 export function startPlanning(text: string): void {
   pendingQuery = text.trim();
-  navigateSafe('/pages/plan/plan');
+  navigateSafe('/pages/index/index?mode=manual');
 }
 export function takePlanningQuery(): string {
   const text = pendingQuery;
   pendingQuery = '';
   return text;
+}
+
+export const ACCOUNT_PATH = '/pages/account/account'
+export type AccountSection = 'auth' | 'privacy' | 'account' | 'llm'
+export function accountDestination(key:AccountSection, loggedIn:boolean):AccountSection {
+  if(key==='privacy') return key
+  return loggedIn ? (key==='auth' ? 'account' : key) : 'auth'
+}
+export function validAccountSource(path?:string):boolean {
+  if(!path || !/^#?\/?pages\//.test(path)) return false
+  const route=normalizeHashPath(path)
+  return KNOWN_ROUTES.includes(route) && route!==ACCOUNT_PATH && route!=='/pages/not-found/index'
+}
+
+// #ifdef H5
+// 查询参数由浏览器的原历史项保留，不复制到账号 URL 或持久化存储。
+let entryNo=0
+const sources=new Map<number,{hash:string;scroll:number}>()
+function rememberSource(){
+  const id=++entryNo
+  sources.set(id,{hash:location.hash,scroll:window.scrollY})
+  if(id>50) sources.delete(id-50)
+  return id
+}
+function previousSource(){
+  const state=history.state as SyzHistoryState|null
+  if(!state?.syzNav || !state.accountEntry || history.length<2) return
+  const source=sources.get(state.accountEntry)
+  if(!source || !validAccountSource(source.hash)) return
+  // 支持 Navigation API 时再核对实际相邻项，避免来源被替换后误退。
+  const nav=(window as Window & {navigation?:{currentEntry?:{index:number};entries():{url?:string}[]}}).navigation
+  if(nav?.currentEntry){
+    const prior=nav.entries()[nav.currentEntry.index-1]?.url
+    if(prior!==location.href.split('#')[0]+source.hash) return
+  }
+  return source
+}
+// #endif
+export function canReturnFromAccount():boolean {
+  // #ifdef H5
+  return Boolean(previousSource())
+  // #endif
+  // #ifndef H5
+  const stack=getCurrentPages()
+  return validAccountSource(stack[stack.length-2]?.route)
+  // #endif
+}
+
+export function leaveAccount(){
+  if(!canReturnFromAccount()){
+    // #ifdef H5
+    replaceHash('/pages/index/index')
+    // #endif
+    // #ifndef H5
+    uni.redirectTo({url:'/pages/index/index'})
+    // #endif
+    return
+  }
+  // #ifdef H5
+  const source=previousSource()
+  window.addEventListener('popstate',()=>{
+    // 等待 uni-app 恢复原页面布局后再归位，期间已改道则放弃。
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(source && location.hash===source.hash) window.scrollTo(0,source.scroll)
+    }))
+  },{once:true})
+  // #endif
+  navigateBackSafe()
 }

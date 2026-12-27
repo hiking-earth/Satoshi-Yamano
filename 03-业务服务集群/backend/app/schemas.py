@@ -22,6 +22,7 @@ class ApiModel(BaseModel):
 
 
 class BriefInput(ApiModel):
+    route_id: str = Field(default="", max_length=80)
     query: str = Field(default="", max_length=300)
     activity: str = Field(default="不限", max_length=20)
     hours: float | None = None
@@ -136,6 +137,7 @@ class DeleteAccountInput(ApiModel):
 
 
 class AgentChatInput(ApiModel):
+    route_id: str = Field(default="", max_length=80)
     message: str = Field(min_length=1, max_length=500)
     brief: BriefInput | None = None
 

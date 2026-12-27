@@ -117,7 +117,7 @@ function goForum(): void {
   navigateSafe('/pages/forum/forum');
 }
 function goLogin(): void {
-  navigateSafe('/pages/account/account');
+  navigateSafe('/pages/account/account?focus=auth');
 }
 
 onLoad((options: Record<string, string> | undefined) => {

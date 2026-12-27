@@ -90,7 +90,7 @@ def create_user_route(store: Store, owner: str, data: dict[str, Any]) -> dict[st
     title = _clamp_text(data.get("title"), 100)
     if not title:
         raise ValueError("路线标题不能为空")
-    library_id = _clamp_text(data.get("libraryRouteId"), 80) if source == "favorite" else ""
+    library_id = _clamp_text(data.get("libraryRouteId"), 80) if source == "favorite" or str(data.get("libraryRouteId","")).startswith("ext-") else ""
     now = now_iso()
     if source == "favorite" and library_id:
         with closing(store._connect()) as conn:

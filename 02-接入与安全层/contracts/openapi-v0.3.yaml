@@ -28,6 +28,613 @@ tags:
 - name: account
 - name: agent
 paths:
+  /api/admin/route-reviews/me:
+    get:
+      tags:
+      - route-review
+      summary: 查询当前角色
+      operationId: identity_api_admin_route_reviews_me_get
+      responses:
+        '200':
+          description: 查询当前角色成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 参数或证据无效
+        '401':
+          description: 需要有效会话
+        '403':
+          description: 权限不足
+        '404':
+          description: 记录不存在
+        '409':
+          description: 版本或操作冲突
+        '422':
+          description: 请求校验失败
+      security:
+      - ReviewSession: []
+  /api/admin/route-reviews:
+    get:
+      tags:
+      - route-review
+      summary: 筛选审查队列与统计
+      operationId: queue_api_admin_route_reviews_get
+      parameters:
+      - name: section
+        in: query
+        required: false
+        schema:
+          enum:
+          - routes
+          - places
+          type: string
+          default: routes
+          title: Section
+      - name: batch
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Batch
+      - name: state
+        in: query
+        required: false
+        schema:
+          enum:
+          - ''
+          - pending
+          - working
+          - submitted
+          - returned
+          - approved
+          - rejected
+          - expired
+          - paused
+          - expiring
+          type: string
+          default: ''
+          title: State
+      - name: coordinate
+        in: query
+        required: false
+        schema:
+          enum:
+          - ''
+          - verified
+          - reference
+          - unavailable
+          type: string
+          default: ''
+          title: Coordinate
+      - name: track
+        in: query
+        required: false
+        schema:
+          enum:
+          - ''
+          - none
+          - gpsRecorded
+          - mappedGeometry
+          type: string
+          default: ''
+          title: Track
+      - name: planning
+        in: query
+        required: false
+        schema:
+          enum:
+          - ''
+          - 'yes'
+          - 'no'
+          type: string
+          default: ''
+          title: Planning
+      - name: reviewer
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Reviewer
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Since
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+          title: Limit
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Q
+      - name: group
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Group
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Kind
+      - name: capability
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Capability
+      - name: sport
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Sport
+      - name: source
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Source
+      - name: mapInfo
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Mapinfo
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Status
+      - name: region
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Region
+      - name: difficulty
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Difficulty
+      - name: hours
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Hours
+      - name: distance
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Distance
+      - name: entryType
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Entrytype
+      responses:
+        '200':
+          description: 筛选审查队列与统计成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 参数或证据无效
+        '401':
+          description: 需要有效会话
+        '403':
+          description: 权限不足
+        '404':
+          description: 记录不存在
+        '409':
+          description: 版本或操作冲突
+        '422':
+          description: 请求校验失败
+      security:
+      - ReviewSession: []
+  /api/admin/route-reviews/history:
+    get:
+      tags:
+      - route-review
+      summary: 分页查询操作记录
+      operationId: history_api_admin_route_reviews_history_get
+      parameters:
+      - name: record
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Record
+      - name: batch
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ''
+          title: Batch
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 20
+          title: Limit
+      responses:
+        '200':
+          description: 分页查询操作记录成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 参数或证据无效
+        '401':
+          description: 需要有效会话
+        '403':
+          description: 权限不足
+        '404':
+          description: 记录不存在
+        '409':
+          description: 版本或操作冲突
+        '422':
+          description: 请求校验失败
+      security:
+      - ReviewSession: []
+  /api/admin/route-reviews/{key}:
+    get:
+      tags:
+      - route-review
+      summary: 对比来源、草稿和生效版本
+      operationId: detail_api_admin_route_reviews__key__get
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key
+      - name: departure
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Departure
+      responses:
+        '200':
+          description: 对比来源、草稿和生效版本成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 参数或证据无效
+        '401':
+          description: 需要有效会话
+        '403':
+          description: 权限不足
+        '404':
+          description: 记录不存在
+        '409':
+          description: 版本或操作冲突
+        '422':
+          description: 请求校验失败
+      security:
+      - ReviewSession: []
+  /api/admin/route-reviews/{key}/draft:
+    put:
+      tags:
+      - route-review
+      summary: 保存分项草稿
+      operationId: draft_api_admin_route_reviews__key__draft_put
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: 保存分项草稿成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 参数或证据无效
+        '401':
+          description: 需要有效会话
+        '403':
+          description: 权限不足
+        '404':
+          description: 记录不存在
+        '409':
+          description: 版本或操作冲突
+        '422':
+          description: 请求校验失败
+      security:
+      - ReviewSession: []
+  /api/admin/route-reviews/{key}/preview:
+    post:
+      tags:
+      - route-review
+      summary: 预览变更和规划资格
+      operationId: preview_api_admin_route_reviews__key__preview_post
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: 预览变更和规划资格成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 参数或证据无效
+        '401':
+          description: 需要有效会话
+        '403':
+          description: 权限不足
+        '404':
+          description: 记录不存在
+        '409':
+          description: 版本或操作冲突
+        '422':
+          description: 请求校验失败
+      security:
+      - ReviewSession: []
+  /api/admin/route-reviews/{key}/decision:
+    post:
+      tags:
+      - route-review
+      summary: 执行单项审查决定
+      operationId: decision_api_admin_route_reviews__key__decision_post
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: 执行单项审查决定成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 参数或证据无效
+        '401':
+          description: 需要有效会话
+        '403':
+          description: 权限不足
+        '404':
+          description: 记录不存在
+        '409':
+          description: 版本或操作冲突
+        '422':
+          description: 请求校验失败
+      security:
+      - ReviewSession: []
+  /api/admin/route-reviews/{key}/undo:
+    post:
+      tags:
+      - route-review
+      summary: 撤销指定生效变更
+      operationId: undo_api_admin_route_reviews__key__undo_post
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: 撤销指定生效变更成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 参数或证据无效
+        '401':
+          description: 需要有效会话
+        '403':
+          description: 权限不足
+        '404':
+          description: 记录不存在
+        '409':
+          description: 版本或操作冲突
+        '422':
+          description: 请求校验失败
+      security:
+      - ReviewSession: []
+  /api/catalog:
+    get:
+      summary: 目录与示例分页，列表不含几何
+      parameters:
+        - {in: query, name: sport, schema: {type: string, enum: [hiking, mountaineering, trailRunning, cycling, driving, climbing, skiing, diving, surfing, otherWater, other]}}
+        - {in: query, name: source, schema: {type: string, enum: [demo, collected]}}
+        - {in: query, name: status, schema: {type: string, enum: [plan, pending]}}
+        - {in: query, name: entryType, schema: {type: string, enum: [shore, boat, both]}, description: 岸潜和船潜均包含双方式潜点}
+        - {in: query, name: mapInfo, schema: {type: string, enum: [track, point, demo, mappedGeometry, gpsRecorded]}}
+        - {in: query, name: region, schema: {type: string}}
+        - {in: query, name: difficulty, schema: {type: string}}
+        - {in: query, name: hours, schema: {type: string, enum: [short, medium, long]}}
+        - {in: query, name: distance, schema: {type: string, enum: [short, medium, long]}}
+        - {in: query, name: q, schema: {type: string}}
+        - {in: query, name: kind, schema: {type: string, enum: [route, itinerary, peak, crag, diveSite]}}
+        - {in: query, name: group, schema: {type: string, enum: [routes, land, dive]}}
+        - {in: query, name: capability, schema: {type: string, enum: [track, point, pending, plan]}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, default: 1}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: 按独立 ID 返回资料
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  page: {type: integer}
+                  limit: {type: integer}
+                  mapTotal: {type: integer}
+                  sports:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sport: {type: string}
+                        label: {type: string}
+                        count: {type: integer}
+                        kinds: {type: array, items: {type: string}}
+                  options:
+                    type: object
+                    properties:
+                      hours: {type: boolean}
+                      distance: {type: boolean}
+                      region: {type: array, items: {type: string}}
+                      difficulty: {type: array, items: {type: string}}
+                  items: {type: array, items: {$ref: '#/components/schemas/CatalogRow'}}
+  /api/catalog/points:
+    get:
+      summary: 视口内参考点聚合，每组保留成员 ID
+      parameters:
+        - {in: query, name: west, schema: {type: number, default: -180}}
+        - {in: query, name: east, schema: {type: number, default: 180}}
+        - {in: query, name: south, schema: {type: number, default: -90}}
+        - {in: query, name: north, schema: {type: number, default: 90}}
+        - {in: query, name: zoom, schema: {type: integer, minimum: 0, maximum: 20}}
+        - {in: query, name: sport, schema: {type: string, enum: [hiking, mountaineering, trailRunning, cycling, driving, climbing, skiing, diving, surfing, otherWater, other]}}
+        - {in: query, name: source, schema: {type: string, enum: [demo, collected]}}
+        - {in: query, name: status, schema: {type: string, enum: [plan, pending]}}
+        - {in: query, name: entryType, schema: {type: string, enum: [shore, boat, both]}, description: 岸潜和船潜均包含双方式潜点}
+        - {in: query, name: mapInfo, schema: {type: string, enum: [track, point, demo, mappedGeometry, gpsRecorded]}}
+        - {in: query, name: region, schema: {type: string}}
+        - {in: query, name: difficulty, schema: {type: string}}
+        - {in: query, name: hours, schema: {type: string, enum: [short, medium, long]}}
+        - {in: query, name: distance, schema: {type: string, enum: [short, medium, long]}}
+        - {in: query, name: q, schema: {type: string}}
+        - {in: query, name: kind, schema: {type: string}}
+        - {in: query, name: group, schema: {type: string}}
+        - {in: query, name: capability, schema: {type: string}}
+      responses:
+        '200': {description: matched 为总命中，mapTotal 为可定位数，total 为视口点数，items 每组含 lat、lon、members 数组}
+  /api/catalog/{record_id}:
+    get:
+      summary: 资料、来源、核验依据与简化分段
+      parameters:
+        - {in: path, name: record_id, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: item 包含目录字段、来源、核验依据和简化分段。潜点水况为来源资料。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item:
+                    allOf:
+                      - {$ref: '#/components/schemas/CatalogRow'}
+                      - type: object
+                        properties:
+                          visibilityMinM: {type: number}
+                          visibilityMaxM: {type: number}
+                          waterTempMinC: {type: number}
+                          waterTempMaxC: {type: number}
+                          current: {type: string}
+                          bestMonths: {type: array, items: {type: integer}}
+                          marineLife: {type: array, items: {type: string}}
+        '404': {description: ID 未收录}
   /api/health:
     get:
       tags:
@@ -826,6 +1433,7 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 500
+                routeId: {type: string, maxLength: 80}
                 brief:
                   $ref: '#/components/schemas/BriefInput'
       responses:
@@ -934,6 +1542,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 components:
+  securitySchemes:
+    ReviewSession:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   parameters:
     Id:
       in: path
@@ -961,6 +1574,222 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
+    Proof:
+      properties:
+        url:
+          type: string
+          maxLength: 1500
+          title: Url
+          default: ''
+        checkedAt:
+          type: string
+          title: Checkedat
+          default: ''
+        expiresAt:
+          type: string
+          title: Expiresat
+          default: ''
+        method:
+          type: string
+          title: Method
+          default: ''
+        license:
+          type: string
+          title: License
+          default: ''
+        authority:
+          type: string
+          title: Authority
+          default: ''
+        scope:
+          type: string
+          title: Scope
+          default: ''
+        name:
+          type: string
+          maxLength: 180
+          title: Name
+          default: ''
+        alias:
+          type: string
+          maxLength: 240
+          title: Alias
+          default: ''
+        region:
+          type: string
+          maxLength: 160
+          title: Region
+          default: ''
+        originalCrs:
+          type: string
+          title: Originalcrs
+          default: ''
+        role:
+          type: string
+          title: Role
+          default: ''
+        center:
+          anyOf:
+          - additionalProperties:
+              type: number
+            propertyNames:
+              enum:
+              - lat
+              - lon
+            type: object
+          - type: 'null'
+          title: Center
+        locationBasis:
+          type: string
+          title: Locationbasis
+          default: ''
+        trackKind:
+          type: string
+          enum:
+          - gpsRecorded
+          - mappedGeometry
+          title: Trackkind
+          default: gpsRecorded
+        objectId:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Objectid
+        version:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Version
+        expectedKm:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Expectedkm
+        segmentDays:
+          items:
+            type: integer
+          type: array
+          maxItems: 300
+          title: Segmentdays
+        format:
+          type: string
+          enum:
+          - gpx
+          - geojson
+          - json
+          - kml
+          title: Format
+          default: gpx
+        content:
+          type: string
+          maxLength: 524288
+          title: Content
+          default: ''
+        fields:
+          type: object
+          title: Fields
+        riskBasis:
+          type: string
+          title: Riskbasis
+          default: ''
+        activity:
+          type: string
+          title: Activity
+          default: ''
+        closedDates:
+          items:
+            type: string
+          type: array
+          maxItems: 366
+          title: Closeddates
+        closed:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Closed
+        conflict:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Conflict
+      additionalProperties: false
+      type: object
+      title: Proof
+    Decision:
+      properties:
+        batch:
+          type: string
+          pattern: ^[0-9]{8}$
+          title: Batch
+        expectedVersion:
+          type: integer
+          minimum: 0.0
+          title: Expectedversion
+        requestId:
+          type: string
+          maxLength: 100
+          minLength: 8
+          title: Requestid
+        action:
+          type: string
+          enum:
+          - claim
+          - draft
+          - return
+          - submit
+          - approve
+          - reject
+          - pause
+          - resume
+          - undo
+          title: Action
+        part:
+          type: string
+          enum:
+          - basic
+          - position
+          - geometry
+          - review
+          title: Part
+          default: basic
+        reason:
+          type: string
+          maxLength: 800
+          title: Reason
+          default: ''
+        missing:
+          items:
+            type: string
+          type: array
+          maxItems: 30
+          title: Missing
+        proof:
+          $ref: '#/components/schemas/Proof'
+        changeId:
+          anyOf:
+          - type: integer
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Changeid
+        departure:
+          type: string
+          title: Departure
+          default: ''
+        previewId:
+          type: string
+          title: Previewid
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - batch
+      - expectedVersion
+      - requestId
+      - action
+      title: Decision
     Error:
       type: object
       required:
@@ -1121,9 +1950,39 @@ components:
             type: string
         summary:
           type: string
+    CatalogRow:
+      type: object
+      properties:
+        batch: {type: [string, 'null'], description: 来源记录批次}
+        sport: {type: string}
+        sportLabel: {type: string}
+        sourceType: {type: string, enum: [demo, collected]}
+        duplicateName: {type: boolean}
+        altitudeM: {type: [number, 'null']}
+        ascentM: {type: [number, 'null']}
+        depthMinM: {type: [number, 'null']}
+        depthMaxM: {type: [number, 'null']}
+        entryType: {type: [string, 'null']}
+        location: {type: [string, 'null']}
+        difficulty: {type: [string, 'null']}
+        id: {type: string}
+        name: {type: string}
+        kind: {type: string}
+        category: {type: string}
+        status: {type: string}
+        center: {type: [object, 'null']}
+        distanceKm: {type: [number, 'null']}
+        durationHours: {type: [number, 'null']}
+        durationDays: {type: [integer, 'null']}
+        trackKind: {type: string, enum: [none, demo, gpsRecorded, mappedGeometry]}
+        mapEligible: {type: boolean}
+        plannerEligible: {type: boolean}
+        riskStatus: {type: string, enum: [unknown, pending, reviewed, expired, demo]}
+        reasons: {type: array, items: {type: string}}
     BriefInput:
       type: object
       properties:
+        routeId: {type: string, maxLength: 80, description: 指定目标不可替代}
         query:
           type: string
           maxLength: 300

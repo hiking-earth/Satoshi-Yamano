@@ -108,7 +108,7 @@ function formatTime(value: string): string {
 function requireLogin(): boolean {
   if (session.token) return true;
   showToast('请先登录后再互动', 'warning');
-  navigateSafe('/pages/account/account');
+  navigateSafe('/pages/account/account?focus=auth');
   return false;
 }
 async function load(): Promise<void> {

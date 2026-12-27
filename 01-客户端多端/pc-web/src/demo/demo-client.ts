@@ -982,6 +982,19 @@ function dispatch(method: string, pathname: string, query: Record<string, string
   }
 
   /* —— 路线（列表按后端语义剥离 elevationProfile/track；v0.4 支持 q/activity/difficulty/region 过滤） —— */
+  // 演示包只含原示例，不打入只读目录。离线演示不能替外部资料生成方案。
+  if(method==='GET' && pathname==='/api/catalog/points') return {items:[],total:0}
+  if(method==='GET' && pathname==='/api/catalog'){
+    const rows=SEED_ROUTES.filter(r=>[r.name,r.region,r.type].join(' ').includes(query.q || '') &&
+      (!query.group || query.group==='routes') && !['point','pending'].includes(query.capability || ''))
+    return {total:rows.length,items:rows.map(({id,name,region,type,center,distanceKm,durationHours})=>({
+      id,name,region,category:type,type,center,distanceKm,durationHours,status:'示例',mapEligible:true,plannerEligible:true,trackKind:'demo'
+    }))}
+  }
+  if((pathname==='/api/plan'||pathname==='/api/agent/chat') && JSON.stringify(body).includes('ext-')){
+    const note='演示模式不提供外部资料评分，请连接本地服务。'
+    return {note,reply:note,options:[],mode:'rule-agent',trace:[]}
+  }
   if (method === 'GET' && pathname === '/api/routes') {
     let routes = SEED_ROUTES.map((route) => {
       const { elevationProfile, track, ...summary } = route;

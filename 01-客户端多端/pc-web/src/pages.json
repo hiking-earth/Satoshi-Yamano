@@ -5,6 +5,10 @@
       "style": { "navigationBarTitleText": "山野智途 · 地球与推荐" }
     },
     {
+      "path": "pages/admin/route-review",
+      "style": { "navigationBarTitleText": "路线审查" }
+    },
+    {
       "path": "pages/plan/plan",
       "style": { "navigationBarTitleText": "规划" }
     },

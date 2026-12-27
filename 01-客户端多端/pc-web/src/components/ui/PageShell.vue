@@ -7,7 +7,7 @@
   首页舞台模式传 fluid（去掉 max 宽容器，3b 使用）。 -->
 <template>
   <wd-config-provider theme="dark" :theme-vars="wotVars">
-    <view class="page-shell" :class="[motion, { 'app-page': !fluid }]" :data-theme="themeState.id" :data-mode="themeDef.mode">
+    <view class="page-shell" :class="[motion, { 'app-page': !fluid, 'account-page': accountPage }]" :data-theme="themeState.id" :data-mode="themeDef.mode">
       <view class="star-layer"></view>
       <view :class="fluid ? 'page-shell-fluid' : 'page-body'" :style="!fluid && maxWidth ? { maxWidth: maxWidth + 'px' } : undefined" role="main" aria-label="页面主内容">
         <AppNav v-if="showNav" :active="active || ''" :version="version" />
@@ -34,6 +34,7 @@ import { registerFeedback, unregisterFeedback, type FeedbackHandlers } from './f
 const props = withDefaults(defineProps<{
   /** 导航高亮 key（index/plan/routes/gear/insole/trips/account） */
   active?: string;
+  accountPage?: boolean;
   version?: string;
   /** 内容最大宽（默认走 .page-body 令牌：1200，≥1440 1280） */
   maxWidth?: number;
@@ -71,8 +72,8 @@ onUnmounted(() => unregisterFeedback(handlers));
   min-height: 100dvh;
   box-sizing: border-box;
   /* 顶部避让 iOS 状态栏（viewport-fit=cover 时页面顶到屏幕顶端）；底部仅 PWA/壳叠加安全区 */
-  padding-top: var(--syz-safe-top);
-  padding-bottom: var(--syz-safe-bottom);
+  padding-top: calc(var(--syz-safe-top) + var(--top-bar));
+  padding-bottom: var(--bottom-bar);
 }
 .page-shell-fluid {
   position: relative;

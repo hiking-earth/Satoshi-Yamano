@@ -1,7 +1,6 @@
 <!-- 路线页（pages/routes/routes.vue · v0.8 三段：路线库 / 我的路线 / 推荐路线）
   职责：
-  - 路线库：400ms 防抖搜索 + 运动类型横向 chips + 可收起筛选（移动端默认收起难度/地区，首屏可见路线卡）；
-    收藏（写入我的路线 source=favorite，按库内路线去重）。
+  - 路线库由 CatalogBrowser 统一处理项目、来源、分页和地图条件。
   - 我的路线：来源筛选（全部/收藏/AI 推荐/手动登记）+ 搜索 + 「登记我的路线」表单（字段校验内联中文错误）
     + 行程与复盘入口（跳转 pages/trips/trips）；卡片可查看详情/去规划/在地球上看/删除二次确认。
   - 推荐路线：按当前季节（春/夏/秋/冬）的路线榜单（GET /api/routes/recommended），展示名次、综合分、
@@ -10,100 +9,24 @@
 <template>
   <PageShell active="routes" :version="version">
     <!-- v0.9 统一顺序：页头（无重复的行程入口按钮）→ 三段 Tab → 搜索 → 筛选/分类 → 统计 → 列表 -->
-    <PageHeader icon="map-pin" eyebrow="ROUTES" title="路线" desc="搜索路线库、管理我的路线、看当季推荐榜单；示例档案出发前请向官方复核开放、预约与天气。" />
+    <view class="route-top"><PageHeader icon="map-pin" eyebrow="ROUTES" title="路线" />
 
     <view class="rt-toolbar">
       <view class="rt-tabs" role="tablist" aria-label="路线模块">
         <view v-for="item in tabItems" :key="item.key" class="rt-tab" :class="{ on: tab === item.key }" role="tab" tabindex="0" :aria-selected="tab === item.key ? 'true' : 'false'" @click="switchTab(item.key)" @keydown.enter.prevent="switchTab(item.key)">{{ item.label }}</view>
       </view>
-      <view class="rt-search">
-        <input v-model="keyword" class="rt-input" maxlength="60" placeholder="搜索路线名 / 地区 / 关键词" aria-label="搜索路线" confirm-type="search" @input="onSearchInput" @confirm="applySearch" />
+      <view v-if="tab!=='library'" class="rt-search">
+        <input v-model="keyword" class="rt-input" maxlength="60" placeholder="搜索路线、地点、地区或 ID" aria-label="搜索路线" confirm-type="search" @input="onSearchInput" @confirm="applySearch" />
         <view v-if="keyword" class="rt-clear" role="button" tabindex="0" aria-label="清空搜索" @click="clearSearch" @keydown.enter.prevent="clearSearch">清空</view>
       </view>
     </view>
 
-    <!-- ============ 路线库 ============ -->
-    <view v-if="tab === 'library'">
-      <view class="filter-bar rt-filters">
-        <view class="filter-row">
-          <text class="filter-label">运动类型</text>
-          <view class="chip-scroll"><view class="chip-row chip-nowrap">
-            <AppChip label="全部" :selected="filters.activity === ''" @change="filters.activity = ''" />
-            <AppChip v-for="a in activityOptions" :key="a" :label="a" :selected="filters.activity === a" @change="filters.activity = a" />
-          </view></view>
-        </view>
-
-        <view class="rt-filter-toggle-row">
-          <view class="rt-filter-toggle" role="button" tabindex="0" :aria-expanded="showMoreFilters ? 'true' : 'false'" @click="showMoreFilters = !showMoreFilters" @keydown.enter.prevent="showMoreFilters = !showMoreFilters">
-            <text>{{ showMoreFilters ? '收起筛选' : `筛选${activeFilterCount ? `(${activeFilterCount})` : ''}` }}</text><text class="rt-toggle-arrow">{{ showMoreFilters ? '−' : '+' }}</text>
-          </view>
-          <view v-if="activeFilterCount" class="rt-active-chips">
-            <view v-if="filters.difficulty" class="rt-active-chip" role="button" tabindex="0" aria-label="移除难度筛选" @click="filters.difficulty = ''" @keydown.enter.prevent="filters.difficulty = ''">难度 {{ filters.difficulty }} ×</view>
-            <view v-if="filters.region" class="rt-active-chip" role="button" tabindex="0" aria-label="移除地区筛选" @click="filters.region = ''" @keydown.enter.prevent="filters.region = ''">地区 {{ filters.region }} ×</view>
-            <view class="rt-active-chip clear" role="button" tabindex="0" @click="clearLibraryFilters" @keydown.enter.prevent="clearLibraryFilters">清除全部</view>
-          </view>
-        </view>
-
-        <view v-if="showMoreFilters" class="rt-filter-more">
-          <view class="filter-row">
-            <text class="filter-label">难度</text>
-            <view class="chip-row">
-              <AppChip label="全部" :selected="filters.difficulty === ''" @change="filters.difficulty = ''" />
-              <AppChip v-for="d in difficultyOptions" :key="d" :label="d" :selected="filters.difficulty === d" @change="filters.difficulty = d" />
-            </view>
-          </view>
-          <view class="filter-row">
-            <text class="filter-label">地区</text>
-            <view class="chip-row">
-              <AppChip label="全部" :selected="filters.region === ''" @change="filters.region = ''" />
-              <AppChip v-for="r in regionOptions" :key="r" :label="r" :selected="filters.region === r" @change="filters.region = r" />
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <text class="rt-count" aria-live="polite">{{ filteredLibrary.length }} / {{ library.length }} 条路线 · 示例档案，出发前请核对官方公告</text>
-      <AppSkeleton v-if="loadingLibrary" variant="card" :loading="true" />
-      <AppError v-else-if="errorLibrary" :message="errorLibrary" title="路线库加载失败" @retry="loadLibrary" />
-      <AppEmpty v-else-if="!filteredLibrary.length" title="暂无匹配路线" desc="换个关键词或清除筛选查看全部路线。" cta-text="清除筛选" @cta="clearLibraryFilters" />
-      <view v-else class="route-grid">
-        <AppCard v-for="route in filteredLibrary" :key="route.id" hoverable clickable class="route-card" @click="openDetail(route.id)">
-          <view class="ap-cover" aria-hidden="true">
-            <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice">
-              <rect width="320" height="120" fill="#BFE9F7" />
-              <circle cx="62" cy="26" r="17" fill="#FFD43B" stroke="#14261C" stroke-width="3" />
-              <path d="M60 34c6-8 20-8 24 0 8-2 14 4 14 9H52c0-6 6-10 12-9Z" fill="#FFFDF7" stroke="#14261C" stroke-width="2.5" />
-              <path d="M0 98 66 40l30 30 38-42 54 54 32-24v62H0Z" fill="#6FD084" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
-              <path d="M0 112 60 82l46 18 52-14 62 20 100-12v26H0Z" fill="#2F9E57" stroke="#14261C" stroke-width="3" stroke-linejoin="round" />
-              <path d="M28 116c30-20 58-8 84-26s52-12 92-6 56 4 88-6" fill="none" stroke="#FFFDF7" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" />
-            </svg>
-          </view>
-          <view class="route-card-head">
-            <view class="chip-row">
-              <AppTag tone="accent" :label="route.type" />
-              <AppTag tone="neutral" :label="route.region" />
-              <AppTag :tone="route.riskLevel === '高' ? 'danger' : route.riskLevel === '中' ? 'warn' : 'accent'" :label="'风险 ' + route.riskLevel" />
-              <AppTag tone="info" :label="route.difficulty" />
-            </view>
-            <view
-              class="fav-btn" :class="{ on: isFavorite(route.id) }" role="button" data-kbd-own="true" tabindex="0"
-              :aria-label="isFavorite(route.id) ? '已在我的路线' : '收藏到我的路线'"
-              @click.stop="toggleFavorite(route)" @keydown.enter.stop.prevent="toggleFavorite(route)"
-            >
-              <text>{{ isFavorite(route.id) ? '已收藏' : '收藏' }}</text>
-            </view>
-          </view>
-          <text class="route-name">{{ route.name }}</text>
-          <view class="route-metrics">
-            <view class="rm-item"><text class="rm-label">里程</text><text class="rm-val">{{ route.distanceKm }}<text class="rm-unit"> km</text></text></view>
-            <view class="rm-item"><text class="rm-label">爬升</text><text class="rm-val">{{ route.ascentM }}<text class="rm-unit"> m</text></text></view>
-            <view class="rm-item"><text class="rm-label">耗时</text><text class="rm-val">{{ route.durationHours }}<text class="rm-unit"> h</text></text></view>
-          </view>
-          <text class="route-summary">{{ route.summary }}</text>
-          <text class="route-source">来源：{{ route.source.label }} · 更新 {{ route.updatedAt }} · 置信度 {{ route.confidence }}</text>
-        </AppCard>
-      </view>
     </view>
+    <view v-if="tab!=='library'" class="chip-row scope-sports">
+      <AppChip :label="'全部项目 '+localRows.length" :selected="!localSport" @change="localSport=''"/>
+      <AppChip v-for="s in localCounts" :key="s.code" :label="s.label+' '+s.count" :selected="localSport===s.code" @change="localSport=localSport===s.code?'':s.code"/>
+    </view>
+    <CatalogBrowser v-if="tab==='library'" :initial="params" :favorites="favoriteIds" @favorite="favoriteDemo" @remember="remember"/>
 
     <!-- ============ 我的路线 ============ -->
     <view v-else-if="tab === 'mine'">
@@ -132,11 +55,12 @@
             <text class="mine-time">创建 {{ formatTime(item.createdAt) }}</text>
           </view>
           <text class="mine-title">{{ item.title }}</text>
+          <text v-if="item.catalogNotice" class="mine-meta">当前不可规划 · {{item.catalogNotice}}</text>
           <text class="mine-meta">{{ [item.activity, item.distanceKm ? item.distanceKm + ' km' : '', item.ascentM ? '爬升 ' + item.ascentM + ' m' : '', item.durationHours ? item.durationHours + ' h' : '', item.difficulty].filter(Boolean).join(' · ') || '条件待补充' }}</text>
           <text v-if="item.summary" class="mine-summary">{{ item.summary }}</text>
           <view class="mine-actions">
             <AppButton v-if="item.libraryRouteId" variant="ghost" size="sm" icon="map-pin" @click="openDetail(item.libraryRouteId)">查看详情</AppButton>
-            <AppButton variant="ghost" size="sm" icon="paperplane" @click="replan(item)">去规划</AppButton>
+            <AppButton v-if="!item.libraryRouteId?.startsWith('ext-')" variant="ghost" size="sm" icon="paperplane" @click="replan(item)">去规划</AppButton>
             <AppButton v-if="item.lat !== null && item.lon !== null" variant="ghost" size="sm" icon="location" @click="viewMineOnGlobe(item)">在地球上看</AppButton>
             <AppButton variant="ghost" size="sm" icon="close" :loading="deletingId === item.id" @click="removeMine(item)">删除</AppButton>
           </view>
@@ -267,6 +191,7 @@
 </template>
 
 <script setup lang="ts">
+import CatalogBrowser from '@/components/CatalogBrowser.vue'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PageShell from '@/components/ui/PageShell.vue';
@@ -281,10 +206,11 @@ import AppError from '@/components/ui/AppError.vue';
 import AppEmpty from '@/components/ui/AppEmpty.vue';
 import { showConfirm, showToast } from '@/components/ui/feedback';
 import {
-  createMyRoute, deleteMyRoute, getMeta, getRecommendedRoutes, listMyRoutes, listRoutes,
+  createMyRoute, deleteMyRoute, getMeta, getRecommendedRoutes, listMyRoutes, getRoute,
 } from '@/api';
 import { navigateSafe, withQuery } from '@/services/nav';
 import type { RecommendedRoute, Route, UserRoute } from '@/types';
+
 
 const version = ref('v0.0.3');
 type TabKey = 'library' | 'mine' | 'recommended';
@@ -297,28 +223,22 @@ const tab = ref<TabKey>('library');
 const keyword = ref('');
 const appliedKeyword = ref('');
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
-const isNarrow = ref(uni.getWindowInfo().windowWidth <= 900);
-const showMoreFilters = ref(!isNarrow.value);
-
-// —— 路线库 ——
-const library = ref<Route[]>([]);
-const loadingLibrary = ref(true);
-const errorLibrary = ref('');
-const filters = reactive({ activity: '', difficulty: '', region: '' });
-const activityOptions = computed(() => Array.from(new Set(library.value.map((r) => r.type))).filter(Boolean));
-const difficultyOptions = ['新手', '进阶', '挑战'];
-const regionOptions = computed(() => Array.from(new Set(library.value.map((r) => r.region))).filter(Boolean));
-const activeFilterCount = computed(() => [filters.difficulty, filters.region].filter(Boolean).length);
-const filteredLibrary = computed(() => {
-  const kw = appliedKeyword.value.trim().toLowerCase();
-  return library.value.filter((route) => {
-    if (filters.activity && route.type !== filters.activity) return false;
-    if (filters.difficulty && route.difficulty !== filters.difficulty) return false;
-    if (filters.region && route.region !== filters.region) return false;
-    if (kw && !`${route.name}${route.region}${route.summary}${route.type}${route.difficulty}`.toLowerCase().includes(kw)) return false;
-    return true;
-  });
-});
+const params=ref<Record<string,string>>({})
+const localSport=ref('')
+const difficultyOptions = ['新手', '进阶', '挑战']
+const favoriteIds=computed(()=>mine.value.map(r=>r.libraryRouteId || ''))
+let savedLibrary:Record<string,string>={}
+function remember(state:Record<string,string>){
+  if(state.tab==='library')savedLibrary=state
+  appliedHash=withQuery('#/pages/routes/routes',state)
+  // #ifdef H5
+  if(window.location.hash.split('?')[0]==='#/pages/routes/routes')window.history.replaceState(window.history.state,'',appliedHash)
+  // #endif
+}
+async function favoriteDemo(id:string){
+  try{ await toggleFavorite((await getRoute(id)).route) }
+  catch{showToast('暂时无法加载示例路线，请重试','error')}
+}
 
 // —— 我的路线 ——
 const mine = ref<UserRoute[]>([]);
@@ -332,7 +252,7 @@ const sourceFilters = [
   { value: 'ai', label: 'AI 推荐' },
   { value: 'manual', label: '手动登记' },
 ];
-const filteredMine = computed(() => {
+const mineMatches = computed(() => {
   const kw = appliedKeyword.value.trim().toLowerCase();
   return mine.value.filter((item) => {
     if (mineSource.value && item.source !== mineSource.value) return false;
@@ -357,11 +277,26 @@ const errorRec = ref('');
 const recGeneratedAt = ref('');
 const recRule = ref('');
 const favBusyId = ref('');
-const filteredRecommended = computed(() => {
+const recommendedMatches = computed(() => {
   const kw = appliedKeyword.value.trim().toLowerCase();
   if (!kw) return recommended.value;
   return recommended.value.filter((item) => `${item.name}${item.region}${item.summary}${item.type}${item.difficulty}`.toLowerCase().includes(kw));
 });
+
+const localRows=computed(()=>tab.value==='mine'?mineMatches.value:recommendedMatches.value)
+const localCounts=computed(()=>{
+  const counts=new Map<string,{code:string;label:string;count:number}>()
+  for(const row of localRows.value){
+    const code=row.sport||'other'
+    const item=counts.get(code)||{code,label:row.sportLabel||'其他',count:0}
+    item.count++
+    counts.set(code,item)
+  }
+  return Array.from(counts.values())
+})
+const inSport=(r:{sport?:string})=>!localSport.value || (r.sport||'other')===localSport.value
+const filteredMine=computed(()=>mineMatches.value.filter(inSport))
+const filteredRecommended=computed(()=>recommendedMatches.value.filter(inSport))
 
 // —— 登记我的路线表单 ——
 const activities = ['徒步登山', '越野跑', '骑行', '滑雪', '自驾', '攀岩', '水上'];
@@ -391,18 +326,6 @@ async function loadMeta(): Promise<void> {
     const meta = await getMeta();
     version.value = meta.version;
   } catch { /* 版本号非阻塞 */ }
-}
-async function loadLibrary(): Promise<void> {
-  loadingLibrary.value = true;
-  errorLibrary.value = '';
-  try {
-    const data = await listRoutes();
-    library.value = data.routes || [];
-  } catch (error) {
-    errorLibrary.value = error instanceof Error ? error.message : '路线库加载失败';
-  } finally {
-    loadingLibrary.value = false;
-  }
 }
 async function loadMine(): Promise<void> {
   loadingMine.value = true;
@@ -434,7 +357,7 @@ async function loadRecommended(): Promise<void> {
 
 function onSearchInput(): void {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { appliedKeyword.value = keyword.value; }, 400);
+  searchTimer = setTimeout(() => { appliedKeyword.value = keyword.value; }, 300);
 }
 function applySearch(): void {
   clearTimeout(searchTimer);
@@ -445,15 +368,15 @@ function clearSearch(): void {
   keyword.value = '';
   appliedKeyword.value = '';
 }
-function clearLibraryFilters(): void {
-  filters.activity = ''; filters.difficulty = ''; filters.region = '';
-  clearSearch();
-}
 function switchTab(next: TabKey): void {
   tab.value = next;
   if (next === 'mine') void loadMine();
   if (next === 'recommended' && !recommended.value.length) void loadRecommended();
-  if (next === 'library' && !library.value.length) void loadLibrary();
+  localSport.value=''
+  if(next==='library')applyOnLoad(savedLibrary)
+  // #ifdef H5
+  if(next!=='library')remember({tab:next})
+  // #endif
 }
 function setSeason(value: string): void {
   if (season.value === value) return;
@@ -468,13 +391,13 @@ function openDetail(id: string): void {
   navigateSafe(withQuery('/pages/route/detail', { id }));
 }
 function goPlan(): void {
-  navigateSafe('/pages/plan/plan?mode=ai');
+  navigateSafe('/pages/index/index?mode=ai');
 }
-function goPlanWith(route: { name?: string; title?: string; type?: string; activity?: string }): void {
-  navigateSafe(withQuery('/pages/plan/plan', { mode: 'ai', routeName: route.name || route.title || '', activity: route.type || route.activity || '' }));
+function goPlanWith(route: { id: string; name?: string; title?: string; type?: string; activity?: string }): void {
+  navigateSafe(withQuery('/pages/index/index', { mode: 'ai', routeId: route.id, routeName: route.name || route.title || '', activity: route.type || route.activity || '' }));
 }
 function replan(item: UserRoute): void {
-  navigateSafe(withQuery('/pages/plan/plan', { mode: 'ai', routeName: item.title, activity: item.activity || '' }));
+  navigateSafe(withQuery('/pages/index/index', { mode: 'ai', routeId: item.libraryRouteId || '', routeName: item.title, activity: item.activity || '' }));
 }
 function goTrips(): void {
   // 从路线页进入行程：高亮「路线」、返回文案「返回路线」并恢复到「我的路线」分段
@@ -591,27 +514,34 @@ async function submitRegister(): Promise<void> {
 }
 
 /** 从当前 hash query 读取 tab/q（uni-app H5 复用同一页面实例时 onLoad 不再触发，需在 onShow 兜底） */
+let restoreTimer:ReturnType<typeof setTimeout>|undefined
+let appliedHash = ''
 function applyRouteQueryFromHash(): void {
   // #ifdef H5
   if (typeof window === 'undefined') return;
   const hash = window.location.hash || '';
-  const qIndex = hash.indexOf('?');
-  // 无 query（或 query 不含 tab）：回到默认路线库分段，避免 SPA 复用页面时残留在上次分段
-  if (qIndex < 0) { tab.value = 'library'; return; }
-  const params = new URLSearchParams(hash.slice(qIndex + 1));
-  const requested = params.get('tab');
-  if (requested === 'trips') { navigateSafe('/pages/trips/trips'); return; }
-  if (requested === 'recommended' || requested === 'mine' || requested === 'library') tab.value = requested;
-  else tab.value = 'library';
-  const q = params.get('q');
-  if (q) { keyword.value = q; appliedKeyword.value = q; }
+  // 仅在本页深链改变时应用参数，从账号页返回时保留手动筛选。
+  if(hash.split('?')[0]!=='#/pages/routes/routes')return
+  // H5 返回时 uni-app 可能复用列表并先滚到顶部，等页面过渡结束后再还原。
+  const top=Number(new URLSearchParams(hash.split('?')[1]||'').get('scroll'))
+  if(top>0 && Number.isSafeInteger(top)){
+    clearTimeout(restoreTimer)
+    restoreTimer=setTimeout(()=>{if(window.location.hash===hash)window.scrollTo(0,top)},360)
+  }
+  if(hash===appliedHash)return
+  appliedHash = hash;
+  const query:Record<string,string>={}
+  new URLSearchParams(hash.split('?')[1] || '').forEach((v,k)=>{query[k]=v})
+  applyOnLoad(query)
   // #endif
 }
 let loaded = false;
 function applyOnLoad(options: Record<string, string> | undefined): void {
   const requested = options?.tab;
   if (requested === 'trips') { navigateSafe('/pages/trips/trips'); return; }
-  if (requested === 'recommended' || requested === 'mine' || requested === 'library') tab.value = requested;
+  tab.value=requested==='recommended'||requested==='mine'?requested:'library'
+  if(tab.value==='library')params.value=options || {}
+  localSport.value=options?.sport || ''
   if (options?.q) { keyword.value = options.q; appliedKeyword.value = options.q; }
 }
 onLoad((options: Record<string, string> | undefined) => applyOnLoad(options));
@@ -621,7 +551,7 @@ function onHashChange(): void {
   if (tab.value === 'mine') void loadMine();
 }
 onMounted(async () => {
-  await Promise.all([loadMeta(), loadLibrary(), loadMine()]);
+  await Promise.all([loadMeta(), loadMine()]);
   if (tab.value === 'recommended') await loadRecommended();
   loaded = true;
   // #ifdef H5
@@ -629,6 +559,8 @@ onMounted(async () => {
   // #endif
 });
 onUnmounted(() => {
+  clearTimeout(restoreTimer)
+  clearTimeout(searchTimer)
   // #ifdef H5
   window.removeEventListener('hashchange', onHashChange);
   // #endif
@@ -643,6 +575,10 @@ onShow(() => {
 
 <style scoped>
 /* v0.9：路线页与装备页共用同一套 Tab / 搜索框规格（46–50px 外框、44px 内 input、圆形清空按钮 ≥44px 命中） */
+.route-top{display:grid;grid-template-columns:1fr 2fr;align-items:center;gap:20px}
+.route-top :deep(.page-header){padding:8px 0 14px}
+@media(max-width:760px){.route-top{display:block}.route-top :deep(.page-header){padding:4px 0 12px}}
+.scope-sports{margin-bottom:12px}
 .rt-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .rt-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--he-color-surface); border: 2px solid var(--he-color-border); border-radius: 18px; padding: 4px; box-shadow: 2px 2px 0 var(--pop-ink); width: 100%; }
 .rt-search { display: flex; align-items: center; gap: 8px; background: var(--he-color-panel); border: 2px solid var(--he-color-border); border-radius: 999px; box-shadow: 2px 2px 0 var(--pop-ink); padding: 0 4px 0 16px; min-height: 50px; }
@@ -652,33 +588,7 @@ onShow(() => {
 .rt-clear { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: var(--he-color-surface); color: var(--he-color-text); cursor: pointer; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .rt-tab { min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 13px; border: 2px solid transparent; font-size: 14px; font-weight: 700; color: var(--he-color-muted); cursor: pointer; }
 .rt-tab.on { background: var(--he-color-accent); color: var(--he-color-on-accent); border-color: var(--he-color-border); box-shadow: 1.5px 1.5px 0 var(--pop-ink); }
-.rt-count { display: block; font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); margin: 4px 0 10px; line-height: 1.6; text-wrap: pretty; }
 .rt-foot { display: block; font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.6; margin-top: 12px; text-wrap: pretty; }
-.rt-filters { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px !important; margin-bottom: 8px; }
-.filter-row { display: flex; flex-direction: column; gap: 6px; }
-.filter-label { font-size: 12px; font-weight: 600; color: var(--he-color-muted); }
-.chip-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; scrollbar-width: none; }
-.chip-nowrap { display: flex; flex-wrap: nowrap !important; gap: 6px; padding: 2px 12px 4px 2px; }
-.chip-nowrap > * { flex: none; scroll-snap-align: start; }
-.rt-filter-toggle-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.rt-filter-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--he-color-border); background: var(--he-color-surface); font-size: 12.5px; font-weight: 800; color: var(--he-color-text); cursor: pointer; }
-.rt-toggle-arrow { font-size: 15px; font-weight: 800; }
-.rt-active-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.rt-active-chip { min-height: 44px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 999px; background: var(--he-color-accent); color: var(--he-color-on-accent); border: 1.5px solid var(--he-color-border); font-size: 12px; font-weight: 800; cursor: pointer; }
-.rt-active-chip.clear { background: var(--he-color-panel); color: var(--he-color-muted); }
-.rt-filter-more { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid var(--he-line); }
-.route-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.route-card { cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
-.route-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.fav-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--he-color-border); background: var(--he-color-panel); font-size: 12px; font-weight: 800; color: var(--he-color-text); cursor: pointer; flex: none; }
-.fav-btn.on { background: var(--he-color-accent); color: var(--he-color-on-accent); }
-.route-name { font-size: 17px; font-weight: 800; color: var(--he-color-text); }
-.route-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.rm-item { background: var(--he-color-surface); border: 1.5px solid var(--he-color-border); border-radius: 12px; padding: 6px 8px; display: flex; flex-direction: column; }
-.rm-label { font-size: 11px; color: var(--he-color-muted); font-weight: 700; }
-.rm-val { font-size: 16px; font-weight: 800; color: var(--he-color-text); font-family: var(--he-font-num); }
-.rm-unit { font-size: 11px; font-weight: 700; color: var(--he-color-muted); }
-.route-summary { font-size: 12.5px; color: var(--he-color-muted); line-height: 1.65; }
 .route-source { font-size: 11.5px; font-weight: 500; color: var(--he-color-muted); line-height: 1.5; }
 .mine-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .mine-sources { margin-bottom: 0; }
@@ -717,7 +627,7 @@ onShow(() => {
 @media (max-width: 767px) {
   .reg-grid { grid-template-columns: minmax(0, 1fr); }
   .span-2 { grid-column: span 1; }
-  .route-grid { grid-template-columns: 1fr; }
+
   .mine-top { flex-direction: column; align-items: stretch; }
 }
 </style>

@@ -1,7 +1,8 @@
 <!-- 路线详情展示档案指标、联动轨迹与海拔、来源与风险边界，允许将路线预填至规划页。 -->
 <template>
   <PageShell active="routes" :version="version">
-    <template v-if="loading">
+    <CatalogRecord v-if="routeId.startsWith('ext-')" :id="routeId" :context="context"/>
+    <template v-else-if="loading">
       <PageHeader icon="location" eyebrow="ROUTE DOSSIER" title="路线详情" desc="正在读取路线档案与海拔剖面…" />
       <AppSkeleton variant="detail" :loading="true" />
     </template>
@@ -95,8 +96,9 @@
 
 <script setup lang="ts">
 import TrailProfile from '@/components/ui/TrailProfile.vue';
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
+import CatalogRecord from '@/components/CatalogRecord.vue'
 import PageShell from '@/components/ui/PageShell.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import SectionTitle from '@/components/ui/SectionTitle.vue';
@@ -131,8 +133,8 @@ function riskTone(level: string): 'accent' | 'warn' | 'danger' {
 function goPlan(): void {
   const current = route.value;
   if (!current) return;
-  navigateSafe(withQuery('/pages/plan/plan', {
-    routeName: current.name,
+  navigateSafe(withQuery('/pages/index/index', {
+    routeId: current.id, routeName: current.name,
     activity: current.type,
     region: current.region,
   }));
@@ -143,7 +145,7 @@ function goBack(): void {
 function viewOnGlobe(): void {
   const current = route.value;
   if (!current) return;
-  navigateSafe(withQuery('/pages/index/index', { focusRouteId: current.id }));
+  navigateSafe(withQuery('/pages/index/index', { ...context.value,focusRouteId: current.id }));
 }
 async function collectRoute(): Promise<void> {
   const current = route.value;
@@ -165,28 +167,56 @@ async function collectRoute(): Promise<void> {
   }
 }
 
+let requestId=0
 async function load(): Promise<void> {
+  const token=++requestId
   loading.value = true;
   error.value = '';
   notFound.value = false;
   if (!routeId.value) { loading.value = false; notFound.value = true; return; }
   try {
     const [meta, data] = await Promise.all([getMeta(), getRoute(routeId.value)]);
+    if(token!==requestId)return
     version.value = meta.version;
     route.value = data.route;
   } catch (err) {
+    if(token!==requestId)return
     const message = err instanceof Error ? err.message : '路线详情加载失败';
     if (message.includes('不存在') || message.includes('已下线')) notFound.value = true;
     else error.value = message;
   } finally {
-    loading.value = false;
+    if(token===requestId) loading.value = false;
   }
 }
 
-onLoad((query) => {
-  routeId.value = String(query?.id || '');
-  void load();
-});
+function showRecord(id:string){
+  if(id && routeId.value===id)return
+  requestId++
+  routeId.value=id
+  route.value=null
+  collected.value=false
+  if(!id.startsWith('ext-')) void load()
+}
+const context=ref<Record<string,string>>({})
+function loadEntry(query:Record<string,string>){
+  const {id,...rest}=query
+  context.value=query.catalog==='1'?rest:{}
+  showRecord(id || '')
+}
+onLoad(query=>loadEntry((query||{}) as Record<string,string>))
+// #ifdef H5
+// 同一路径更换参数时页面实例可能被复用，旧详情不能留在新地址下。
+function syncDetail(){
+  const [path,params]=location.hash.split('?')
+  if(path==='#/pages/route/detail'){
+    const query:Record<string,string>={}
+    new URLSearchParams(params).forEach((v,k)=>{query[k]=v})
+    loadEntry(query)
+  }
+}
+onMounted(()=>window.addEventListener('hashchange',syncDetail))
+onUnmounted(()=>window.removeEventListener('hashchange',syncDetail))
+// #endif
 </script>
 
 <style scoped>

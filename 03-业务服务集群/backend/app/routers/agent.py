@@ -21,6 +21,8 @@ router = APIRouter(prefix="/api/agent", tags=["agent"])
 @router.post("/chat")
 async def chat(body: AgentChatInput, request: Request):
     brief = body.brief.model_dump(by_alias=True) if body.brief else None
+    if body.route_id:
+        brief = {**(brief or {}), "routeId":body.route_id}
     resolved = optional_auth(request)
     user_id = resolved[0]["id"] if resolved else None
     return await agent_service.chat(get_store(request), get_settings(request), get_owner(request), body.message, brief, user_id)

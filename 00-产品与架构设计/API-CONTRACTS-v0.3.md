@@ -157,3 +157,23 @@
   - 路线推荐自动写入 `user_routes(source=ai)`（按 libraryRouteId 或标题去重），响应路线卡新增可选 `saved:true`、`savedRouteId`、`activity`、`difficulty`；
   - 装备推荐沿用 `gear_recommendations` 去重，响应装备卡新增可选 `saved:true`、`savedRecommendationId`。
 - **足垫接口扩展**：`POST /api/insole/simulate`、`POST /api/insole/sessions` 的 `activity` 扩展为 `walk|run|ski|climb|ride`（未知值 422）；模拟会话名称「模拟徒步/越野跑/滑雪/攀岩/骑行 N 分钟」；`metrics` 新增 `activityLabel`、`scenarioNote`（滑雪/攀岩/骑行说明「非步态/低步频场景的示意模拟，不代表真实测量」）。
+
+## 路线与地点目录 · 20261226
+
+GET /api/catalog 支持 q、group、kind、capability、page、limit，返回 total、page、limit、items。GET /api/catalog/points 提供范围聚合，GET /api/catalog/{record_id} 返回详情。POST /api/plan 与 /api/agent/chat 允许指定目录 routeId。规划受限时 plan 返回空 options、note 与 catalogMatches。见[数据对照与验收记录](目录接入与验收-v0.3.md)。
+
+## 同名资料与 AI 提问
+
+客户端从详情发起提问时，POST /api/agent/chat 使用顶层 routeId 指定记录。重试保留原值，用户取消选择后省略该字段。
+
+## 路线库运动项目筛选
+
+GET /api/catalog 与 /api/catalog/points 新增 sport、source、mapInfo、status、region、difficulty、hours、distance。sports 排除项目自身限制，mapTotal 为可定位数。旧参数仍受支持。见[改动与验收清单](运动项目筛选验收-v0.3.md)。
+
+## 20261227 潜点替换
+
+目录列表与地图支持 entryType。shore 和 boat 各含兼有两种方式的潜点，both 仅查双方式。batch 标记来源批次，潜点详情按需提供水温、能见度、水流、月份和物种。见[更新与验收记录](潜点替换与增量验收-v0.3.md)。
+
+## 路线审查后台 v0.3
+
+以 /api/admin/route-reviews 为根，GET 根路径、/me、/history、/{key} 获取队列、角色、日志与详情。PUT /{key}/draft 保存草稿。POST /{key}/preview、/decision、/undo 分别预览、执行或撤销。写入携带 batch、expectedVersion、requestId、action。通过、暂停、恢复、撤销还需同一内容的 previewId。401 未登录，403 无权限，409 版本、领取或请求冲突。完整字段见 openapi-v0.3.yaml。

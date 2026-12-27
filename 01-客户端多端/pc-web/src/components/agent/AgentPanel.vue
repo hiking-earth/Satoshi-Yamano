@@ -7,23 +7,14 @@
   红线：Agent 结论来自规则引擎/后端摘要，本组件不改写安全提示；不展示任何模型密钥；识别结果需确认后入库。 -->
 <template>
   <view class="agent-panel">
-    <view class="agent-head">
-      <view class="agent-head-main">
-        <text class="agent-brand">山野搭子 · AI 规划助手</text>
-        <text class="agent-mode" :title="modeTitle">{{ modeLabel }}</text>
-      </view>
-      <view class="agent-head-actions">
-        <AppButton variant="text" size="sm" :loading="loadingHistory" :disabled="busy" @click="newChat">新对话</AppButton>
-      </view>
-    </view>
-
     <scroll-view scroll-y class="agent-scroll" :scroll-into-view="scrollTarget" :show-scrollbar="false">
       <view v-if="!messages.length" class="agent-empty">
         <text class="agent-empty-title">想去哪、走多久、带什么，直接问我</text>
-        <view class="agent-prompts">
+        <view class="agent-prompts" :class="{compact:!expanded}">
           <view v-for="prompt in quickPrompts" :key="prompt" class="agent-prompt" role="button" tabindex="0" @click="usePrompt(prompt)" @keydown.enter.prevent="usePrompt(prompt)">{{ prompt }}</view>
+          <button v-if="!expanded" class="examples" @click="emit('edit')">更多示例 ↓</button>
         </view>
-        <text class="agent-empty-note">推荐结果仅为行前参考，出发前请向官方复核开放、预约与天气；平台不是导航或救援机构。</text>
+
       </view>
 
       <view v-for="msg in messages" :key="msg.id" :id="'msg-' + msg.id" class="agent-msg" :class="msg.role === 'user' ? 'is-user' : 'is-agent'">
@@ -83,6 +74,9 @@
           </view>
 
           <!-- 规划方案 mini 卡 -->
+          <view v-if="msg.plan?.catalogMatches?.length && !msg.plan.options.length" class="plan-card">
+            <AppButton v-for="row in msg.plan.catalogMatches" :key="row.id" size="sm" variant="ghost" @click="openRoute(row.id)">{{ row.name.slice(0,13) }} · {{ row.id.startsWith('ext-') ? row.id.slice(4).toUpperCase() : '资料' }} ›</AppButton>
+          </view>
           <view v-if="msg.plan?.options?.length" class="plan-card">
             <text class="rec-title">已生成 {{ msg.plan.options.length }} 套方案</text>
             <view v-for="opt in msg.plan.options.slice(0, 3)" :key="opt.roleKey" class="plan-row">
@@ -105,16 +99,17 @@
 
     <!-- 输入行：[相机] [输入框] [麦克风] [发送] -->
     <view class="agent-input-row">
+      <button v-if="selection" class="route-binding" aria-label="解除指定资料" @click="selection=undefined">指定资料 {{selection.id.startsWith('ext-') ? selection.id.slice(4).toUpperCase() : selection.region}} {{selection.title}} ×</button>
+      <text v-if="!messages.length" class="agent-empty-note">仅供行前参考，请向官方复核开放、预约与天气。平台不提供导航或救援。</text>
       <view class="agent-row-line">
         <AgentCamera :disabled="busy" @scanned="onScanned" @saved="onScanSaved" />
-        <input
+        <textarea auto-height @focus="emit('edit')"
           v-model="draft"
           class="agent-input"
           maxlength="500"
           aria-label="向山野搭子提问（1–500 字）"
           :placeholder="voicePlaceholder"
-          confirm-type="send"
-          @confirm="send()"
+          :show-confirm-bar="false"
         />
         <VoiceInput :disabled="busy" :max-chars="500" @text="onVoiceText" />
         <view
@@ -134,7 +129,7 @@
       </view>
       <view class="agent-foot">
         <text class="tiny muted">{{ draft.trim().length }}/500</text>
-        <text class="tiny muted">语音转写仅回填输入框，可编辑后发送</text>
+        <text class="tiny muted" :title="modeTitle">{{ modeLabel }} · 语音转写后可编辑</text>
       </view>
     </view>
   </view>
@@ -158,8 +153,11 @@ import type {
   GearScanResult, PlanResponse,
 } from '@/types';
 
-const props = withDefaults(defineProps<{ agentInfo?: Record<string, unknown>; initialDraft?: string }>(), { agentInfo: () => ({}), initialDraft: '' });
+const props = withDefaults(defineProps<{ expanded?: boolean; agentInfo?: Record<string, unknown>; initialDraft?: string }>(), { agentInfo: () => ({}), initialDraft: '' });
 const emit = defineEmits<{
+  (e: 'edit'): void;
+  (e:'unavailable'):void
+  (e: 'plan', plan:PlanResponse):void;
   (e: 'locate', route: AgentRecommendationRoute): void;
   (e: 'results', payload: { routes: AgentRecommendationRoute[]; mapFocus?: AgentMapFocus | null }): void;
 }>();
@@ -177,6 +175,7 @@ interface ChatMessage {
   pending?: boolean;
   error?: boolean;
   retryMessage?: string;
+  retryRouteId?: string;
   routes?: AgentRecommendationRoute[];
   gear?: AgentRecommendationGear[];
   plan?: PlanResponse;
@@ -187,6 +186,11 @@ interface ChatMessage {
 
 const CACHE_KEY = 'syzt_agent_chat_v04';
 const draft = ref('');
+// 仅绑定本次明确选中的资料。删除标题或清空输入后，下一次提问按普通检索处理。
+const selection=ref<{id:string;title:string;region?:string;prompt:string}>()
+watch(draft,text=>{
+  if(selection.value && !text.includes(selection.value.title)) selection.value=undefined
+},{flush:'sync'})
 const messages = ref<ChatMessage[]>([]);
 const savingId = ref('');
 const gearJoined = ref<Record<string, boolean>>({});
@@ -201,7 +205,10 @@ function ledgerCategoryOf(item: { category?: string; ledgerCategory?: string }):
 }
 const loadingHistory = ref(false);
 const scrollTarget = ref('');
-const voicePlaceholder = '说点什么，或按住麦克风';
+const voicePlaceholder = '输入目的地或需求';
+// 聊天记录仍接收回复，但用户另选路线后，晚到的消息不能抢占地图。
+let mapRevision=0
+function cancelMapUpdate(){mapRevision++}
 const quickPrompts = [
   '推荐一条周末半日路线',
   '帮我列一份徒步装备清单',
@@ -309,12 +316,15 @@ async function newChat(): Promise<void> {
     // 离线/未登录也可本地清空
   }
   messages.value = [];
+  draft.value=''
+  selection.value=undefined
   cacheLocal();
   showToast('已开启新对话', 'success');
 }
 
 function usePrompt(prompt: string): void {
   if (busy.value) return;
+  selection.value=undefined
   draft.value = prompt.slice(0, 500);
   void send();
 }
@@ -344,7 +354,7 @@ function onScanSaved(payload: { scanId: string; count: number }): void {
   cacheLocal();
 }
 
-async function requestReply(message: string, existing?: ChatMessage): Promise<void> {
+async function requestReply(message: string, existing?: ChatMessage, routeId?:string): Promise<void> {
   let target: ChatMessage;
   if (existing) {
     target = existing;
@@ -352,14 +362,15 @@ async function requestReply(message: string, existing?: ChatMessage): Promise<vo
     target.error = false;
     target.content = '';
   } else {
-    const raw: ChatMessage = { id: newId('a'), role: 'assistant', content: '', pending: true, retryMessage: message };
+    const raw: ChatMessage = { id: newId('a'), role: 'assistant', content: '', pending: true, retryMessage: message, retryRouteId: routeId };
     messages.value.push(raw);
     // 取回数组内的响应式代理再修改，确保 pending/content 变化能触发视图更新（Vue 3 直接改原始对象不触发）
     target = messages.value[messages.value.length - 1];
   }
   scrollToBottom();
   try {
-    const result = await agentChat(message);
+    const revision=mapRevision
+    const result = await agentChat(message,undefined,routeId);
     target.pending = false;
     target.content = result.reply || '（无文本回复）';
     target.mode = result.mode;
@@ -369,11 +380,12 @@ async function requestReply(message: string, existing?: ChatMessage): Promise<vo
     target.routes = routes.length ? routes : undefined;
     target.gear = gear.length ? gear : undefined;
     for (const item of gear) if (item.id) gearStatusMap.value[item.id] = 'active';
-    if (result.plan) target.plan = result.plan;
+    target.plan = result.plan
+    if(result.plan && !result.plan.options.length && revision===mapRevision) emit('unavailable')
     target.followUps = ['换个时间再推荐', '帮我看看装备'].slice(0, 0);
     cacheLocal();
     scrollToBottom();
-    if (routes.length) emit('results', { routes, mapFocus: result.mapFocus || null });
+    if (routes.length && revision===mapRevision) emit('results', { routes, mapFocus: result.mapFocus || null });
   } catch (error) {
     target.pending = false;
     target.error = true;
@@ -387,14 +399,15 @@ async function requestReply(message: string, existing?: ChatMessage): Promise<vo
 async function send(): Promise<void> {
   if (!canSend.value) return;
   const message = draft.value.trim();
+  const routeId=selection.value?.id;
   draft.value = '';
   messages.value.push({ id: newId('u'), role: 'user', content: message, createdAt: new Date().toISOString() });
   cacheLocal();
-  await requestReply(message);
+  await requestReply(message,undefined,routeId);
 }
 async function retry(item: ChatMessage): Promise<void> {
   if (busy.value || !item.retryMessage) return;
-  await requestReply(item.retryMessage, item);
+  await requestReply(item.retryMessage, item, item.retryRouteId);
 }
 
 async function saveRoute(item: AgentRecommendationRoute): Promise<void> {
@@ -494,8 +507,7 @@ function openRoute(routeId: string): void {
   navigateSafe(withQuery('/pages/route/detail', { id: routeId }));
 }
 function goPlanWith(plan: PlanResponse): void {
-  void plan;
-  navigateSafe('/pages/plan/plan');
+  emit('plan',plan)
 }
 function openExternal(url: string): void {
   if (!url || !/^https?:\/\//i.test(url)) return;
@@ -516,6 +528,14 @@ onMounted(() => {
   loadLocalCache();
   void loadHistory();
 });
+function prefill(text:string,id:string|undefined,title:string,region?:string){
+  const previous=selection.value
+  const extra=previous ? draft.value.replace(previous.prompt,'').trim() : draft.value.trim()
+  selection.value=undefined
+  draft.value=[text,extra===text?'':extra].filter(Boolean).join('\n').slice(0,500)
+  if(id && draft.value.includes(title)) selection.value={id,title,region,prompt:text}
+}
+defineExpose({cancelMapUpdate,newChat,busy:computed(()=>busy.value || loadingHistory.value),prefill})
 </script>
 
 <style scoped>
@@ -541,6 +561,7 @@ onMounted(() => {
   box-shadow: 2px 2px 0 var(--pop-ink); cursor: pointer; text-align: left; box-sizing: border-box;
 }
 .agent-prompt:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--pop-ink); }
+.route-binding{margin:0;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:28px;background:var(--he-color-caution);color:var(--he-color-on-caution);border-radius:14px;padding:0 10px}
 .agent-empty-note { font-size: 11px; font-weight: 500; color: var(--he-color-muted); line-height: 1.6; text-wrap: pretty; }
 .agent-msg { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; max-width: 100%; }
 .agent-msg.is-user { align-items: flex-end; }
@@ -633,5 +654,47 @@ onMounted(() => {
 }
 @media (prefers-reduced-motion: reduce) {
   .typing-dot, .send-spinner { animation: none !important; }
+}
+
+.agent-panel.agent-panel{height:100%;border:0;box-shadow:none;border-radius:0;box-sizing:border-box}
+.agent-panel .agent-scroll{height:0;min-height:0}
+.agent-panel .agent-empty{min-height:0;gap:12px}
+.agent-panel .agent-prompts{display:grid;grid-template-columns:minmax(0,1fr)}
+.agent-panel .agent-prompt{padding:13px 14px;line-height:1.45}
+.agent-panel .agent-row-line{display:grid;grid-template-columns:48px 1fr 48px 48px;grid-template-areas:"text text text text" "cam . voice send";gap:7px}
+.agent-panel .agent-row-line>.agent-input{grid-area:text;box-sizing:border-box;width:100%;height:68px;line-height:21px;padding:12px;border-radius:16px;font-size:14px}
+.agent-panel .agent-row-line>:deep(.cam-wrap){grid-area:cam}
+.agent-panel .agent-row-line>:deep(.voice-wrap){grid-area:voice}
+.agent-panel .agent-send{grid-area:send}
+.agent-panel .agent-input-row{position:relative;padding:10px 14px}
+.agent-panel .agent-foot{position:absolute;bottom:15px;left:70px;right:124px;gap:0;font-size:11px;pointer-events:none}
+@media(max-width:900px){
+ .agent-panel .agent-input-row{padding:6px 10px}
+ .agent-panel .agent-foot{bottom:18px;left:62px}
+ .agent-panel .agent-foot :last-child{display:none}
+ .agent-panel .agent-empty{gap:7px;padding:0}
+ .agent-panel .agent-prompt{padding:9px 11px}
+ .agent-panel .agent-prompts{gap:6px}
+ .agent-panel .agent-row-line>.agent-input{height:58px;padding:7px 12px}
+}
+.agent-panel .agent-empty{min-height:100%;align-items:stretch}
+.agent-panel .agent-scroll :deep(.uni-scroll-view-content){min-height:100%}
+.agent-panel .agent-prompt{border:1px solid var(--he-line);border-radius:12px;box-shadow:none;min-height:44px;box-sizing:border-box;display:flex;align-items:center;font-size:14px}
+.agent-panel .agent-row-line>.agent-input{height:auto;min-height:44px;max-height:112px;overflow:auto;padding:10px;border-width:1px;box-shadow:none}
+.agent-panel .agent-empty-note{font-size:12px;line-height:1.5}
+.agent-panel .agent-empty-title{font-size:16px;line-height:1.5}
+.examples{display:none}
+@media(max-width:900px){
+ .agent-panel .agent-prompts.compact{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .agent-panel .agent-input :deep(.uni-textarea-wrapper){min-height:22px!important}
+ .agent-panel .agent-input :deep(.uni-textarea-textarea),.agent-panel .agent-input :deep(.uni-textarea-placeholder){min-height:21px!important;line-height:21px!important;padding:0!important;font-size:14px!important}
+ .agent-panel .agent-prompts.compact .agent-prompt:not(:first-child),.agent-panel .agent-foot{display:none}
+ .agent-panel .examples{display:block;color:var(--he-link);background:transparent;line-height:44px;text-align:left;margin:0;font-size:13px;padding:0 4px}
+ .examples:after{border:0}
+ .agent-panel .agent-row-line{grid-template-areas:"cam text voice send";grid-template-columns:48px minmax(0,1fr) 48px 48px;gap:4px}
+ .agent-panel .agent-empty-title{font-size:14px}
+ .agent-panel .agent-scroll{padding:4px 8px}
+ .agent-panel .agent-empty{gap:4px}
+ .agent-panel .agent-input-row{padding:6px 8px}
 }
 </style>

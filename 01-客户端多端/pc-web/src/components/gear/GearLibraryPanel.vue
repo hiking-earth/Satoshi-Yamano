@@ -156,7 +156,7 @@ async function wish(item: GearLibraryItem): Promise<void> {
   }
 }
 function goPlan(item: GearLibraryItem): void {
-  navigateSafe(withQuery('/pages/plan/plan', { mode: 'ai', activity: item.activities[0] || '' }));
+  navigateSafe(withQuery('/pages/index/index', { mode: 'ai', activity: item.activities[0] || '' }));
 }
 
 watch(() => props.query, () => { /* 关键词由 computed 过滤，无需重复请求 */ });

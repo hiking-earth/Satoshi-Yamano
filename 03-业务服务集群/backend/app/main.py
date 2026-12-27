@@ -17,7 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import APP_NAME, Settings, get_settings
 from .errors import ApiError
-from .routers import account, agent, forum, gear, insole, routes, system, trips, weather
+from .routers import route_review, catalog, account, agent, forum, gear, insole, routes, system, trips, weather
 from .services.store import Store
 
 logger = logging.getLogger("shanyezhitu")
@@ -42,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.store = Store(settings.data_dir)
+    route_review.service.migrate(settings.data_dir)
 
     allow_origins = settings.cors_origins or ["*"]
     app.add_middleware(
@@ -61,6 +62,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = await call_next(request)
         for key, value in SECURITY_HEADERS.items():
             response.headers.setdefault(key, value)
+        if request.url.path.startswith(("/api/admin/","/api/catalog","/api/routes","/api/plan","/api/agent")):
+            response.headers["Cache-Control"]="private, no-store"
         response.headers["X-Request-Id"] = request_id
         if request.url.scheme == "https":
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
@@ -97,7 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         logger.exception("未处理的异常：%s", type(exc).__name__)
         return JSONResponse(status_code=500, content={"error": {"code": "INTERNAL_ERROR", "message": "服务内部错误"}})
 
-    for router in (system.router, routes.router, weather.router, gear.router, trips.router, insole.router, account.router, agent.router, forum.router):
+    for router in (route_review.router, catalog.router, system.router, routes.router, weather.router, gear.router, trips.router, insole.router, account.router, agent.router, forum.router):
         app.include_router(router)
 
     web_dist = Path(settings.web_dist)

@@ -66,7 +66,7 @@ export function request<T>(path: string, options: RequestOptions = {}): Promise<
   const token = getToken();
   if (token) header.Authorization = `Bearer ${token}`;
   // 仅 DEV 生效；生产构建走真实 uni.request，演示代码不参与运行（import.meta.env.DEV 摇树）
-  if (import.meta.env.DEV && demoEnabled()) {
+  if (import.meta.env.DEV && demoEnabled() && !path.startsWith('/api/admin/')) {
     let userAgent = `${detectPlatform()} demo-client`;
     // #ifdef H5
     if (typeof navigator !== 'undefined') userAgent = navigator.userAgent || userAgent;

@@ -36,6 +36,7 @@ export interface RouteCenter {
 }
 
 export interface Route {
+  segments?: GeoPoint[][]; trackKind?: string;
   id: string;
   name: string;
   type: string;
@@ -177,6 +178,7 @@ export interface AiInfo {
 }
 
 export interface PlanResponse {
+  catalogMatches?: CatalogRow[];
   version?: string;
   brief: PlanBrief;
   conditions: { key: string; label: string; value: string }[];
@@ -430,6 +432,8 @@ export interface ThemeDefinition {
 }
 
 export interface UserRoute {
+  catalogNotice?:string
+  sport?:string; sportLabel?:string
   id: string;
   source: 'ai' | 'manual' | 'favorite' | string;
   libraryRouteId: string;
@@ -594,6 +598,7 @@ export interface MultimodalStatus {
 /* ================= v0.8 新增契约（季节推荐榜单 / 公共装备库） ================= */
 
 export interface RecommendedRoute extends Route {
+  sport?:string; sportLabel?:string
   rank: number;
   recommendScore: number;
   reasons: string[];
@@ -630,3 +635,28 @@ export interface GearLibraryResponse {
   categories: string[];
   activities: string[];
 }
+
+/** 目录资料与评分路线分开，空值不视为零。 */
+export interface SportCount {sport:string;label:string;count:number;kinds:string[]}
+export interface CatalogPage {
+  total:number;mapTotal:number;page:number;limit:number;sports:SportCount[];items:CatalogRow[]
+  options:{hours:boolean;distance:boolean;difficulty:string[];region:string[]}
+}
+export interface CatalogRow {
+  batch?:string
+  sport:string;sportLabel:string;sourceType:string;duplicateName:boolean;location?:string
+  altitudeM?:number;ascentM?:number;depthMinM?:number;depthMaxM?:number;entryType?:string;difficulty?:string
+  id:string; name:string; alias?:string; region:string; kind:string; category:string; type:string
+  status:string; coordinateStatus:string; coordinateRole:string; riskStatus:string; reviewedAt?:string
+  mapEligible:boolean; plannerEligible:boolean; center:RouteCenter|null; trackKind:string
+  distanceKm:number|null; durationHours:number|null; durationEstimated:boolean; durationDays:number|null
+  reasons:string[]
+}
+export interface CatalogDetail extends CatalogRow {
+  visibilityMinM?:number;visibilityMaxM?:number;waterTempMinC?:number;waterTempMaxC?:number
+  current?:string;bestMonths?:number[];marineLife?:string[]
+  summary?:string; segments:GeoPoint[][]; flags:string[]
+  sources:{label:string;url:string;collectedAt?:string;recordId?:string}[]
+  evidence:Record<string,{url:string;method:string;license:string;checkedAt:string;objectId?:number;version?:number}>
+}
+export interface CatalogPoint {lat:number;lon:number;members:{id:string;name:string;region:string}[]}

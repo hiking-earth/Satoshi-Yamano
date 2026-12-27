@@ -253,7 +253,10 @@ def score_route(route: dict[str, Any], brief: dict[str, Any]) -> dict[str, Any]:
 
     # 4) 风险匹配 20
     risk_table = RISK_SCORE.get(brief.get("riskTolerance") or "均衡", RISK_SCORE["均衡"])
-    risk_score = risk_table.get(route.get("riskLevel") or "中", 10)
+    # 风险缺失不得按中风险计分，服务入口应先排除未核验目录项。
+    if route.get("riskLevel") not in ("低","中","高"):
+        raise ValueError("缺少明确风险等级")
+    risk_score = risk_table[route["riskLevel"]]
     if route.get("riskLevel") == "高" and brief.get("riskTolerance") == "保守":
         cautions.append("路线风险等级「高」，与保守风险偏好不匹配")
     reasons.append(f"风险等级「{route.get('riskLevel')}」与风险偏好「{brief.get('riskTolerance', '均衡')}」匹配度{'较高' if risk_score >= 16 else '一般'}")
@@ -526,7 +529,7 @@ def rank_recommended(season: str = "", limit: int = 6, routes: list[dict[str, An
             score += 5
             reasons.append("补给与下撤点相对完善")
         final_score = int(round(max(0.0, min(100.0, score))))
-        summary = {key: value for key, value in route.items() if key not in ("elevationProfile", "track")}
+        summary = {key: value for key, value in route.items() if key not in ("elevationProfile", "track", "segments", "evidence")}
         scored.append({**summary, "rank": 0, "recommendScore": final_score, "reasons": reasons, "bestSeasons": best, "season": season})
     scored.sort(key=lambda item: (-item["recommendScore"], item["id"]))
     items = scored[:limit_num]

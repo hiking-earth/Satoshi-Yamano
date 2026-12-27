@@ -111,7 +111,7 @@ export const getPreferences = () => get<{ theme: string; updatedAt?: string }>('
 export const savePreferences = (theme: string) => put<{ theme: string; updatedAt?: string }>('/api/account/preferences', { theme });
 
 // —— Agent ——
-export const agentChat = (message: string, brief?: Record<string, unknown>) => post<AgentResponse>('/api/agent/chat', { message, brief });
+export const agentChat = (message: string, brief?: Record<string, unknown>, routeId?: string) => post<AgentResponse>('/api/agent/chat', { message, brief, routeId });
 export const listAgentMessages = () => get<{ items: AgentMessageRecord[] }>('/api/agent/messages');
 export const clearAgentMessages = () => del<{ ok: boolean; removed?: number }>('/api/agent/messages');
 /** v0.5：拍照识别装备（图片经 uni 上传/本地上传，不落盘；结果需用户确认后才入库） */
@@ -142,3 +142,43 @@ export const listForumComments = (id: string) => get<{ items: ForumComment[] }>(
 export const createForumComment = (id: string, body: string) => post<{ comment: ForumComment }>(`/api/forum/posts/${id}/comments`, { body });
 export const deleteForumComment = (id: string) => del<{ ok: boolean }>(`/api/forum/comments/${id}`);
 export const reportForumPost = (id: string, reason: string) => post<{ ok: boolean; message: string }>(`/api/forum/posts/${id}/report`, { reason });
+
+import type { CatalogPage, CatalogDetail, CatalogPoint } from '@/types'
+import { withQuery } from '@/services/nav'
+
+// 只缓存有限的公开响应，断网显示本地时间。404 与撤销审核不能被旧缓存掩盖。
+async function catalogGet<T extends object>(url:string):Promise<T & {cachedAt?:string}>{
+  // 旧潜点编号可能被新版复用，清理旧目录响应，保留账号、收藏和其他业务缓存。
+  const key='catalog-20261227:'+url
+  try{
+    const pages:string[]=uni.getStorageSync('catalog-pages')||[]
+    const obsolete=pages.filter(k=>/^catalog-v[12]:\/api\/catalog/.test(k))
+    if(obsolete.length){
+      for(const k of obsolete)uni.removeStorageSync(k)
+      uni.setStorageSync('catalog-pages',pages.filter(k=>!obsolete.includes(k)))
+    }
+  }catch{ /* 本地存储不可用时仍按新版键请求 */ }
+  try{
+    const result=await get<T & {cachedAt?:string}>(url)
+    try{
+      const index:string[]=uni.getStorageSync('catalog-pages') || []
+      const keys=[key,...index.filter(k=>k!==key)]
+      for(const stale of keys.splice(24)) uni.removeStorageSync(stale)
+      uni.setStorageSync('catalog-pages',keys)
+      uni.setStorageSync(key,{...result,cachedAt:new Date().toLocaleString()})
+    }catch{ /* 存储不足时在线结果仍可用 */ }
+    return result
+  }catch(err){
+    if((err as {status?:number}).status) throw err
+    const snapshot=uni.getStorageSync(key)
+    if(snapshot){
+      // 离线缓存只供查阅，旧资格不能作为新规划的依据。
+      for(const r of (snapshot.items || [snapshot.item]))if(r && 'plannerEligible' in r)r.plannerEligible=false
+      return snapshot
+    }
+    throw err
+  }
+}
+export const listCatalog=(query:Record<string,string|number>)=>catalogGet<CatalogPage>(withQuery('/api/catalog',query))
+export const getCatalog=(id:string)=>catalogGet<{item:CatalogDetail}>('/api/catalog/'+encodeURIComponent(id))
+export const catalogPoints=(query:Record<string,string|number>)=>catalogGet<{matched:number;total:number;mapTotal:number;items:CatalogPoint[]}>(withQuery('/api/catalog/points',query))

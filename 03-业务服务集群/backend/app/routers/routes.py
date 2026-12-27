@@ -11,7 +11,7 @@ from ..data import get_route, get_routes
 from ..deps import get_owner, get_settings, get_store, optional_auth
 from ..errors import ApiError
 from ..schemas import BriefInput, BriefParseInput, UserRouteInput, UserRoutePatchInput
-from ..services import community, ledger, planner
+from ..services import catalog, community, ledger, planner
 from ..services.agent import summarize_plan
 from ..services.weather import fetch_weather_window
 
@@ -66,15 +66,19 @@ def list_routes(
 def recommended_routes(request: Request, season: str = "", limit: int = 6):
     """v0.8 季节推荐榜单：公共路线库按季节规则排序；season 缺省按当前月份判定。"""
     try:
-        ranked = planner.rank_recommended(season, limit)
+        ranked = planner.rank_recommended(season, limit, catalog.candidates(get_settings(request).data_dir,{})[0])
     except ValueError as error:
         raise ApiError(400, "INVALID_ROUTE_QUERY", str(error)) from error
+    ranked["items"] = [{**r, **catalog.classify(r)} for r in ranked["items"]]
     return {"version": get_settings(request).version, **ranked}
 
 
 @router.get("/routes/{route_id}")
-def route_detail(route_id: str):
+def route_detail(route_id: str, request: Request):
     route = get_route(route_id)
+    if route_id.startswith("ext-"):
+        pool, _, _ = catalog.candidates(get_settings(request).data_dir, {"routeId":route_id})
+        route = pool[0] if pool else None
     if not route:
         raise ApiError(404, "ROUTE_NOT_FOUND", "路线不存在")
     return {"route": route}
@@ -90,7 +94,7 @@ def parse_brief(body: BriefParseInput):
 async def create_plan(body: BriefInput, request: Request):
     settings = get_settings(request)
     raw = body.model_dump(by_alias=True)
-    plan = planner.build_plan(raw)
+    plan = catalog.make_plan(raw, catalog.candidates(settings.data_dir,raw))
     if plan["options"]:
         top = plan["options"][0]
         center = top["route"]["center"]
@@ -98,7 +102,8 @@ async def create_plan(body: BriefInput, request: Request):
         plan["weather"] = {**weather, "targetRouteId": top["route"]["id"], "targetRouteName": top["route"]["name"]}
     resolved = optional_auth(request)
     user_id = resolved[0]["id"] if resolved else None
-    plan = await summarize_plan(settings, plan, get_store(request), user_id)
+    if plan["options"]:
+        plan = await summarize_plan(settings, plan, get_store(request), user_id)
     return {"version": settings.version, **plan}
 
 
@@ -107,6 +112,14 @@ async def create_plan(body: BriefInput, request: Request):
 def list_my_routes(request: Request, source: str = "", q: str = ""):
     store, owner = get_store(request), get_owner(request)
     items = community.list_user_routes(store, owner, source, q)
+    # 只向当前用户的已授权记录补充项目标签，不返回其他用户的计数。
+    if items:
+        lookup = {r["id"]: r for r in catalog.directory(get_settings(request).data_dir)}
+        for r in items:
+            linked=lookup.get(r.get("libraryRouteId"))
+            r.update(catalog.classify(linked or r))
+            if str(r.get("libraryRouteId") or "").startswith("ext-"):
+                r["catalogNotice"]="资料已下线" if not linked else "；".join(linked["reasons"][:2])
     return {"items": items, "total": len(items)}
 
 

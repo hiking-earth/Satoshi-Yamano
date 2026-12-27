@@ -49,3 +49,77 @@ test('规划结果标题按真实方案数量生成，不硬编码三套', () =>
   assert.equal(shouldShowOptionComparison(2), true);
   assert.equal(shouldShowOptionComparison(3), true);
 });
+
+import { scoreBars } from '../src/services/plan-score.ts';
+test('方案五维按各自满分换算，区分缺失、零分和越界值', () => {
+  const bars = scoreBars({ fitness:25, time:25, season:10, risk:20, support:15 });
+  assert.deepEqual(bars.map(b => Math.round(b.percent)), [100,100,67,100,100]);
+  const edge = scoreBars({ fitness:0, season:-1, risk:23, support:NaN });
+  assert.deepEqual(edge.map(b => b.percent), [0,0,0,100,0]);
+  assert.deepEqual(edge.map(b => b.text), ['0/25','暂无数据','-1/15','23/20','暂无数据']);
+  assert.ok(scoreBars().every(b => b.text === '暂无数据'));
+});
+
+import { validAccountSource, accountDestination } from '../src/services/nav.ts';
+test('头像返回只接受已知非账号来源，含查询的子页仍可返回', () => {
+  for (const path of ['#/pages/index/index','pages/trips/trips?from=mine','/pages/forum/compose']) assert.ok(validAccountSource(path));
+  for (const path of [undefined,'','https://example.org/', '#/pages/account/account?focus=auth','/pages/unknown','pages/not-found/index']) assert.equal(validAccountSource(path),false);
+});
+test('访客独立读隐私，登录后恢复原设置分组', () => {
+  assert.equal(accountDestination('privacy',false),'privacy');
+  for (const key of ['llm','account']) {
+    assert.equal(accountDestination(key,false),'auth');
+    assert.equal(accountDestination(key,true),key);
+  }
+  assert.equal(accountDestination('auth',false),'auth');
+});
+
+import { readFilters, restoreCatalog, changeSport, parsePage, catalogPageCount, pageSize } from '../src/services/catalog-filters.ts';
+
+test('目录恢复分页和滚动，地图过滤不带分页或焦点', () => {
+  const saved = {sport:'cycling',q:' 千岛湖 ',page:'2',scroll:'420',mapInfo:'track',status:'plan',source:'demo',focusRouteId:'x'};
+  const {filters,page,scroll}=restoreCatalog(saved);
+  assert.equal(page,2);
+  assert.equal(scroll,420);
+  assert.equal(filters.q,'千岛湖');
+  assert.deepEqual(readFilters(filters),filters);
+  assert.equal('page' in filters || 'focusRouteId' in filters,false);
+  assert.equal(restoreCatalog({page:'-1'}).page,1);
+  assert.equal(readFilters({legacy:'1'}).source,'demo');
+});
+
+test('切换运动只清除不兼容的类型，重按可取消', () => {
+  const old=readFilters({sport:'mountaineering',kind:'peak',q:'朱山',source:'collected'});
+  const next=changeSport(old,'cycling',['route']);
+  assert.deepEqual(next,{...old,kind:'',sport:'cycling'});
+  assert.equal(changeSport(next,'cycling',['route']).sport,'');
+  assert.equal(changeSport({...next,kind:'route'},'driving',['route']).kind,'route');
+});
+
+test('潜点入水方式可恢复，切换到骑行后不保留潜点条件', () => {
+  const state=restoreCatalog({sport:'diving',entryType:'shore',difficulty:'beginner',page:'2',q:'岛'});
+  assert.equal(state.filters.entryType,'shore');
+  const next=changeSport(state.filters,'cycling',['route']);
+  assert.equal(next.entryType,'');
+  assert.equal(next.difficulty,'');
+  assert.equal(next.q,'岛');
+});
+
+test('目录按十二条分页，边界、末页与三位页数按总数计算',()=>{
+  assert.equal(pageSize,12)
+  assert.deepEqual([0,1,12,13,231,1201].map(catalogPageCount),[0,1,1,2,20,101])
+  assert.equal(231-(catalogPageCount(231)-1)*pageSize,3)
+})
+test('目标页必须是完整的十进制正整数',()=>{
+  for(const bad of ['',' ',' 3','-1','+3','0','2.5','3abc','1e2','21','0x10','9007199254740993']){
+    assert.equal(parsePage(bad,20),0,bad)
+  }
+  assert.equal(parsePage('15',20),15)
+  assert.equal(parsePage('20',20),20)
+  assert.equal(parsePage('101',101),101)
+})
+test('恢复第十五页时不丢失项目、来源与滚动位置，非法深链回首页',()=>{
+  const params={sport:'hiking',source:'collected',page:'15',scroll:'562',region:'长三角',mapInfo:'point',q:'山'}
+  assert.deepEqual(restoreCatalog(params),{filters:readFilters(params),page:15,scroll:562})
+  assert.equal(restoreCatalog({...params,page:'1e2'}).page,1)
+})
